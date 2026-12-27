@@ -1,0 +1,56 @@
+cmake_minimum_required(VERSION 3.16)
+project(symcpp VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(SYMCPP_BUILD_TESTS "Build SymC++ tests" ON)
+
+# Boost is a build-time dependency only; its headers stay inside src/.
+find_package(Boost 1.66 REQUIRED)
+
+set(SYMCPP_SOURCES
+    src/core/coreerrors.cpp
+    src/core/singleton.cpp
+    src/core/basic.cpp
+    src/core/symbol.cpp
+    src/core/numbers.cpp
+    src/core/expr.cpp
+    src/core/add.cpp
+    src/core/mul.cpp
+    src/core/power.cpp
+    src/printing/str.cpp
+    src/printing/repr.cpp
+)
+
+add_library(symcpp STATIC ${SYMCPP_SOURCES})
+target_include_directories(symcpp
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${Boost_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(symcpp PUBLIC cxx_std_14)
+if(MSVC)
+    target_compile_options(symcpp PRIVATE /W4)
+else()
+    target_compile_options(symcpp PRIVATE -Wall -Wextra -pedantic)
+endif()
+
+add_library(symcpp_c STATIC src/capi/symcpp_c.cpp)
+target_include_directories(symcpp_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(symcpp_c PUBLIC symcpp)
+
+if(SYMCPP_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(symcpp_golden_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_golden_runner PRIVATE symcpp)
+    target_include_directories(symcpp_golden_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(symcpp_golden_runner PRIVATE
+        SYMCPP_GOLDEN_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden.tsv")
+    add_test(NAME golden COMMAND symcpp_golden_runner)
+
+    add_executable(symcpp_c_smoke tests/capi/smoke.c)
+    set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
+    target_link_libraries(symcpp_c_smoke PRIVATE symcpp_c)
+    add_test(NAME capi_smoke COMMAND symcpp_c_smoke)
+endif()
