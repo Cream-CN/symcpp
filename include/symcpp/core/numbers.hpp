@@ -176,13 +176,29 @@ private:
     friend ExprPtr pi();
 };
 
-// Cached constants (Integer(0), Integer(1), Integer(-1), I, E, pi).
+// ComplexInfinity (sympy.core.numbers.ComplexInfinity), the singleton zoo.
+// Upstream inherits AtomicExpr (not Number), while is_number is True.
+class ComplexInfinity : public Atom {
+public:
+    NodeKind kind() const override { return NodeKind_ComplexInfinity; }
+    const char* type_name() const override { return "ComplexInfinity"; }
+
+    std::size_t hash() const override;
+    bool equals(const Basic& other) const override;
+
+private:
+    ComplexInfinity();
+    friend ExprPtr zoo();
+};
+
+// Cached constants (Integer(0), Integer(1), Integer(-1), I, E, pi, zoo).
 ExprPtr zero();
 ExprPtr one();
 ExprPtr negative_one();
 ExprPtr imaginary_unit();
 ExprPtr exp1();
 ExprPtr pi();
+ExprPtr zoo();
 
 }  // namespace symcpp
 

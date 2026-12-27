@@ -282,6 +282,23 @@ ExprPtr pi() {
     return value;
 }
 
+// ---- ComplexInfinity (zoo) -------------------------------------------------
+
+ComplexInfinity::ComplexInfinity() : Atom() {}
+
+std::size_t ComplexInfinity::hash() const {
+    return static_cast<std::size_t>(NodeKind_ComplexInfinity) * 0x9e3779b97f4a7c15ULL;
+}
+
+bool ComplexInfinity::equals(const Basic& other) const {
+    return other.kind() == NodeKind_ComplexInfinity;
+}
+
+ExprPtr zoo() {
+    static ExprPtr value = ExprPtr(new ComplexInfinity());
+    return value;
+}
+
 namespace {
 
 struct NumbersSingletonRegistrar {
@@ -294,6 +311,7 @@ struct NumbersSingletonRegistrar {
         reg.register_factory("ImaginaryUnit", &imaginary_unit);
         reg.register_factory("Exp1", &exp1);
         reg.register_factory("Pi", &pi);
+        reg.register_factory("ComplexInfinity", &zoo);
     }
     static ExprPtr half() { return Rational::make(1, 2); }
 };

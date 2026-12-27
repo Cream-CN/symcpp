@@ -19,6 +19,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
 
@@ -145,6 +146,10 @@ inline symcpp::ExprPtr eval(const Node& n) {
         if (nargs != 0) throw std::runtime_error("(pi) expects no args");
         return symcpp::pi();
     }
+    if (op == "zoo") {
+        if (nargs != 0) throw std::runtime_error("(zoo) expects no args");
+        return symcpp::zoo();
+    }
     if (op == "evalf" || op == "evalf-chop" || op == "evalf-strict") {
         if (nargs < 1 || nargs > 3 || !n.kids[1].is_list)
             throw std::runtime_error("(evalf EXPR [N [MAXN]]) expects an expression");
@@ -184,6 +189,30 @@ inline symcpp::ExprPtr eval(const Node& n) {
     if (op == "log") {
         if (args.size() != 1) throw std::runtime_error("(log A) expects 1 arg");
         return symcpp::log::make(args[0]);
+    }
+    if (op == "factorial") {
+        if (args.size() != 1) throw std::runtime_error("(factorial N) expects 1 arg");
+        return symcpp::factorial::make(args[0]);
+    }
+    if (op == "subfactorial") {
+        if (args.size() != 1) throw std::runtime_error("(subfactorial N) expects 1 arg");
+        return symcpp::subfactorial::make(args[0]);
+    }
+    if (op == "factorial2") {
+        if (args.size() != 1) throw std::runtime_error("(factorial2 N) expects 1 arg");
+        return symcpp::factorial2::make(args[0]);
+    }
+    if (op == "rf") {
+        if (args.size() != 2) throw std::runtime_error("(rf X K) expects 2 args");
+        return symcpp::RisingFactorial::make(args[0], args[1]);
+    }
+    if (op == "ff") {
+        if (args.size() != 2) throw std::runtime_error("(ff X K) expects 2 args");
+        return symcpp::FallingFactorial::make(args[0], args[1]);
+    }
+    if (op == "binomial") {
+        if (args.size() != 2) throw std::runtime_error("(binomial N K) expects 2 args");
+        return symcpp::binomial::make(args[0], args[1]);
     }
     if (op == "true") {
         if (!args.empty()) throw std::runtime_error("(true) expects no args");

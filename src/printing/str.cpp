@@ -69,8 +69,15 @@ int precedence_of(const ExprPtr& e) {
             return kPrecAtom;
         case NodeKind_Exp1:
         case NodeKind_Pi:
+        case NodeKind_ComplexInfinity:
         case NodeKind_Exp:
         case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
             return kPrecAtom;
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
@@ -392,10 +399,25 @@ std::string sstr_impl(const ExprPtr& expr, int level) {
             return "E";
         case NodeKind_Pi:
             return "pi";
+        case NodeKind_ComplexInfinity:
+            return "zoo";
         case NodeKind_Exp:
         case NodeKind_Log:
-            return std::string(expr->type_name()) + "(" +
-                   sstr_impl(expr->args()[0], level + 1) + ")";
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial: {
+            const std::vector<ExprPtr>& a = expr->args();
+            std::string out = std::string(expr->type_name()) + "(";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += ")";
+            return out;
+        }
         case NodeKind_BooleanTrue:
             return "True";
         case NodeKind_BooleanFalse:

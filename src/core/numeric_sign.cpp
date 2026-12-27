@@ -392,6 +392,13 @@ bool eval_value(const Basic& expr, Value& out) {
             out.bounded = iv_from_mpf_bounds(lo, hi, out.interval);
             return true;
         }
+        case NodeKind_ComplexInfinity:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
         case NodeKind_Symbol:
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:

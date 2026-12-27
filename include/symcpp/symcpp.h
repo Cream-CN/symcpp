@@ -36,8 +36,16 @@ sym_expr_t* sym_rational(long long p, long long q);
 sym_expr_t* sym_imaginary_unit(void);
 sym_expr_t* sym_exp1(void);
 sym_expr_t* sym_pi(void);
+sym_expr_t* sym_zoo(void);
 sym_expr_t* sym_exp(const sym_expr_t* arg);
 sym_expr_t* sym_log(const sym_expr_t* arg);
+/* Combinatorial functions (sympy.functions.combinatorial.factorials). */
+sym_expr_t* sym_factorial(const sym_expr_t* n);
+sym_expr_t* sym_subfactorial(const sym_expr_t* arg);
+sym_expr_t* sym_factorial2(const sym_expr_t* arg);
+sym_expr_t* sym_rising_factorial(const sym_expr_t* x, const sym_expr_t* k);
+sym_expr_t* sym_falling_factorial(const sym_expr_t* x, const sym_expr_t* k);
+sym_expr_t* sym_binomial(const sym_expr_t* n, const sym_expr_t* k);
 sym_expr_t* sym_add(const sym_expr_t* const* args, size_t nargs);
 sym_expr_t* sym_mul(const sym_expr_t* const* args, size_t nargs);
 sym_expr_t* sym_pow(const sym_expr_t* base, const sym_expr_t* exp);

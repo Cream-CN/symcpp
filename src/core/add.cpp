@@ -9,6 +9,8 @@
 
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "symcpp/core/coreerrors.hpp"
+#include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
@@ -31,11 +33,20 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
     // instead of being visited depth-first.  The order matters for Float
     // accumulation (`coeff += o`, `terms[s] += c`).
     std::vector<ExprPtr> seq(args.begin(), args.end());
+    bool zoo_seen = false;
     for (std::size_t idx = 0; idx < seq.size(); ++idx) {
         const ExprPtr& f = seq[idx];
         if (f->is_Add()) {
             const std::vector<ExprPtr>& nested = f->args();
             seq.insert(seq.end(), nested.begin(), nested.end());
+            continue;
+        }
+        if (f->is_ComplexInfinity()) {
+            if (zoo_seen) {
+                // zoo + zoo == nan upstream; NaN is not part of this slice.
+                throw BaseCoreError("Add: NaN result is not supported in this slice");
+            }
+            zoo_seen = true;
             continue;
         }
         if (f->is_Number()) {
@@ -79,6 +90,29 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
 
     if (!detail::nv_is_zero(constant)) {
         terms.push_back(detail::nv_to_expr(constant));
+    }
+
+    if (zoo_seen) {
+        // Add.flatten keeps zoo as the coefficient slot-0, filtering terms
+        // that are finite with a known extended_real status.
+        const detail::FactIds& f = detail::fact_ids();
+        std::vector<ExprPtr> kept;
+        for (std::size_t i = 0; i < terms.size(); ++i) {
+            const bool finite =
+                detail::ask_fact(*terms[i], f.finite) == Tri_True;
+            const bool ext_real_known =
+                detail::ask_fact(*terms[i], f.extended_real) != Tri_Unknown;
+            if (finite && ext_real_known) continue;
+            kept.push_back(terms[i]);
+        }
+        std::sort(kept.begin(), kept.end(), detail::BasicCompareLess());
+        if (kept.empty()) {
+            return zoo();
+        }
+        std::vector<ExprPtr> result;
+        result.push_back(zoo());
+        result.insert(result.end(), kept.begin(), kept.end());
+        return Add::from_canonical_args(result);
     }
 
     if (terms.empty()) {

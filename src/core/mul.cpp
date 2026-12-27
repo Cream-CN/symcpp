@@ -10,6 +10,8 @@
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/core/coreerrors.hpp"
+#include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
@@ -116,7 +118,68 @@ struct PNew {
     std::vector<ExprPtr> bases;
 };
 
+void scan_zoo_and_zero(const std::vector<ExprPtr>& args, bool& has_zoo,
+                       bool& has_zero) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& f = args[i];
+        if (f->is_Mul()) {
+            scan_zoo_and_zero(f->args(), has_zoo, has_zero);
+        } else if (f->is_ComplexInfinity()) {
+            has_zoo = true;
+        } else if (f->is_Number() &&
+                   detail::nv_is_zero(detail::nv_from_expr(f))) {
+            has_zero = true;
+        }
+    }
+}
+
+void collect_zoo_rest(const std::vector<ExprPtr>& args,
+                      std::vector<ExprPtr>& others) {
+    const detail::FactIds& facts = detail::fact_ids();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& f = args[i];
+        if (f->is_Mul()) {
+            collect_zoo_rest(f->args(), others);
+        } else if (f->is_ComplexInfinity() || f->is_Number()) {
+            continue;
+        } else if (detail::ask_fact(*f, facts.finite) == Tri_True) {
+            continue;
+        } else {
+            others.push_back(f);
+        }
+    }
+}
+
 ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
+    bool has_zoo = false;
+    bool has_zero = false;
+    scan_zoo_and_zero(args, has_zoo, has_zero);
+    if (has_zoo) {
+        if (has_zero) {
+            // zoo*0 == nan upstream; NaN is not part of this slice.
+            throw BaseCoreError("Mul: NaN result is not supported in this slice");
+        }
+        // Mul.__new__: zoo absorbs all finite factors; zoo*zoo == zoo.
+        std::vector<ExprPtr> others;
+        collect_zoo_rest(args, others);
+        if (others.empty()) {
+            return zoo();
+        }
+        ExprPtr rest = mul(others);
+        if (rest->is_Number()) {
+            return zoo();
+        }
+        std::vector<ExprPtr> factors;
+        factors.push_back(zoo());
+        if (rest->is_Mul()) {
+            const std::vector<ExprPtr>& ra = rest->args();
+            factors.insert(factors.end(), ra.begin(), ra.end());
+        } else {
+            factors.push_back(rest);
+        }
+        return Mul::from_canonical_args(factors);
+    }
+
     detail::NumVal acc = detail::nv_one();
     std::vector<NumPower> pnum;
     Q neg1e = Q{cpp_int(0), cpp_int(1)};

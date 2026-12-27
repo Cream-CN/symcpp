@@ -157,10 +157,7 @@ ExprPtr eval_power_zero(const ExprPtr& expt) {
     if (expt->is_Rational()) {
         const detail::RatData& d = detail::rat_data(expt);
         if (d.p > 0) return zero();
-        if (d.p < 0) {
-            throw BaseCoreError(
-                "Pow(0, negative): ComplexInfinity (zoo) is not implemented in this slice");
-        }
+        if (d.p < 0) return zoo();
         return one();
     }
     if (expt->is_Float()) {
@@ -168,10 +165,7 @@ ExprPtr eval_power_zero(const ExprPtr& expt) {
         // is_zero -> One (a Float is always extended_real).
         const int s = detail::numval_sign_expr(expt);
         if (s > 0) return zero();
-        if (s < 0) {
-            throw BaseCoreError(
-                "Pow(0, negative): ComplexInfinity (zoo) is not implemented in this slice");
-        }
+        if (s < 0) return zoo();
         return one();
     }
     return ExprPtr();
@@ -749,6 +743,23 @@ ExprPtr eval_power_dispatch(const ExprPtr& base, const ExprPtr& exp) {
     }
     if (base->is_ImaginaryUnit()) {
         return eval_power_imaginary(exp);
+    }
+    if (base->is_ComplexInfinity()) {
+        // ComplexInfinity._eval_power: for a Number exponent, positive -> zoo,
+        // negative -> 0 (zero exponent was already handled by Pow::make).
+        if (exp->is_Rational()) {
+            const detail::RatData& d = detail::rat_data(exp);
+            if (d.p > 0) return zoo();
+            if (d.p < 0) return zero();
+            return ExprPtr();
+        }
+        if (exp->is_Float()) {
+            const int s = detail::numval_sign_expr(exp);
+            if (s > 0) return zoo();
+            if (s < 0) return zero();
+            return ExprPtr();
+        }
+        return ExprPtr();
     }
     if (base->is_Mul()) {
         return eval_power_mul(base, exp);

@@ -22,7 +22,7 @@
 | `sympy/core/basic.py` | `include/symcpp/core/basic.hpp` | `src/core/basic.cpp` | 切片完成 |
 | `sympy/core/singleton.py` | `include/symcpp/core/singleton.hpp` | `src/core/singleton.cpp` | 切片完成 |
 | `sympy/core/symbol.py` | `include/symcpp/core/symbol.hpp` | `src/core/symbol.cpp` | 切片完成（无假设关键字） |
-| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit/Exp1/Pi） |
+| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit/Exp1/Pi/ComplexInfinity） |
 | `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
@@ -36,17 +36,21 @@
 | `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`；含 Exp1/Pi 种子与 exp/log 假设处理器） |
 | `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、`evalf_exp`/`evalf_log`、Exp1/Pi 表项、数值 `expand()` 管线、`_eval_evalf` 链） |
 | `sympy/functions/elementary/exponential.py`（exp/log 切片） | `include/symcpp/functions/elementary/exponential.hpp` | `src/functions/elementary/exponential.cpp` | 切片完成（`exp`/`log` 类、`eval` 构造规则、eager expansion 的常用分支） |
+| `sympy/functions/combinatorial/factorials.py`（factorials 切片） | `include/symcpp/functions/combinatorial/factorials.hpp` | `src/functions/combinatorial/factorials.cpp` | 切片完成（`factorial`/`subfactorial`/`factorial2`/`RisingFactorial(rf)`/`FallingFactorial(ff)`/`binomial`；`ComplexInfinity` 节点与算术吸收） |
 | `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
-- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float / Exp1(E) / Pi(pi)；
-  Infinity、NaN、ComplexInfinity（zoo）仍未覆盖（非有限 Float 输入不支持）。
+- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float / Exp1(E) / Pi(pi) /
+  ComplexInfinity(zoo)；Infinity、NaN 仍未覆盖（非有限 Float 输入不支持）。
+  `zoo` 的 `Add`/`Mul`/`Pow` 常用规则已接入（有限项吸收、`1/zoo=0`、`zoo**n`），
+  但上游结果为 `nan` 的 `zoo + zoo`、`zoo * 0` 在当前切片抛 `BaseCoreError`。
 - `symbol.py` 仅覆盖无假设的普通 Symbol；`Dummy`、`Wild`、假设系统未覆盖。
-- `power.py`：`0**负数`（`zoo`）按未实现处理并抛出领域错误；Float/Infinity/NaN
-  指数未覆盖。已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
+- `power.py`：已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
   `_eval_power`、`Mul._eval_power` / `_eval_expand_power_base`，包含负底数分数幂、
-  复数 `I` 提取、负指数自动有理化与数值有理幂合并。
+  复数 `I` 提取、负指数自动有理化与数值有理幂合并；`0**负数`（Rational/Float
+  负指数）返回 `zoo`，`zoo**正数` 为 `zoo`、`zoo**负数` 为 `0`、`zoo**0` 为 `1`。
+  Float/Infinity/NaN 指数仍未完全覆盖。
 - `mul.py` 中的 `Integer._eval_power` 因子分解使用 32768 以内试除；超出范围的
   剩余合因子会作为一个因子保留（当前 golden 与补充随机差分用例均为小整数）。
 - `add.py` / `mul.py`：仅可交换表达式；非交换部分、Order 项、求值开关未覆盖。
@@ -71,9 +75,9 @@
   Symbol / Add / Mul / Pow / exp / log）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
   `n == 1 and isinstance(self, Number)` 特例未实现；其余函数类（sin、cos 等）的
   evalf 表项属于后续接口。
-- 非有限值（NaN / Infinity / ComplexInfinity）节点缺失处，evalf 走向需要这些值的
-  分支时抛 `BaseCoreError`（如 `evalf_mul` 的 special 分支、`0**负数` / `0**复数` 等）；
-  `strict=True` 且精度不足时抛 `PrecisionExhausted`。
+- 非有限值（Infinity / NaN 节点缺失处，以及 `zoo+zoo` / `zoo*0` 这类上游结果为
+  `nan` 的分支）抛 `BaseCoreError`；`strict=True` 且精度不足时抛
+  `PrecisionExhausted`。
 - `Mul._eval_evalf` 结尾的 `rv.expand()` 按 `Expr.expand` 移植了数值版管线
   （multinomial → power_base → power_exp → mul 循环），指数超过 10000 时抛
   `BaseCoreError`；`as_real_imag` 的近似按扩展实数判定处理。
@@ -85,13 +89,33 @@
 - `functions.elementary` 当前仅覆盖 `exp` / `log` / `Exp1` / `Pi` 切片：
   `trigonometric.py`、`hyperbolic.py`、`piecewise.py`、`complexes.py`、
   `miscellaneous.py`、`integers.py`、`_trigonometric_special.py` 与 `Function` /
-  `Application` 基础设施尚未移植。`log(0)` 在缺少 `zoo` 的当前核心中抛
-  `BaseCoreError`；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
+  `Application` 基础设施尚未移植。`log(0)` 目前仍抛 `BaseCoreError`（尚未切到上游
+  返回 `zoo` 的行为）；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
   按上游 `eval` 路径实现，其余分支保持未求值；`log` 的复数代数化仅覆盖
   `r ± r*I`（`log(2+2*I)` 等）的 `atan_table` 特例，其他有理复数的辐角表待后续补齐。
 - C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
 - C ABI 新增 `sym_exp1`、`sym_pi`、`sym_exp`、`sym_log`，以及既有接口对
   Exp1/Pi/exp/log 的打印、求值与假设支持。
+- `functions.combinatorial` 当前是 factorials 切片：`factorial`、`subfactorial`、
+  `factorial2`、`RisingFactorial`/`rf`、`FallingFactorial`/`ff`、`binomial`
+  的构造规则、打印、C ABI 与假设处理器已接入；`numbers.py` 中的 `bernoulli`、
+  `fibonacci`、`harmonic`、`partition` 等 combinatorics 数字函数尚未移植。
+  切片边界：
+  - `binomial` 在 `k.is_number` 但非整数的 gamma 比值分支保持未求值；
+    `binomial(n, k)` 的 `n.is_number` 展开（含 `expand(basic=True)` 数值展开）已实现。
+  - 非半整数有理数/浮点参数的 `factorial` evalf（gamma 乘积/递推）未实现；
+    `factorial(1/2 + m)` 走 `sqrt(pi)` 精确系数路径。
+  - 含 Float 参数的函数自动 evalf（`Function._new_` 的 Float auto-eval）未实现；
+    `factorial2` 对非整数/负偶数抛 `BaseCoreError`（上游 ValueError 文案一致）。
+  - `RisingFactorial`/`FallingFactorial` 整数阶绝对值超过 10000 抛
+    `BaseCoreError("...: integer order is too large in this slice")`。
+  - `zoo` 已作为 `ComplexInfinity` 单例接入 Add/Mul/Pow/evalf/假设/打印；
+    `zoo+zoo`、`zoo*0` 上游为 `nan`，本切片抛 `BaseCoreError`；无穷/NaN 常量仍未实现。
+  - 数值 `factorial`/`RisingFactorial`/`FallingFactorial` 的
+    `extended_positive`/`extended_negative` 假设按上游 evalf(2) 语义补齐：
+    有理 `factorial` 用 Gamma 区间符号，`rf`/`ff` 用 Gamma 比值符号；复数结果返回 None。
+- C ABI 新增 `sym_zoo`、`sym_factorial`、`sym_subfactorial`、`sym_factorial2`、
+  `sym_rising_factorial`、`sym_falling_factorial`、`sym_binomial`。
 - `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
   `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
   `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
@@ -128,5 +152,6 @@ python tests/golden/gen_evalf.py              # 重新生成 golden_evalf.tsv（
 python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条随机差分
 python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden_boolalg.tsv（curated + 随机差分）
 python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 golden_elementary*.tsv（str/srepr、assumptions、evalf）
+python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```

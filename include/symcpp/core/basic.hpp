@@ -32,7 +32,14 @@ enum NodeKind {
     NodeKind_Exp1 = 18,
     NodeKind_Pi = 19,
     NodeKind_Exp = 20,
-    NodeKind_Log = 21
+    NodeKind_Log = 21,
+    NodeKind_ComplexInfinity = 22,
+    NodeKind_Factorial = 23,
+    NodeKind_Subfactorial = 24,
+    NodeKind_Factorial2 = 25,
+    NodeKind_RisingFactorial = 26,
+    NodeKind_FallingFactorial = 27,
+    NodeKind_Binomial = 28
 };
 
 class Basic;
@@ -76,6 +83,13 @@ public:
     bool is_Pi() const { return kind() == NodeKind_Pi; }
     bool is_Exp() const { return kind() == NodeKind_Exp; }
     bool is_Log() const { return kind() == NodeKind_Log; }
+    bool is_ComplexInfinity() const { return kind() == NodeKind_ComplexInfinity; }
+    bool is_Factorial() const { return kind() == NodeKind_Factorial; }
+    bool is_Subfactorial() const { return kind() == NodeKind_Subfactorial; }
+    bool is_Factorial2() const { return kind() == NodeKind_Factorial2; }
+    bool is_RisingFactorial() const { return kind() == NodeKind_RisingFactorial; }
+    bool is_FallingFactorial() const { return kind() == NodeKind_FallingFactorial; }
+    bool is_Binomial() const { return kind() == NodeKind_Binomial; }
 
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }

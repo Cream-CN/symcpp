@@ -499,6 +499,90 @@ int main(void) {
             sym_expr_free(p);
             sym_expr_free(e);
         }
+
+        /* functions.combinatorial factorials slice C ABI. */
+        {
+            sym_expr_t* z = sym_zoo();
+            sym_expr_t* three = sym_integer(3);
+            sym_expr_t* four = sym_integer(4);
+            sym_expr_t* five = sym_integer(5);
+            sym_expr_t* half = sym_rational(1, 2);
+            sym_expr_t* f5 = sym_factorial(five);
+            sym_expr_t* sf4 = sym_subfactorial(four);
+            sym_expr_t* df5 = sym_factorial2(five);
+            sym_expr_t* rf_x3 = sym_rising_factorial(x, three);
+            sym_expr_t* ff_2x = sym_falling_factorial(two, x);
+            sym_expr_t* bin52 = sym_binomial(five, two);
+            char* cs;
+            if (!z || !three || !four || !five || !half || !f5 || !sf4 ||
+                !df5 || !rf_x3 || !ff_2x || !bin52) {
+                fprintf(stderr, "combinatorial constructors failed\n");
+                return 61;
+            }
+            cs = sym_str(z);
+            if (!cs || strcmp(cs, "zoo") != 0) {
+                fprintf(stderr, "sym_zoo str mismatch: %s\n", cs ? cs : "(null)");
+                return 62;
+            }
+            sym_string_free(cs);
+            if (sym_assumption(z, "infinite") != 1 ||
+                sym_assumption(z, "finite") != 0) {
+                fprintf(stderr, "sym_zoo assumption mismatch\n");
+                return 63;
+            }
+            cs = sym_str(f5);
+            if (!cs || strcmp(cs, "120") != 0) {
+                fprintf(stderr, "sym_factorial(5) mismatch: %s\n", cs ? cs : "(null)");
+                return 64;
+            }
+            sym_string_free(cs);
+            cs = sym_str(sf4);
+            if (!cs || strcmp(cs, "9") != 0) {
+                fprintf(stderr, "sym_subfactorial(4) mismatch: %s\n", cs ? cs : "(null)");
+                return 65;
+            }
+            sym_string_free(cs);
+            cs = sym_str(df5);
+            if (!cs || strcmp(cs, "15") != 0) {
+                fprintf(stderr, "sym_factorial2(5) mismatch: %s\n", cs ? cs : "(null)");
+                return 66;
+            }
+            sym_string_free(cs);
+            cs = sym_str(rf_x3);
+            if (!cs || strcmp(cs, "x*(x + 1)*(x + 2)") != 0) {
+                fprintf(stderr, "sym_rising_factorial mismatch: %s\n", cs ? cs : "(null)");
+                return 67;
+            }
+            sym_string_free(cs);
+            cs = sym_str(ff_2x);
+            if (!cs || strcmp(cs, "FallingFactorial(2, x)") != 0) {
+                fprintf(stderr, "sym_falling_factorial mismatch: %s\n", cs ? cs : "(null)");
+                return 68;
+            }
+            sym_string_free(cs);
+            cs = sym_str(bin52);
+            if (!cs || strcmp(cs, "10") != 0) {
+                fprintf(stderr, "sym_binomial mismatch: %s\n", cs ? cs : "(null)");
+                return 69;
+            }
+            sym_string_free(cs);
+            if (sym_factorial2(half) != NULL ||
+                sym_last_status() != SYM_ERR_DOMAIN) {
+                fprintf(stderr, "sym_factorial2(1/2) should fail with domain error\n");
+                return 70;
+            }
+            sym_expr_free(bin52);
+            sym_expr_free(ff_2x);
+            sym_expr_free(rf_x3);
+            sym_expr_free(df5);
+            sym_expr_free(sf4);
+            sym_expr_free(f5);
+            sym_expr_free(half);
+            sym_expr_free(five);
+            sym_expr_free(four);
+            sym_expr_free(three);
+            sym_expr_free(z);
+        }
         sym_expr_free(asx);
         sym_expr_free(anf_not);
         sym_expr_free(nnf_impl);

@@ -70,8 +70,16 @@ int class_rank(const Basic& b) {
         case NodeKind_Add: return 32;            // Add
         case NodeKind_Exp: return 33;            // exp
         case NodeKind_Log: return 34;            // log
-        // Boolean classes are absent from ordering_of_classes; rank 35 is
-        // the "unknown class" bucket, ties are broken by type name.
+        case NodeKind_RisingFactorial: return 35;  // RisingFactorial
+        case NodeKind_FallingFactorial: return 36; // FallingFactorial
+        case NodeKind_Factorial: return 37;        // factorial
+        case NodeKind_Binomial: return 38;         // binomial
+        // Classes absent from ordering_of_classes: ComplexInfinity,
+        // factorial2, subfactorial and the Boolean classes.  Rank 39 is the
+        // "unknown class" bucket, ties are broken by type name.
+        case NodeKind_ComplexInfinity:
+        case NodeKind_Factorial2:
+        case NodeKind_Subfactorial:
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_And:
@@ -81,9 +89,9 @@ int class_rank(const Basic& b) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
-            return 35;
+            return 39;
     }
-    return 35;
+    return 39;
 }
 
 int cmp_int(int a, int b) { return (a > b) - (a < b); }
@@ -105,10 +113,10 @@ int Basic::compare(const Basic& other) const {
     if (r1 != r2) {
         return r1 < r2 ? -1 : 1;
     }
-    // Boolean classes are absent from SymPy's ordering_of_classes, so when
+    // Classes absent from SymPy's ordering_of_classes share rank 39, so when
     // both sides are unknown-rank classes compare type names lexicographically
     // (sympy.core.basic._cmp_name).
-    if (kind() != other.kind() && r1 == 35 && r2 == 35) {
+    if (kind() != other.kind() && r1 == 39 && r2 == 39) {
         const std::string n1 = type_name();
         const std::string n2 = other.type_name();
         if (n1 != n2) return n1 < n2 ? -1 : 1;
@@ -151,10 +159,21 @@ int Basic::compare(const Basic& other) const {
         case NodeKind_ImaginaryUnit:
         case NodeKind_Exp1:
         case NodeKind_Pi:
+        case NodeKind_ComplexInfinity:
             return 0;
         case NodeKind_Exp:
-        case NodeKind_Log: {
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2: {
             return symcpp::compare(*args_[0], *other.args_[0]);
+        }
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial: {
+            int c = symcpp::compare(*args_[0], *other.args_[0]);
+            if (c != 0) return c;
+            return symcpp::compare(*args_[1], *other.args_[1]);
         }
         case NodeKind_Pow: {
             int c = symcpp::compare(*args_[0], *other.args_[0]);

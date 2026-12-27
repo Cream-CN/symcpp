@@ -483,7 +483,11 @@ Tri handler_add(const Basic& expr, int fact) {
             const NumericSign sign = numeric_sign(expr);
             if (sign == NumericSign_Positive) return B(positive);
             if (sign == NumericSign_Negative) return B(!positive);
-            if (sign == NumericSign_Zero || sign == NumericSign_NonReal) return Tri_False;
+            if (sign == NumericSign_Zero) return Tri_False;
+            // Complex numeric sums have no significant evalf(2) Float, so
+            // Expr._eval_is_extended_positive_negative returns None (facts
+            // may still infer False when extended_real is False).
+            if (sign == NumericSign_NonReal) return Tri_Unknown;
         }
         return add_sign(expr, positive);
     }

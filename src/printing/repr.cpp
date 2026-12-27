@@ -54,6 +54,8 @@ std::string srepr_impl(const ExprPtr& expr) {
             return "E";
         case NodeKind_Pi:
             return "pi";
+        case NodeKind_ComplexInfinity:
+            return "zoo";
         case NodeKind_BooleanTrue:
             return "true";
         case NodeKind_BooleanFalse:
@@ -81,6 +83,12 @@ std::string srepr_impl(const ExprPtr& expr) {
         case NodeKind_Pow:
         case NodeKind_Exp:
         case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
         case NodeKind_And:
         case NodeKind_Or:
         case NodeKind_Not:

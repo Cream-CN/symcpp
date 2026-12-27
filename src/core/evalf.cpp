@@ -1611,6 +1611,42 @@ ExprPtr pow_eval_evalf(const ExprPtr& self, long long prec) {
     return symcpp::pow(base, exp);
 }
 
+// Generic Function._eval_evalf for factorial on rational half-integers:
+// mpmath.factorial(x) == gamma(x + 1); for x = p/2 (p odd) this is an exact
+// rational multiple of sqrt(pi), evaluated with the same mpf primitives as
+// the exp/log slice.  Other rationals need gamma and stay unevaluated here.
+ExprPtr factorial_eval_evalf(const ExprPtr& x, long long prec) {
+    const ExprPtr& arg = x->args()[0];
+    if (!arg->is_Rational() || arg->is_Integer()) return ExprPtr();
+    const detail::RatData& d = detail::rat_data(arg);
+    if (d.q != 2) return ExprPtr();
+    const cpp_int m = (d.p + 1) / 2;
+    cpp_int num = 1;
+    cpp_int den = 1;
+    if (m >= 0) {
+        for (cpp_int j = 1; j <= m; ++j) {
+            num *= (2 * j - 1);
+            den *= 2;
+        }
+    } else {
+        const cpp_int k = -m;
+        for (cpp_int j = 1; j <= k; ++j) {
+            num *= 2;
+            den *= -(2 * j - 1);
+        }
+    }
+    if (den < 0) {
+        num = -num;
+        den = -den;
+    }
+    const long long work = prec + 24;
+    const Mpf piw = detail::mpf_pi(work, RoundNearest);
+    const Mpf sq = detail::mpf_sqrt(piw, work, RoundNearest);
+    const Mpf coeff = detail::from_rational(num, den, work, RoundNearest);
+    const Mpf val = detail::mpf_mul(sq, coeff, work, RoundNearest);
+    return detail::float_from_mpf(val, prec);
+}
+
 // Expr._eval_evalf dispatch for the node kinds of this slice.
 ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
     switch (x->kind()) {
@@ -1631,6 +1667,15 @@ ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
         case NodeKind_ITE:
             // EvalfMixin._eval_evalf default: None
             return ExprPtr();
+        case NodeKind_ComplexInfinity:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
+            return ExprPtr();
+        case NodeKind_Factorial:
+            return factorial_eval_evalf(x, prec);
         case NodeKind_Integer:
         case NodeKind_Rational:
         case NodeKind_Float:
@@ -1766,6 +1811,14 @@ EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
 }
 
 }  // namespace
+
+namespace detail {
+
+ExprPtr expand_numeric_expr(const ExprPtr& e) {
+    return expand_numeric(e);
+}
+
+}  // namespace detail
 
 // ---------------------------------------------------------------------------
 // EvalfMixin.evalf / N (evalf.py lines 1650-1841)

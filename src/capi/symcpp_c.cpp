@@ -16,6 +16,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
 #include "symcpp/printing/repr.hpp"
@@ -167,6 +168,17 @@ sym_expr_t* sym_pi(void) {
     }
 }
 
+sym_expr_t* sym_zoo(void) {
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::zoo());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
 sym_expr_t* sym_exp(const sym_expr_t* arg) {
     if (!arg) {
         set_status(SYM_ERR_INVALID_ARGUMENT);
@@ -189,6 +201,99 @@ sym_expr_t* sym_log(const sym_expr_t* arg) {
     }
     try {
         sym_expr_t* result = new sym_expr(symcpp::log::make(arg->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_factorial(const sym_expr_t* n) {
+    if (!n) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::factorial::make(n->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_subfactorial(const sym_expr_t* arg) {
+    if (!arg) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::subfactorial::make(arg->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_factorial2(const sym_expr_t* arg) {
+    if (!arg) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::factorial2::make(arg->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_rising_factorial(const sym_expr_t* x, const sym_expr_t* k) {
+    if (!x || !k) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::RisingFactorial::make(x->expr, k->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_falling_factorial(const sym_expr_t* x, const sym_expr_t* k) {
+    if (!x || !k) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::FallingFactorial::make(x->expr, k->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_binomial(const sym_expr_t* n, const sym_expr_t* k) {
+    if (!n || !k) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::binomial::make(n->expr, k->expr));
         set_status(SYM_OK);
         return result;
     } catch (...) {

@@ -30,6 +30,7 @@ set(SYMCPP_SOURCES
     src/core/assumptions_rules.cpp
     src/core/numeric_sign.cpp
     src/functions/elementary/exponential.cpp
+    src/functions/combinatorial/factorials.cpp
     src/logic/boolalg.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
@@ -103,6 +104,28 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_elementary_api_test tests/elementary/elementary_api_test.cpp)
     target_link_libraries(symcpp_elementary_api_test PRIVATE symcpp)
     add_test(NAME elementary_api COMMAND symcpp_elementary_api_test)
+
+    add_executable(symcpp_combinatorial_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_combinatorial_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_golden COMMAND symcpp_combinatorial_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial.tsv")
+
+    add_executable(symcpp_combinatorial_assumptions_runner tests/golden/assumptions_runner.cpp)
+    target_link_libraries(symcpp_combinatorial_assumptions_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_assumptions COMMAND symcpp_combinatorial_assumptions_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial_assumptions.tsv")
+
+    add_executable(symcpp_combinatorial_evalf_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_combinatorial_evalf_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_evalf COMMAND symcpp_combinatorial_evalf_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial_evalf.tsv")
+
+    add_executable(symcpp_combinatorial_api_test tests/combinatorial/combinatorial_api_test.cpp)
+    target_link_libraries(symcpp_combinatorial_api_test PRIVATE symcpp)
+    add_test(NAME combinatorial_api COMMAND symcpp_combinatorial_api_test)
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
