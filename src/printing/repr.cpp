@@ -1,0 +1,86 @@
+// SymC++ printing/repr.cpp
+// Follows sympy/printing/repr.py srepr for the first slice.
+#include "symcpp/printing/repr.hpp"
+
+#include <string>
+#include <vector>
+
+#include "symcpp/core/numbers.hpp"
+#include "symcpp/core/symbol.hpp"
+#include "core/rat_internal.hpp"
+
+namespace symcpp {
+namespace printing {
+
+namespace {
+
+std::string py_repr_string(const std::string& s) {
+    // Python repr() style for simple identifiers/strings: single quotes.
+    bool has_single = s.find('\'') != std::string::npos;
+    bool has_double = s.find('"') != std::string::npos;
+    char quote = (has_single && !has_double) ? '"' : '\'';
+    std::string out;
+    out.push_back(quote);
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        char ch = s[i];
+        if (ch == '\\') {
+            out += "\\\\";
+        } else if (ch == quote) {
+            out.push_back('\\');
+            out.push_back(quote);
+        } else if (ch == '\n') {
+            out += "\\n";
+        } else if (ch == '\r') {
+            out += "\\r";
+        } else if (ch == '\t') {
+            out += "\\t";
+        } else {
+            out.push_back(ch);
+        }
+    }
+    out.push_back(quote);
+    return out;
+}
+
+std::string srepr_impl(const ExprPtr& expr) {
+    switch (expr->kind()) {
+        case NodeKind_Symbol:
+            return "Symbol(" +
+                   py_repr_string(static_cast<const Symbol&>(*expr).name()) + ")";
+        case NodeKind_ImaginaryUnit:
+            return "I";
+        case NodeKind_Integer: {
+            const Rational& r = static_cast<const Rational&>(*expr);
+            return "Integer(" + r.p_str() + ")";
+        }
+        case NodeKind_Rational: {
+            const Rational& r = static_cast<const Rational&>(*expr);
+            return "Rational(" + r.p_str() + ", " + r.q_str() + ")";
+        }
+        case NodeKind_Add:
+        case NodeKind_Mul:
+        case NodeKind_Pow: {
+            const std::vector<ExprPtr>& a = expr->args();
+            std::string out = std::string(expr->type_name()) + "(";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += srepr_impl(a[i]);
+            }
+            out += ")";
+            return out;
+        }
+    }
+    return std::string();
+}
+
+}  // namespace
+
+std::string srepr(const ExprPtr& expr) {
+    if (!expr) {
+        return std::string();
+    }
+    return srepr_impl(expr);
+}
+
+}  // namespace printing
+}  // namespace symcpp
