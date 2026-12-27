@@ -615,6 +615,68 @@ int main(void) {
         sym_expr_free(z);
         sym_expr_free(y);
     }
+    /* parsing.sympify / parse_expr C ABI. */
+    {
+        sym_expr_t* p1 = sym_sympify("x^2 + 2*x + 1");
+        sym_expr_t* p2 = sym_parse_expr("2*x + 1");
+        sym_expr_t* p3 = sym_parse_expr_ex("2x+1", SYM_PARSE_IMPLICIT);
+        sym_expr_t* p4 = sym_parse_expr_ex("0.1", SYM_PARSE_RATIONAL);
+        sym_expr_t* p5 = sym_parse_expr_ex("2x^2",
+            SYM_PARSE_IMPLICIT | SYM_PARSE_CONVERT_XOR);
+        char* ps = NULL;
+        ps = p1 ? sym_str(p1) : NULL;
+        if (!p1 || !ps || strcmp(ps, "x**2 + 2*x + 1") != 0) {
+            fprintf(stderr, "sym_sympify mismatch: %s\n", ps ? ps : "(null)");
+            return 73;
+        }
+        sym_string_free(ps);
+        ps = p2 ? sym_str(p2) : NULL;
+        if (!p2 || !ps || strcmp(ps, "2*x + 1") != 0) {
+            fprintf(stderr, "sym_parse_expr mismatch: %s\n", ps ? ps : "(null)");
+            return 74;
+        }
+        sym_string_free(ps);
+        ps = p3 ? sym_str(p3) : NULL;
+        if (!p3 || !ps || strcmp(ps, "2*x + 1") != 0) {
+            fprintf(stderr, "sym_parse_expr_ex implicit mismatch: %s\n",
+                    ps ? ps : "(null)");
+            return 75;
+        }
+        sym_string_free(ps);
+        ps = p4 ? sym_str(p4) : NULL;
+        if (!p4 || !ps || strcmp(ps, "1/10") != 0) {
+            fprintf(stderr, "sym_parse_expr_ex rational mismatch: %s\n",
+                    ps ? ps : "(null)");
+            return 76;
+        }
+        sym_string_free(ps);
+        ps = p5 ? sym_str(p5) : NULL;
+        if (!p5 || !ps || strcmp(ps, "2*x**2") != 0) {
+            fprintf(stderr, "sym_parse_expr_ex flags mismatch: %s\n",
+                    ps ? ps : "(null)");
+            return 77;
+        }
+        sym_string_free(ps);
+        if (sym_sympify("1+") != NULL || sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "sym_sympify bad input should fail with domain error\n");
+            return 78;
+        }
+        if (sym_sympify(NULL) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_parse_expr(NULL) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_parse_expr_ex("x", 8u) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+            fprintf(stderr, "parsing NULL/flags should be invalid argument\n");
+            return 79;
+        }
+        sym_expr_free(p5);
+        sym_expr_free(p4);
+        sym_expr_free(p3);
+        sym_expr_free(p2);
+        sym_expr_free(p1);
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

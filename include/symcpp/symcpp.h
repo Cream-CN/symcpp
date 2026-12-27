@@ -152,6 +152,23 @@ char* sym_latex(const sym_expr_t* expr);
 void sym_string_free(char* s);
 
 /*
+ * Parsing (sympy.parsing.sympy_parser + sympy.core.sympify).
+ * sym_sympify mirrors sympify(str): standard transformations plus convert_xor.
+ * sym_parse_expr mirrors parse_expr(str) with standard transformations.
+ * sym_parse_expr_ex appends the requested transformations in this order:
+ * ImplicitMultiplicationApplication (SYM_PARSE_IMPLICIT), ConvertXor
+ * (SYM_PARSE_CONVERT_XOR), Rationalize (SYM_PARSE_RATIONAL).
+ * Null input or unknown flag bits -> NULL with SYM_ERR_INVALID_ARGUMENT;
+ * parse/evaluation failures -> NULL with SYM_ERR_DOMAIN.
+ */
+#define SYM_PARSE_IMPLICIT 1u
+#define SYM_PARSE_CONVERT_XOR 2u
+#define SYM_PARSE_RATIONAL 4u
+sym_expr_t* sym_sympify(const char* text);
+sym_expr_t* sym_parse_expr(const char* text);
+sym_expr_t* sym_parse_expr_ex(const char* text, unsigned int flags);
+
+/*
  * Three-valued assumption query, mirroring `expr.is_<fact>`:
  *   1 = True, 0 = False, -1 = unknown.
  * `fact` is one of the names accepted by SymPy (`positive`, `integer`,

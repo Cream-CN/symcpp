@@ -39,6 +39,7 @@
 | `sympy/functions/elementary/exponential.py`（exp/log 切片） | `include/symcpp/functions/elementary/exponential.hpp` | `src/functions/elementary/exponential.cpp` | 切片完成（`exp`/`log` 类、`eval` 构造规则、eager expansion 的常用分支） |
 | `sympy/functions/combinatorial/factorials.py`（factorials 切片） | `include/symcpp/functions/combinatorial/factorials.hpp` | `src/functions/combinatorial/factorials.cpp` | 切片完成（`factorial`/`subfactorial`/`factorial2`/`RisingFactorial(rf)`/`FallingFactorial(ff)`/`binomial`；`ComplexInfinity` 节点与算术吸收） |
 | `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
+| `sympy/parsing/sympy_parser.py`、`sympy/core/sympify.py` | `include/symcpp/parsing/sympify.hpp` | `src/parsing/sympy_parser.cpp`、`src/parsing/sympify.cpp`、`src/parsing/sympy_global_names.hpp`（生成表） | 切片完成（Python 风格 tokenizer、12 个 token 变换、`parse_expr`、`sympify` 字符串/数值/ExprPtr 重载、C ABI 解析入口） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -158,6 +159,62 @@
   `term_to_integer`/`integer_to_term`、整数下标的 `sym_sop_form`/`sym_pos_form`、
   `sym_anf_form`/`sym_anf_coeffs` 与 `sym_bool_minterm`/`maxterm`/`monomial`；
   `BoolInput` 的位列表/partial 变体只保留 C++ 接口。
+- `parsing.sympify` 当前切片：
+  - 公共入口位于 `symcpp::parsing`，并在 `symcpp` 根命名空间导出
+    `using parsing::parse_expr; using parsing::sympify;`。包含
+    `ParseError`、`SympifyError`、12 个 `Transformation` 枚举（与上游顺序一致）、
+    `standard_transformations()`（5 个）、`implicit_transformations()`（前 6 个，对应
+    `transformations="implicit"`）、`all_transformations()`（12 个）、
+    `transformation_name()`、`ParseOptions`、`SympifyOptions`，以及
+    `parse_expr` / `sympify` 的字符串、`ExprPtr`、`const char*`、`double`、`bool`
+    与整数模板重载。
+  - 与上游一致的变换管线：字符串去 `\n` 仅发生在 `sympify`；`parse_expr` 默认
+    standard 变换，`evaluate` 与 `local_dict` 可配置；`sympify` 支持
+    `convert_xor=True`（默认）、`rational=True`、`local_dict`、`evaluate=True`。
+    整数（含 `unsigned long long` 最大范围）、十六/八/二进制与下划线字面量、
+    Float、`j/J` 虚数后缀、重复小数 `1.2[3]`、阶乘记号、`^` 转换、隐式乘法/函数应用、
+    函数指数、等式转换与有理化按冻结源码移植。
+  - 全局名表由 `tools/gen_parsing_globals.py` 用 AST 从冻结 `sympy/__init__.py`
+    的 `__all__` 提取（924 个名字），并用 Python `unicodedata` 生成 31 个不拆分
+    的希腊小写名，写入 `src/parsing/sympy_global_names.hpp`；运行时不依赖 Python。
+  - 切片边界：
+    - `evaluate=False`、自定义 `global_dict`、关键字参数、元组/列表/字典/属性访问、
+      切片、比较与关系式运算符、条件表达式与赋值语句不支持，统一抛
+      `ParseError`（字符串 `sympify` 包装为 `SympifyError`）。
+    - `Lambda` 变换可改写记号，但 `Lambda` 求值未实现；`ConvertEqualsSigns` 可生成
+      `Eq(...)` 调用，但关系式/`Eq` 求值未实现；未定义 `Function`、未移植的 SymPy
+      可调用全局（如 `sin`、`max` 等，除非后续切片接入）与未实现的内置调用报
+      `ParseError`。裸 `true`/`false` 解析为 `BooleanTrue`/`BooleanFalse`；
+      布尔节点参数可传 Python 风格的 `True`/`False`。
+    - Python `and`/`or` 采用 eager 求值并返回操作数（与 Python 的短路副作用/错误
+      分支不同）；`not` 返回 Python bool 值，只可在布尔调用参数中使用；顶层
+      Python bool 结果（如 `parse_expr("not x")`、顶层 `True`/`False`）或顶层字符串
+      字面量因没有对应 `Expr` 节点而抛 `ParseError`。
+    - `~` 对 Integer 为 Python 位运算 `-p-1`，其他节点为 `Not`；`&`/`|` 两侧均为
+      Integer 时做补码位运算（任意宽度 `cpp_int`），否则构造 `And`/`Or`；`^` 仅在
+      未启用 `ConvertXor` 时做整数异或或 `Xor`。`//`/`%` 仅支持整数并实现 Python
+      的 floor/mod 语义，除零抛 `ParseError`；`/` 走 SymPy 除法。
+    - 数字字面量拒绝前导零与非法下划线；有理字符串指数限制在 ±1,000,000 以防
+      DoS；任意大整数通过 `cpp_int` 保持。`parse_expr` 不剥离顶层换行，括号内
+      换行忽略；`sympify` 按上游剥离全部 `\n`（因此 `"x\ny"` 变为 `Symbol('xy')`）。
+    - 字符串字面量支持单双引号、三引号、`r/u/b` 前缀与 Python 转义，`f` 前缀明确
+      拒绝；`b` 前缀只产生解码后的字符串 token，不区分 Python `bytes` 类型。
+    - `oo`/`nan`/`Infinity`/`NegativeInfinity`/`ComplexInfinity`/`NaN` 节点尚缺失，
+      裸用或调用明确报 `ParseError`；`log(0)` 目前仍继承 `functions.elementary` 切片
+      抛 `BaseCoreError` 的边界，上游 `log(zoo)`、`exp(Float)`、`log(Float)`、
+      `sqrt(complex Float)` 等自动数值求值未接入，解析 golden 随机语料因此只覆盖
+      已移植的符号/精确算术与函数构造。`Integer(Float)`、`Rational(Float)` 在本切片
+      明确拒绝。
+    - `split_symbols` 的 ASCII 数字聚合成 `Number`，Unicode 十进制数字暂不聚合；
+      已知全局名/希腊小写名按生成表不拆分（如 `xI` 保持 `Symbol('xI')`）。
+    - parser/变换/求值器带线程局部递归深度上限 512，极深括号、一元链与嵌套调用
+      抛 `ParseError("parsing: maximum recursion depth exceeded ...")`；与其余切片
+      相同，极深 `ExprPtr` 的析构仍受共享指针递归释放限制。
+  - C ABI 新增 `sym_sympify(text)`、`sym_parse_expr(text)` 与
+    `sym_parse_expr_ex(text, flags)`，flags 位 `SYM_PARSE_IMPLICIT`、
+    `SYM_PARSE_CONVERT_XOR`、`SYM_PARSE_RATIONAL` 按此顺序追加对应变换；
+    空指针/未知 flag 返回 `SYM_ERR_INVALID_ARGUMENT`，解析失败返回
+    `SYM_ERR_DOMAIN`。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
@@ -208,6 +265,8 @@ python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden
 python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 golden_elementary*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
+python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden_parsing.tsv（curated + 随机差分；默认模式/隐式/全部变换）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
+python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
 ```

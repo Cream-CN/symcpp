@@ -32,6 +32,8 @@ set(SYMCPP_SOURCES
     src/functions/elementary/exponential.cpp
     src/functions/combinatorial/factorials.cpp
     src/logic/boolalg.cpp
+    src/parsing/sympy_parser.cpp
+    src/parsing/sympify.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
     src/printing/latex.cpp
@@ -127,6 +129,16 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_combinatorial_api_test tests/combinatorial/combinatorial_api_test.cpp)
     target_link_libraries(symcpp_combinatorial_api_test PRIVATE symcpp)
     add_test(NAME combinatorial_api COMMAND symcpp_combinatorial_api_test)
+
+    add_executable(symcpp_parsing_runner tests/golden/parsing_runner.cpp)
+    target_link_libraries(symcpp_parsing_runner PRIVATE symcpp)
+    target_include_directories(symcpp_parsing_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME parsing_golden COMMAND symcpp_parsing_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_parsing.tsv")
+
+    add_executable(symcpp_parsing_api_test tests/parsing/parsing_api_test.cpp)
+    target_link_libraries(symcpp_parsing_api_test PRIVATE symcpp)
+    add_test(NAME parsing_api COMMAND symcpp_parsing_api_test)
 
     add_executable(symcpp_latex_runner tests/golden/latex_runner.cpp)
     target_link_libraries(symcpp_latex_runner PRIVATE symcpp)

@@ -19,6 +19,7 @@
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
+#include "symcpp/parsing/sympify.hpp"
 #include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
@@ -975,6 +976,67 @@ sym_expr_t* sym_bool_monomial(long long value, const sym_expr_t* const* variable
 }
 
 void sym_string_free(char* s) { std::free(s); }
+
+static sym_expr_t* wrap_parsed_expr(const symcpp::ExprPtr& expr) {
+    if (!expr) {
+        set_status(SYM_ERR_DOMAIN);
+        return NULL;
+    }
+    sym_expr_t* result = new sym_expr(expr);
+    set_status(SYM_OK);
+    return result;
+}
+
+sym_expr_t* sym_sympify(const char* text) {
+    if (!text) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        return wrap_parsed_expr(symcpp::parsing::sympify(std::string(text)));
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_parse_expr(const char* text) {
+    if (!text) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        return wrap_parsed_expr(symcpp::parsing::parse_expr(std::string(text)));
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_parse_expr_ex(const char* text, unsigned int flags) {
+    if (!text || (flags & ~7u) != 0) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        symcpp::parsing::ParseOptions options;
+        options.transformations = symcpp::parsing::standard_transformations();
+        if (flags & SYM_PARSE_IMPLICIT) {
+            options.transformations.push_back(
+                symcpp::parsing::Transformation::ImplicitMultiplicationApplication);
+        }
+        if (flags & SYM_PARSE_CONVERT_XOR) {
+            options.transformations.push_back(symcpp::parsing::Transformation::ConvertXor);
+        }
+        if (flags & SYM_PARSE_RATIONAL) {
+            options.transformations.push_back(symcpp::parsing::Transformation::Rationalize);
+        }
+        return wrap_parsed_expr(symcpp::parsing::parse_expr(std::string(text), options));
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
 
 void sym_expr_free(sym_expr_t* expr) { delete expr; }
 
