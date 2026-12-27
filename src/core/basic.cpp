@@ -66,6 +66,18 @@ int class_rank(const Basic& b) {
         case NodeKind_Pow: return 30;            // Pow
         case NodeKind_Mul: return 31;            // Mul
         case NodeKind_Add: return 32;            // Add
+        // Boolean classes are absent from ordering_of_classes; rank 33 is
+        // the "unknown class" bucket, ties are broken by type name.
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+            return 33;
     }
     return 33;
 }
@@ -88,6 +100,14 @@ int Basic::compare(const Basic& other) const {
     int r2 = class_rank(other);
     if (r1 != r2) {
         return r1 < r2 ? -1 : 1;
+    }
+    // Boolean classes are absent from SymPy's ordering_of_classes, so when
+    // both sides are unknown-rank classes compare type names lexicographically
+    // (sympy.core.basic._cmp_name).
+    if (kind() != other.kind() && r1 == 33 && r2 == 33) {
+        const std::string n1 = type_name();
+        const std::string n2 = other.type_name();
+        if (n1 != n2) return n1 < n2 ? -1 : 1;
     }
     switch (kind()) {
         case NodeKind_Integer: {
@@ -132,7 +152,11 @@ int Basic::compare(const Basic& other) const {
             return symcpp::compare(*args_[1], *other.args_[1]);
         }
         case NodeKind_Mul:
-        case NodeKind_Add: {
+        case NodeKind_Add:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Xor:
+        case NodeKind_Equivalent: {
             int c = cmp_int(static_cast<int>(args_.size()), static_cast<int>(other.args_.size()));
             if (c != 0) return c;
             for (std::size_t i = 0; i < args_.size(); ++i) {
@@ -141,6 +165,20 @@ int Basic::compare(const Basic& other) const {
             }
             return 0;
         }
+        case NodeKind_Not:
+        case NodeKind_Implies:
+        case NodeKind_ITE: {
+            int c = cmp_int(static_cast<int>(args_.size()), static_cast<int>(other.args_.size()));
+            if (c != 0) return c;
+            for (std::size_t i = 0; i < args_.size(); ++i) {
+                c = symcpp::compare(*args_[i], *other.args_[i]);
+                if (c != 0) return c;
+            }
+            return 0;
+        }
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+            return 0;
     }
     return 0;
 }

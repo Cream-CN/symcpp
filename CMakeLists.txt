@@ -29,6 +29,7 @@ set(SYMCPP_SOURCES
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
     src/core/numeric_sign.cpp
+    src/logic/boolalg.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
 )
@@ -69,6 +70,16 @@ if(SYMCPP_BUILD_TESTS)
     target_include_directories(symcpp_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME evalf COMMAND symcpp_evalf_runner
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_evalf.tsv")
+
+    add_executable(symcpp_boolalg_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_boolalg_runner PRIVATE symcpp)
+    target_include_directories(symcpp_boolalg_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME boolalg_golden COMMAND symcpp_boolalg_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_boolalg.tsv")
+
+    add_executable(symcpp_boolalg_api_test tests/boolalg/boolalg_api_test.cpp)
+    target_link_libraries(symcpp_boolalg_api_test PRIVATE symcpp)
+    add_test(NAME boolalg_api COMMAND symcpp_boolalg_api_test)
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)

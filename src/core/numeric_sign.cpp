@@ -295,6 +295,15 @@ bool eval_value(const Basic& expr, Value& out) {
         case NodeKind_Pow:
             return eval_pow(expr, out);
         case NodeKind_Symbol:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
             break;
     }
     return false;

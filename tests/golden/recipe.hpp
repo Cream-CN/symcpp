@@ -19,6 +19,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/logic/boolalg.hpp"
 
 namespace golden {
 
@@ -166,6 +167,131 @@ inline symcpp::ExprPtr eval(const Node& n) {
     if (op == "sub") {
         if (args.size() != 2) throw std::runtime_error("(sub A B) expects 2 args");
         return symcpp::sub(args[0], args[1]);
+    }
+    if (op == "true") {
+        if (!args.empty()) throw std::runtime_error("(true) expects no args");
+        return symcpp::boolean_true();
+    }
+    if (op == "false") {
+        if (!args.empty()) throw std::runtime_error("(false) expects no args");
+        return symcpp::boolean_false();
+    }
+    if (op == "not") {
+        if (args.size() != 1) throw std::runtime_error("(not A) expects 1 arg");
+        return symcpp::Not::make(args[0]);
+    }
+    if (op == "and") return symcpp::And::make(args);
+    if (op == "or") return symcpp::Or::make(args);
+    if (op == "xor") return symcpp::Xor::make(args);
+    if (op == "xor-keep") return symcpp::Xor::make(args, false);
+    if (op == "equiv") return symcpp::Equivalent::make(args);
+    if (op == "nand") return symcpp::Nand::make(args);
+    if (op == "nor") return symcpp::Nor::make(args);
+    if (op == "xnor") return symcpp::Xnor::make(args);
+    if (op == "exclusive") return symcpp::Exclusive::make(args);
+    if (op == "implies") {
+        if (args.size() != 2) throw std::runtime_error("(implies A B) expects 2 args");
+        return symcpp::Implies::make(args[0], args[1]);
+    }
+    if (op == "ite") {
+        if (args.size() != 3) throw std::runtime_error("(ite A B C) expects 3 args");
+        return symcpp::ITE::make(args[0], args[1], args[2]);
+    }
+    if (op == "to-nnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf E) expects 1 arg");
+        return symcpp::to_nnf(args[0]);
+    }
+    if (op == "to-nnf-nosimp") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf-nosimp E) expects 1 arg");
+        return symcpp::to_nnf(args[0], false);
+    }
+    if (op == "to-nnf-dnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf-dnf E) expects 1 arg");
+        return symcpp::to_nnf(args[0], true, "dnf");
+    }
+    if (op == "to-nnf-cnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf-cnf E) expects 1 arg");
+        return symcpp::to_nnf(args[0], true, "cnf");
+    }
+    if (op == "to-nnf-nosimp-dnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf-nosimp-dnf E) expects 1 arg");
+        return symcpp::to_nnf(args[0], false, "dnf");
+    }
+    if (op == "to-nnf-nosimp-cnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-nnf-nosimp-cnf E) expects 1 arg");
+        return symcpp::to_nnf(args[0], false, "cnf");
+    }
+    if (op == "to-cnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-cnf E) expects 1 arg");
+        return symcpp::to_cnf(args[0]);
+    }
+    if (op == "to-cnf-simp") {
+        if (args.size() != 1) throw std::runtime_error("(to-cnf-simp E) expects 1 arg");
+        return symcpp::to_cnf(args[0], true);
+    }
+    if (op == "to-dnf") {
+        if (args.size() != 1) throw std::runtime_error("(to-dnf E) expects 1 arg");
+        return symcpp::to_dnf(args[0]);
+    }
+    if (op == "to-dnf-simp") {
+        if (args.size() != 1) throw std::runtime_error("(to-dnf-simp E) expects 1 arg");
+        return symcpp::to_dnf(args[0], true);
+    }
+    if (op == "to-anf") {
+        if (args.size() != 1) throw std::runtime_error("(to-anf E) expects 1 arg");
+        return symcpp::to_anf(args[0]);
+    }
+    if (op == "to-anf-shallow") {
+        if (args.size() != 1) throw std::runtime_error("(to-anf-shallow E) expects 1 arg");
+        return symcpp::to_anf(args[0], false);
+    }
+    if (op == "elim-impl") {
+        if (args.size() != 1) throw std::runtime_error("(elim-impl E) expects 1 arg");
+        return symcpp::eliminate_implications(args[0]);
+    }
+    if (op == "elim-impl-dnf") {
+        if (args.size() != 1) throw std::runtime_error("(elim-impl-dnf E) expects 1 arg");
+        return symcpp::eliminate_implications(args[0], "dnf");
+    }
+    if (op == "elim-impl-cnf") {
+        if (args.size() != 1) throw std::runtime_error("(elim-impl-cnf E) expects 1 arg");
+        return symcpp::eliminate_implications(args[0], "cnf");
+    }
+    if (op == "distribute-and-over-or") {
+        if (args.size() != 1) throw std::runtime_error("(distribute-and-over-or E) expects 1 arg");
+        return symcpp::distribute_and_over_or(args[0]);
+    }
+    if (op == "distribute-or-over-and") {
+        if (args.size() != 1) throw std::runtime_error("(distribute-or-over-and E) expects 1 arg");
+        return symcpp::distribute_or_over_and(args[0]);
+    }
+    if (op == "distribute-xor-over-and") {
+        if (args.size() != 1) throw std::runtime_error("(distribute-xor-over-and E) expects 1 arg");
+        return symcpp::distribute_xor_over_and(args[0]);
+    }
+    if (op == "simplify-logic") {
+        if (args.size() != 1) throw std::runtime_error("(simplify-logic E) expects 1 arg");
+        return symcpp::simplify_logic(args[0]);
+    }
+    if (op == "simplify-logic-cnf") {
+        if (args.size() != 1) throw std::runtime_error("(simplify-logic-cnf E) expects 1 arg");
+        return symcpp::simplify_logic(args[0], "cnf");
+    }
+    if (op == "simplify-logic-dnf") {
+        if (args.size() != 1) throw std::runtime_error("(simplify-logic-dnf E) expects 1 arg");
+        return symcpp::simplify_logic(args[0], "dnf");
+    }
+    if (op == "simplify-logic-dc") {
+        if (args.size() != 2) throw std::runtime_error("(simplify-logic-dc E DC) expects 2 args");
+        return symcpp::simplify_logic(args[0], "", true, false, args[1]);
+    }
+    if (op == "simplify-logic-dc-cnf") {
+        if (args.size() != 2) throw std::runtime_error("(simplify-logic-dc-cnf E DC) expects 2 args");
+        return symcpp::simplify_logic(args[0], "cnf", true, false, args[1]);
+    }
+    if (op == "simplify-logic-dc-dnf") {
+        if (args.size() != 2) throw std::runtime_error("(simplify-logic-dc-dnf E DC) expects 2 args");
+        return symcpp::simplify_logic(args[0], "dnf", true, false, args[1]);
     }
     throw std::runtime_error("unknown recipe operator '" + op + "'");
 }

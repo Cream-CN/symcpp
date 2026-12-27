@@ -274,12 +274,22 @@ void seed_kb(FactKB& kb, const Basic& expr) {
             return;
         }
         case NodeKind_Add:
-        case NodeKind_Mul: {
-            // operations.AssocOp: `is_commutative = True`.
+        case NodeKind_Mul:
+        case NodeKind_And:
+        case NodeKind_Or: {
+            // operations.AssocOp / LatticeOp: `is_commutative = True`.
             const Seed seeds[] = {{f.commutative, Tri_True}};
             seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
             return;
         }
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+            return;
         case NodeKind_Pow: {
             // power.Pow.__new__ stores the flag on the instance:
             //     obj.is_commutative = (base.is_commutative and exp.is_commutative)
@@ -313,6 +323,15 @@ Tri eval_handler(const Basic& expr, int fact) {
             return handler_pow(expr, fact);
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
             break;
     }
     return Tri_Unknown;
@@ -393,6 +412,15 @@ bool expr_is_number(const Basic& expr) {
     // False.
     switch (expr.kind()) {
         case NodeKind_Symbol:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
             return false;
         case NodeKind_Integer:
         case NodeKind_Rational:

@@ -1548,6 +1548,15 @@ ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
     switch (x->kind()) {
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
             // EvalfMixin._eval_evalf default: None
             return ExprPtr();
         case NodeKind_Integer:

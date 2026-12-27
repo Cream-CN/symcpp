@@ -50,6 +50,10 @@ std::string srepr_impl(const ExprPtr& expr) {
                    py_repr_string(static_cast<const Symbol&>(*expr).name()) + ")";
         case NodeKind_ImaginaryUnit:
             return "I";
+        case NodeKind_BooleanTrue:
+            return "true";
+        case NodeKind_BooleanFalse:
+            return "false";
         case NodeKind_Integer: {
             const Rational& r = static_cast<const Rational&>(*expr);
             return "Integer(" + r.p_str() + ")";
@@ -70,7 +74,14 @@ std::string srepr_impl(const ExprPtr& expr) {
         }
         case NodeKind_Add:
         case NodeKind_Mul:
-        case NodeKind_Pow: {
+        case NodeKind_Pow:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE: {
             const std::vector<ExprPtr>& a = expr->args();
             std::string out = std::string(expr->type_name()) + "(";
             for (std::size_t i = 0; i < a.size(); ++i) {

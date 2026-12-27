@@ -44,6 +44,95 @@ sym_expr_t* sym_pow(const sym_expr_t* base, const sym_expr_t* exp);
  */
 sym_expr_t* sym_evalf(const sym_expr_t* expr, int n);
 
+/*
+ * Propositional logic (sympy.logic.boolalg slice).
+ * All functions report failures through NULL / -1 and sym_last_status().
+ */
+sym_expr_t* sym_boolean_true(void);
+sym_expr_t* sym_boolean_false(void);
+sym_expr_t* sym_as_boolean(const sym_expr_t* expr);
+sym_expr_t* sym_not(const sym_expr_t* expr);
+sym_expr_t* sym_and(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_or(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_xor(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_nand(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_nor(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_xnor(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_exclusive(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_implies(const sym_expr_t* a, const sym_expr_t* b);
+sym_expr_t* sym_equivalent(const sym_expr_t* const* args, size_t nargs);
+sym_expr_t* sym_ite(const sym_expr_t* condition, const sym_expr_t* true_branch,
+                    const sym_expr_t* false_branch);
+
+/* Predicates return 1 (true), 0 (false), or -1 on invalid input. */
+int sym_is_literal(const sym_expr_t* expr);
+int sym_is_nnf(const sym_expr_t* expr, int simplify);
+int sym_is_cnf(const sym_expr_t* expr);
+int sym_is_dnf(const sym_expr_t* expr);
+int sym_is_anf(const sym_expr_t* expr);
+
+/*
+ * Conversions. `form` may be NULL/"" (None), "cnf" or "dnf".
+ * Boolean flags are 0/1.
+ */
+sym_expr_t* sym_to_nnf(const sym_expr_t* expr, int simplify, const char* form);
+sym_expr_t* sym_to_cnf(const sym_expr_t* expr, int simplify, int force);
+sym_expr_t* sym_to_dnf(const sym_expr_t* expr, int simplify, int force);
+sym_expr_t* sym_to_anf(const sym_expr_t* expr, int deep);
+sym_expr_t* sym_eliminate_implications(const sym_expr_t* expr, const char* form);
+sym_expr_t* sym_simplify_logic(const sym_expr_t* expr, const char* form, int deep,
+                               int force, const sym_expr_t* dontcare_or_null);
+
+/* conjuncts / disjuncts: caller frees the array with sym_expr_array_free. */
+sym_expr_t** sym_conjuncts(const sym_expr_t* expr, size_t* out_count);
+sym_expr_t** sym_disjuncts(const sym_expr_t* expr, size_t* out_count);
+void sym_expr_array_free(sym_expr_t** items, size_t count);
+
+/* gateinputcount; returns -1 on invalid input. */
+long long sym_gateinputcount(const sym_expr_t* expr);
+
+/* term_to_integer / integer_to_term.  integer_to_term result: sym_ints_free. */
+long long sym_term_to_integer(const char* bits);
+int* sym_integer_to_term(long long value, size_t bits, size_t* out_len);
+void sym_ints_free(int* values);
+
+/*
+ * Truth tables. `variables` carries the requested variable order (which may
+ * omit symbols found in `expr`). When with_inputs is 0, inputs is NULL and
+ * ninputs is 0. Free rows with sym_truth_table_free.
+ */
+typedef struct sym_truth_table_row {
+    int* inputs;
+    size_t ninputs;
+    sym_expr_t* value;
+} sym_truth_table_row_t;
+
+sym_truth_table_row_t* sym_truth_table(const sym_expr_t* expr,
+                                       const sym_expr_t* const* variables,
+                                       size_t nvariables, int with_inputs,
+                                       size_t* out_rows);
+void sym_truth_table_free(sym_truth_table_row_t* rows, size_t nrows);
+
+/*
+ * Quine-McCluskey forms with integer minterm/dontcare indices, and ANF forms.
+ * The C++ BoolInput bit-list/partial-dict variants are not exposed here.
+ */
+sym_expr_t* sym_sop_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* minterms, size_t nminterms,
+                         const int* dontcares, size_t ndontcares);
+sym_expr_t* sym_pos_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* minterms, size_t nminterms,
+                         const int* dontcares, size_t ndontcares);
+sym_expr_t* sym_anf_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* truthvalues, size_t ntruthvalues);
+int* sym_anf_coeffs(const int* truthvalues, size_t ntruthvalues, size_t* out_len);
+sym_expr_t* sym_bool_minterm(long long value, const sym_expr_t* const* variables,
+                             size_t nvariables);
+sym_expr_t* sym_bool_maxterm(long long value, const sym_expr_t* const* variables,
+                             size_t nvariables);
+sym_expr_t* sym_bool_monomial(long long value, const sym_expr_t* const* variables,
+                              size_t nvariables);
+
 /* Printers. Returned strings are owned by the caller: free with sym_string_free. */
 char* sym_str(const sym_expr_t* expr);
 char* sym_srepr(const sym_expr_t* expr);

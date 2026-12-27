@@ -23,6 +23,11 @@ namespace {
 const int kPrecAdd = 40;
 const int kPrecMul = 50;
 const int kPrecPow = 60;
+const int kPrecBitwiseOr = 36;
+const int kPrecBitwiseXor = 37;
+const int kPrecBitwiseAnd = 38;
+const int kPrecBooleanOp = 10;
+const int kPrecNot = 100;
 const int kPrecAtom = 1000;
 
 // `level` is sympy's StrPrinter._print_level: 1 at the root expression and +1
@@ -62,6 +67,20 @@ int precedence_of(const ExprPtr& e) {
             return kPrecAtom;
         case NodeKind_ImaginaryUnit:
             return kPrecAtom;
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_ITE:
+            return kPrecAtom;
+        case NodeKind_Not:
+            return kPrecNot;
+        case NodeKind_And:
+            return 30;
+        case NodeKind_Or:
+            return 20;
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+            return kPrecBooleanOp;
     }
     return kPrecAtom;
 }
@@ -364,6 +383,41 @@ std::string sstr_impl(const ExprPtr& expr, int level) {
             return print_mul(expr, level);
         case NodeKind_Pow:
             return print_pow(expr, level);
+        case NodeKind_BooleanTrue:
+            return "True";
+        case NodeKind_BooleanFalse:
+            return "False";
+        case NodeKind_Not:
+            return "~" + parenthesize(expr->args()[0], kPrecNot, level);
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Xor: {
+            const int prec = expr->kind() == NodeKind_And
+                                 ? kPrecBitwiseAnd
+                                 : (expr->kind() == NodeKind_Or ? kPrecBitwiseOr
+                                                                : kPrecBitwiseXor);
+            const char* sep = expr->kind() == NodeKind_And
+                                  ? " & "
+                                  : (expr->kind() == NodeKind_Or ? " | " : " ^ ");
+            const std::vector<ExprPtr>& a = expr->args();
+            std::vector<std::string> parts;
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                parts.push_back(parenthesize(a[i], prec, level));
+            }
+            return join_strings(parts, sep);
+        }
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE: {
+            const std::vector<ExprPtr>& a = expr->args();
+            std::string out = std::string(expr->type_name()) + "(";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += ")";
+            return out;
+        }
     }
     return std::string();
 }

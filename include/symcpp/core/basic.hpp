@@ -19,7 +19,16 @@ enum NodeKind {
     NodeKind_Mul = 5,
     NodeKind_Pow = 6,
     NodeKind_ImaginaryUnit = 7,
-    NodeKind_Float = 8
+    NodeKind_Float = 8,
+    NodeKind_BooleanTrue = 9,
+    NodeKind_BooleanFalse = 10,
+    NodeKind_And = 11,
+    NodeKind_Or = 12,
+    NodeKind_Not = 13,
+    NodeKind_Xor = 14,
+    NodeKind_Implies = 15,
+    NodeKind_Equivalent = 16,
+    NodeKind_ITE = 17
 };
 
 class Basic;
@@ -41,6 +50,7 @@ public:
     virtual bool is_Atom() const { return false; }
     virtual bool is_Number() const { return false; }
     virtual bool is_Rational() const { return false; }
+    virtual bool is_Boolean() const { return false; }
 
     bool is_Symbol() const { return kind() == NodeKind_Symbol; }
     bool is_Integer() const { return kind() == NodeKind_Integer; }
@@ -49,6 +59,15 @@ public:
     bool is_Pow() const { return kind() == NodeKind_Pow; }
     bool is_ImaginaryUnit() const { return kind() == NodeKind_ImaginaryUnit; }
     bool is_Float() const { return kind() == NodeKind_Float; }
+    bool is_BooleanTrue() const { return kind() == NodeKind_BooleanTrue; }
+    bool is_BooleanFalse() const { return kind() == NodeKind_BooleanFalse; }
+    bool is_And() const { return kind() == NodeKind_And; }
+    bool is_Or() const { return kind() == NodeKind_Or; }
+    bool is_Not() const { return kind() == NodeKind_Not; }
+    bool is_Xor() const { return kind() == NodeKind_Xor; }
+    bool is_Implies() const { return kind() == NodeKind_Implies; }
+    bool is_Equivalent() const { return kind() == NodeKind_Equivalent; }
+    bool is_ITE() const { return kind() == NodeKind_ITE; }
 
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }

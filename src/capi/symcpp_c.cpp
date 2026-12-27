@@ -3,6 +3,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <new>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/logic/boolalg.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
 
@@ -39,6 +41,27 @@ sym_status_t map_exception() {
     } catch (...) {
         return SYM_ERR_INTERNAL;
     }
+}
+
+bool collect_expr_args(const sym_expr_t* const* args, size_t nargs,
+                       std::vector<symcpp::ExprPtr>& out) {
+    if (nargs > 0 && !args) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return false;
+    }
+    out.reserve(nargs);
+    for (size_t i = 0; i < nargs; ++i) {
+        if (!args[i]) {
+            set_status(SYM_ERR_INVALID_ARGUMENT);
+            return false;
+        }
+        out.push_back(args[i]->expr);
+    }
+    return true;
+}
+
+std::string form_string(const char* form) {
+    return form ? std::string(form) : std::string();
 }
 
 char* dup_string(const std::string& s) {
@@ -232,6 +255,550 @@ int sym_assumption(const sym_expr_t* expr, const char* fact) {
         set_status(map_exception());
         return -1;
     }
+}
+
+sym_expr_t* sym_boolean_true(void) {
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::boolean_true());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_boolean_false(void) {
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::boolean_false());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_as_boolean(const sym_expr_t* expr) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::as_Boolean(expr->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_not(const sym_expr_t* expr) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::Not::make(expr->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+static sym_expr_t* bool_nary(const sym_expr_t* const* args, size_t nargs, int op) {
+    std::vector<symcpp::ExprPtr> exprs;
+    if (!collect_expr_args(args, nargs, exprs)) return NULL;
+    try {
+        symcpp::ExprPtr r;
+        switch (op) {
+            case 0: r = symcpp::And::make(exprs); break;
+            case 1: r = symcpp::Or::make(exprs); break;
+            case 2: r = symcpp::Xor::make(exprs); break;
+            case 3: r = symcpp::Nand::make(exprs); break;
+            case 4: r = symcpp::Nor::make(exprs); break;
+            case 5: r = symcpp::Xnor::make(exprs); break;
+            case 6: r = symcpp::Exclusive::make(exprs); break;
+            default: r = symcpp::Equivalent::make(exprs); break;
+        }
+        sym_expr_t* result = new sym_expr(r);
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_and(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 0);
+}
+sym_expr_t* sym_or(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 1);
+}
+sym_expr_t* sym_xor(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 2);
+}
+sym_expr_t* sym_nand(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 3);
+}
+sym_expr_t* sym_nor(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 4);
+}
+sym_expr_t* sym_xnor(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 5);
+}
+sym_expr_t* sym_exclusive(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 6);
+}
+sym_expr_t* sym_equivalent(const sym_expr_t* const* args, size_t nargs) {
+    return bool_nary(args, nargs, 7);
+}
+
+sym_expr_t* sym_implies(const sym_expr_t* a, const sym_expr_t* b) {
+    if (!a || !b) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::Implies::make(a->expr, b->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_ite(const sym_expr_t* condition, const sym_expr_t* true_branch,
+                    const sym_expr_t* false_branch) {
+    if (!condition || !true_branch || !false_branch) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::ITE::make(condition->expr, true_branch->expr, false_branch->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+static int bool_result(bool value) {
+    set_status(SYM_OK);
+    return value ? 1 : 0;
+}
+
+int sym_is_literal(const sym_expr_t* expr) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return -1; }
+    try {
+        return bool_result(symcpp::is_literal(expr->expr));
+    } catch (...) { set_status(map_exception()); return -1; }
+}
+
+int sym_is_nnf(const sym_expr_t* expr, int simplify) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return -1; }
+    try {
+        return bool_result(symcpp::is_nnf(expr->expr, simplify != 0));
+    } catch (...) { set_status(map_exception()); return -1; }
+}
+
+int sym_is_cnf(const sym_expr_t* expr) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return -1; }
+    try { return bool_result(symcpp::is_cnf(expr->expr)); }
+    catch (...) { set_status(map_exception()); return -1; }
+}
+
+int sym_is_dnf(const sym_expr_t* expr) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return -1; }
+    try { return bool_result(symcpp::is_dnf(expr->expr)); }
+    catch (...) { set_status(map_exception()); return -1; }
+}
+
+int sym_is_anf(const sym_expr_t* expr) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return -1; }
+    try { return bool_result(symcpp::is_anf(expr->expr)); }
+    catch (...) { set_status(map_exception()); return -1; }
+}
+
+sym_expr_t* sym_to_nnf(const sym_expr_t* expr, int simplify, const char* form) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::to_nnf(expr->expr, simplify != 0, form_string(form)));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+sym_expr_t* sym_to_cnf(const sym_expr_t* expr, int simplify, int force) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::to_cnf(expr->expr, simplify != 0, force != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+sym_expr_t* sym_to_dnf(const sym_expr_t* expr, int simplify, int force) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::to_dnf(expr->expr, simplify != 0, force != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+sym_expr_t* sym_to_anf(const sym_expr_t* expr, int deep) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::to_anf(expr->expr, deep != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+sym_expr_t* sym_eliminate_implications(const sym_expr_t* expr, const char* form) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::eliminate_implications(expr->expr, form_string(form)));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+sym_expr_t* sym_simplify_logic(const sym_expr_t* expr, const char* form, int deep,
+                               int force, const sym_expr_t* dontcare_or_null) {
+    if (!expr) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    try {
+        symcpp::ExprPtr dontcare =
+            dontcare_or_null ? dontcare_or_null->expr : symcpp::ExprPtr();
+        sym_expr_t* result = new sym_expr(symcpp::simplify_logic(
+            expr->expr, form_string(form), deep != 0, force != 0, dontcare));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) { set_status(map_exception()); return NULL; }
+}
+
+static sym_expr_t** wrap_expr_vector(const std::vector<symcpp::ExprPtr>& exprs,
+                                     size_t* out_count) {
+    if (!out_count) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    *out_count = 0;
+    const size_t n = exprs.size();
+    sym_expr_t** items = static_cast<sym_expr_t**>(
+        std::malloc((n ? n : 1) * sizeof(sym_expr_t*)));
+    if (!items) {
+        set_status(SYM_ERR_OUT_OF_MEMORY);
+        return NULL;
+    }
+    size_t built = 0;
+    try {
+        for (; built < n; ++built) items[built] = new sym_expr(exprs[built]);
+    } catch (...) {
+        for (size_t i = 0; i < built; ++i) delete items[i];
+        std::free(items);
+        set_status(map_exception());
+        return NULL;
+    }
+    *out_count = n;
+    set_status(SYM_OK);
+    return items;
+}
+
+sym_expr_t** sym_conjuncts(const sym_expr_t* expr, size_t* out_count) {
+    if (!expr || !out_count) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        return wrap_expr_vector(symcpp::conjuncts(expr->expr), out_count);
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t** sym_disjuncts(const sym_expr_t* expr, size_t* out_count) {
+    if (!expr || !out_count) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        return wrap_expr_vector(symcpp::disjuncts(expr->expr), out_count);
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+void sym_expr_array_free(sym_expr_t** items, size_t count) {
+    if (!items) return;
+    for (size_t i = 0; i < count; ++i) delete items[i];
+    std::free(items);
+}
+
+long long sym_gateinputcount(const sym_expr_t* expr) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        const int count = symcpp::gateinputcount(expr->expr);
+        set_status(SYM_OK);
+        return static_cast<long long>(count);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_term_to_integer(const char* bits) {
+    if (!bits) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        const long long value = symcpp::term_to_integer(std::string(bits));
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int* sym_integer_to_term(long long value, size_t bits, size_t* out_len) {
+    if (!out_len || bits > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    *out_len = 0;
+    try {
+        const std::vector<int> term =
+            symcpp::integer_to_term(value, static_cast<int>(bits));
+        int* out = static_cast<int*>(std::malloc(term.size() * sizeof(int)));
+        if (!out) {
+            set_status(SYM_ERR_OUT_OF_MEMORY);
+            return NULL;
+        }
+        for (size_t i = 0; i < term.size(); ++i) out[i] = term[i];
+        *out_len = term.size();
+        set_status(SYM_OK);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+void sym_ints_free(int* values) { std::free(values); }
+
+sym_truth_table_row_t* sym_truth_table(const sym_expr_t* expr,
+                                       const sym_expr_t* const* variables,
+                                       size_t nvariables, int with_inputs,
+                                       size_t* out_rows) {
+    if (!expr || !out_rows) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    *out_rows = 0;
+    std::vector<symcpp::ExprPtr> vars;
+    if (!collect_expr_args(variables, nvariables, vars)) return NULL;
+    try {
+        const std::vector<symcpp::TruthTableRow> rows =
+            symcpp::truth_table(expr->expr, vars, with_inputs != 0);
+        const size_t n = rows.size();
+        sym_truth_table_row_t* out = static_cast<sym_truth_table_row_t*>(
+            std::calloc(n ? n : 1, sizeof(sym_truth_table_row_t)));
+        if (!out) {
+            set_status(SYM_ERR_OUT_OF_MEMORY);
+            return NULL;
+        }
+        size_t built = 0;
+        try {
+            for (; built < n; ++built) {
+                const std::vector<int>& inputs = rows[built].inputs;
+                if (!inputs.empty()) {
+                    out[built].inputs =
+                        static_cast<int*>(std::malloc(inputs.size() * sizeof(int)));
+                    if (!out[built].inputs) {
+                        set_status(SYM_ERR_OUT_OF_MEMORY);
+                        sym_truth_table_free(out, built + 1);
+                        return NULL;
+                    }
+                    for (size_t j = 0; j < inputs.size(); ++j)
+                        out[built].inputs[j] = inputs[j];
+                    out[built].ninputs = inputs.size();
+                }
+                out[built].value = new sym_expr(rows[built].value);
+            }
+        } catch (...) {
+            sym_truth_table_free(out, built + 1);
+            set_status(map_exception());
+            return NULL;
+        }
+        *out_rows = n;
+        set_status(SYM_OK);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+void sym_truth_table_free(sym_truth_table_row_t* rows, size_t nrows) {
+    if (!rows) return;
+    for (size_t i = 0; i < nrows; ++i) {
+        std::free(rows[i].inputs);
+        delete rows[i].value;
+    }
+    std::free(rows);
+}
+
+sym_expr_t* sym_sop_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* minterms, size_t nminterms,
+                         const int* dontcares, size_t ndontcares) {
+    if ((nminterms > 0 && !minterms) || (ndontcares > 0 && !dontcares)) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    std::vector<symcpp::ExprPtr> vars;
+    if (!collect_expr_args(variables, nvariables, vars)) return NULL;
+    try {
+        std::vector<symcpp::BoolInput> mt;
+        mt.reserve(nminterms);
+        for (size_t i = 0; i < nminterms; ++i)
+            mt.push_back(symcpp::BoolInput(static_cast<long long>(minterms[i])));
+        std::vector<symcpp::BoolInput> dc;
+        dc.reserve(ndontcares);
+        for (size_t i = 0; i < ndontcares; ++i)
+            dc.push_back(symcpp::BoolInput(static_cast<long long>(dontcares[i])));
+        sym_expr_t* result = new sym_expr(symcpp::SOPform(vars, mt, dc));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_pos_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* minterms, size_t nminterms,
+                         const int* dontcares, size_t ndontcares) {
+    if ((nminterms > 0 && !minterms) || (ndontcares > 0 && !dontcares)) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    std::vector<symcpp::ExprPtr> vars;
+    if (!collect_expr_args(variables, nvariables, vars)) return NULL;
+    try {
+        std::vector<symcpp::BoolInput> mt;
+        mt.reserve(nminterms);
+        for (size_t i = 0; i < nminterms; ++i)
+            mt.push_back(symcpp::BoolInput(static_cast<long long>(minterms[i])));
+        std::vector<symcpp::BoolInput> dc;
+        dc.reserve(ndontcares);
+        for (size_t i = 0; i < ndontcares; ++i)
+            dc.push_back(symcpp::BoolInput(static_cast<long long>(dontcares[i])));
+        sym_expr_t* result = new sym_expr(symcpp::POSform(vars, mt, dc));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_anf_form(const sym_expr_t* const* variables, size_t nvariables,
+                         const int* truthvalues, size_t ntruthvalues) {
+    if (ntruthvalues > 0 && !truthvalues) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    std::vector<symcpp::ExprPtr> vars;
+    if (!collect_expr_args(variables, nvariables, vars)) return NULL;
+    try {
+        std::vector<int> tv;
+        if (ntruthvalues > 0)
+            tv.assign(truthvalues, truthvalues + ntruthvalues);
+        sym_expr_t* result = new sym_expr(symcpp::ANFform(vars, tv));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+int* sym_anf_coeffs(const int* truthvalues, size_t ntruthvalues, size_t* out_len) {
+    if (!out_len || (ntruthvalues > 0 && !truthvalues)) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    *out_len = 0;
+    try {
+        std::vector<int> tv;
+        if (ntruthvalues > 0)
+            tv.assign(truthvalues, truthvalues + ntruthvalues);
+        const std::vector<int> coeffs = symcpp::anf_coeffs(tv);
+        int* out = static_cast<int*>(std::malloc(coeffs.size() * sizeof(int)));
+        if (!out) {
+            set_status(SYM_ERR_OUT_OF_MEMORY);
+            return NULL;
+        }
+        for (size_t i = 0; i < coeffs.size(); ++i) out[i] = coeffs[i];
+        *out_len = coeffs.size();
+        set_status(SYM_OK);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+static sym_expr_t* bool_term_expr(const sym_expr_t* const* variables,
+                                  size_t nvariables, long long value, int which) {
+    std::vector<symcpp::ExprPtr> vars;
+    if (!collect_expr_args(variables, nvariables, vars)) return NULL;
+    try {
+        symcpp::ExprPtr r;
+        if (which == 0) r = symcpp::bool_minterm(value, vars);
+        else if (which == 1) r = symcpp::bool_maxterm(value, vars);
+        else r = symcpp::bool_monomial(value, vars);
+        sym_expr_t* result = new sym_expr(r);
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_bool_minterm(long long value, const sym_expr_t* const* variables,
+                             size_t nvariables) {
+    return bool_term_expr(variables, nvariables, value, 0);
+}
+
+sym_expr_t* sym_bool_maxterm(long long value, const sym_expr_t* const* variables,
+                             size_t nvariables) {
+    return bool_term_expr(variables, nvariables, value, 1);
+}
+
+sym_expr_t* sym_bool_monomial(long long value, const sym_expr_t* const* variables,
+                              size_t nvariables) {
+    return bool_term_expr(variables, nvariables, value, 2);
 }
 
 void sym_string_free(char* s) { std::free(s); }

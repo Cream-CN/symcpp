@@ -141,6 +141,339 @@ int main(void) {
         return 18;
     }
 
+    /* logic.boolalg C ABI. */
+    {
+        sym_expr_t* y = sym_symbol("y");
+        sym_expr_t* z = sym_symbol("z");
+        sym_expr_t* bt = sym_boolean_true();
+        sym_expr_t* bf = sym_boolean_false();
+        sym_expr_t* not_x = sym_not(x);
+        sym_expr_t* not_y = sym_not(y);
+        const sym_expr_t* xy[2] = {x, y};
+        const sym_expr_t* x_ny[2];
+        const sym_expr_t* xyz[3] = {x, y, z};
+        sym_expr_t* and_xy = sym_and(xy, 2);
+        sym_expr_t* or_xy = sym_or(xy, 2);
+        sym_expr_t* or_xny;
+        sym_expr_t* xor_xy = sym_xor(xy, 2);
+        sym_expr_t* nand_xy = sym_nand(xy, 2);
+        sym_expr_t* nor_xy = sym_nor(xy, 2);
+        sym_expr_t* xnor_xy = sym_xnor(xy, 2);
+        sym_expr_t* equiv_xy = sym_equivalent(xy, 2);
+        sym_expr_t* impl_xy = sym_implies(x, y);
+        sym_expr_t* ite_xyf = sym_ite(x, y, bf);
+        sym_expr_t* cnf_impl;
+        sym_expr_t* dnf_impl;
+        sym_expr_t* nnf_impl;
+        sym_expr_t* anf_not;
+        sym_expr_t* asx;
+        sym_expr_t* simp;
+        char* s;
+        if (!y || !z || !bt || !bf || !not_x || !not_y || !and_xy || !or_xy ||
+            !xor_xy || !nand_xy || !nor_xy || !xnor_xy || !equiv_xy || !impl_xy ||
+            !ite_xyf) {
+            fprintf(stderr, "bool constructors failed\n");
+            return 19;
+        }
+        s = sym_str(bt);
+        if (!s || strcmp(s, "True") != 0) {
+            fprintf(stderr, "BooleanTrue str mismatch: %s\n", s ? s : "(null)");
+            return 20;
+        }
+        sym_string_free(s);
+        s = sym_str(bf);
+        if (!s || strcmp(s, "False") != 0) {
+            fprintf(stderr, "BooleanFalse str mismatch: %s\n", s ? s : "(null)");
+            return 21;
+        }
+        sym_string_free(s);
+        if (sym_assumption(bt, "zero") != -1 || sym_last_status() != SYM_OK) {
+            fprintf(stderr, "BooleanTrue.is_zero should be unknown\n");
+            return 22;
+        }
+        s = sym_str(not_x);
+        if (!s || strcmp(s, "~x") != 0) {
+            fprintf(stderr, "sym_not str mismatch: %s\n", s ? s : "(null)");
+            return 23;
+        }
+        sym_string_free(s);
+        s = sym_str(and_xy);
+        if (!s || strcmp(s, "x & y") != 0) {
+            fprintf(stderr, "sym_and str mismatch: %s\n", s ? s : "(null)");
+            return 24;
+        }
+        sym_string_free(s);
+        x_ny[0] = x;
+        x_ny[1] = not_y;
+        or_xny = sym_or(x_ny, 2);
+        if (!or_xny) {
+            fprintf(stderr, "sym_or failed\n");
+            return 25;
+        }
+        s = sym_str(or_xny);
+        if (!s || strcmp(s, "x | ~y") != 0) {
+            fprintf(stderr, "sym_or str mismatch: %s\n", s ? s : "(null)");
+            return 26;
+        }
+        sym_string_free(s);
+        s = sym_str(xor_xy);
+        if (!s || strcmp(s, "x ^ y") != 0) {
+            fprintf(stderr, "sym_xor str mismatch: %s\n", s ? s : "(null)");
+            return 27;
+        }
+        sym_string_free(s);
+        s = sym_str(nand_xy);
+        if (!s || strcmp(s, "~(x & y)") != 0) {
+            fprintf(stderr, "sym_nand str mismatch: %s\n", s ? s : "(null)");
+            return 28;
+        }
+        sym_string_free(s);
+        s = sym_str(nor_xy);
+        if (!s || strcmp(s, "~(x | y)") != 0) {
+            fprintf(stderr, "sym_nor str mismatch: %s\n", s ? s : "(null)");
+            return 29;
+        }
+        sym_string_free(s);
+        s = sym_str(xnor_xy);
+        if (!s || strcmp(s, "~(x ^ y)") != 0) {
+            fprintf(stderr, "sym_xnor str mismatch: %s\n", s ? s : "(null)");
+            return 30;
+        }
+        sym_string_free(s);
+        s = sym_str(equiv_xy);
+        if (!s || strcmp(s, "Equivalent(x, y)") != 0) {
+            fprintf(stderr, "sym_equivalent str mismatch: %s\n", s ? s : "(null)");
+            return 31;
+        }
+        sym_string_free(s);
+        s = sym_str(impl_xy);
+        if (!s || strcmp(s, "Implies(x, y)") != 0) {
+            fprintf(stderr, "sym_implies str mismatch: %s\n", s ? s : "(null)");
+            return 32;
+        }
+        sym_string_free(s);
+        s = sym_str(ite_xyf);
+        if (!s || strcmp(s, "ITE(x, y, False)") != 0) {
+            fprintf(stderr, "sym_ite str mismatch: %s\n", s ? s : "(null)");
+            return 33;
+        }
+        sym_string_free(s);
+
+        if (sym_is_literal(not_x) != 1 || sym_is_literal(and_xy) != 0 ||
+            sym_is_cnf(and_xy) != 1 || sym_is_dnf(or_xy) != 1 ||
+            sym_is_cnf(xor_xy) != 0 || sym_is_dnf(xor_xy) != 0 ||
+            sym_is_anf(xor_xy) != 1 || sym_is_nnf(xor_xy, 1) != 0 ||
+            sym_is_nnf(not_x, 1) != 1) {
+            fprintf(stderr, "predicate mismatch\n");
+            return 34;
+        }
+        cnf_impl = sym_to_cnf(impl_xy, 0, 0);
+        dnf_impl = sym_to_dnf(impl_xy, 0, 0);
+        nnf_impl = sym_to_nnf(impl_xy, 1, NULL);
+        anf_not = sym_to_anf(not_x, 1);
+        s = sym_str(cnf_impl);
+        if (!cnf_impl || !s || strcmp(s, "y | ~x") != 0) {
+            fprintf(stderr, "sym_to_cnf str mismatch: %s\n", s ? s : "(null)");
+            return 35;
+        }
+        sym_string_free(s);
+        s = sym_str(dnf_impl);
+        if (!dnf_impl || !s || strcmp(s, "y | ~x") != 0) {
+            fprintf(stderr, "sym_to_dnf str mismatch: %s\n", s ? s : "(null)");
+            return 36;
+        }
+        sym_string_free(s);
+        s = sym_str(nnf_impl);
+        if (!nnf_impl || !s || strcmp(s, "y | ~x") != 0) {
+            fprintf(stderr, "sym_to_nnf str mismatch: %s\n", s ? s : "(null)");
+            return 37;
+        }
+        sym_string_free(s);
+        s = sym_str(anf_not);
+        if (!anf_not || !s || strcmp(s, "x ^ True") != 0) {
+            fprintf(stderr, "sym_to_anf str mismatch: %s\n", s ? s : "(null)");
+            return 38;
+        }
+        sym_string_free(s);
+
+        asx = sym_as_boolean(x);
+        s = sym_str(asx);
+        if (!asx || !s || strcmp(s, "x") != 0) {
+            fprintf(stderr, "sym_as_boolean mismatch: %s\n", s ? s : "(null)");
+            return 39;
+        }
+        sym_string_free(s);
+        if (sym_as_boolean(two) != NULL || sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "sym_as_boolean(2) should fail with domain error\n");
+            return 40;
+        }
+        if (sym_gateinputcount(xor_xy) != 2 ||
+            sym_gateinputcount(two) != -1 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "sym_gateinputcount mismatch\n");
+            return 41;
+        }
+
+        {
+            size_t n = 0;
+            sym_expr_t** parts = sym_conjuncts(and_xy, &n);
+            if (!parts || n != 2) {
+                fprintf(stderr, "sym_conjuncts mismatch\n");
+                return 42;
+            }
+            sym_expr_array_free(parts, n);
+            parts = sym_disjuncts(or_xy, &n);
+            if (!parts || n != 2) {
+                fprintf(stderr, "sym_disjuncts mismatch\n");
+                return 43;
+            }
+            sym_expr_array_free(parts, n);
+        }
+
+        {
+            const sym_expr_t* or_args[2];
+            sym_expr_t* expr;
+            or_args[0] = or_xy;
+            or_args[1] = or_xny;
+            expr = sym_and(or_args, 2);
+            simp = sym_simplify_logic(expr, "", 1, 0, NULL);
+            s = sym_str(simp);
+            if (!s || strcmp(s, "x") != 0) {
+                fprintf(stderr, "sym_simplify_logic mismatch: %s\n", s ? s : "(null)");
+                return 44;
+            }
+            sym_string_free(s);
+            sym_expr_free(simp);
+            sym_expr_free(expr);
+        }
+
+        {
+            size_t nrows = 0;
+            size_t i;
+            sym_truth_table_row_t* rows =
+                sym_truth_table(or_xy, xy, 2, 1, &nrows);
+            if (!rows || nrows != 4) {
+                fprintf(stderr, "sym_truth_table size mismatch\n");
+                return 45;
+            }
+            for (i = 0; i < 4; ++i) {
+                const char* want = (i == 0) ? "False" : "True";
+                char* vs = sym_str(rows[i].value);
+                int b0 = (int)(i >> 1) & 1;
+                int b1 = (int)i & 1;
+                if (!vs || strcmp(vs, want) != 0 ||
+                    rows[i].ninputs != 2 || rows[i].inputs[0] != b0 ||
+                    rows[i].inputs[1] != b1) {
+                    fprintf(stderr, "sym_truth_table row %u mismatch\n", (unsigned)i);
+                    return 46;
+                }
+                sym_string_free(vs);
+            }
+            sym_truth_table_free(rows, nrows);
+            rows = sym_truth_table(or_xy, xy, 2, 0, &nrows);
+            if (!rows || nrows != 4 || rows[0].inputs != NULL ||
+                rows[0].ninputs != 0) {
+                fprintf(stderr, "sym_truth_table no-input mismatch\n");
+                return 47;
+            }
+            sym_truth_table_free(rows, nrows);
+        }
+
+        if (sym_term_to_integer("1010") != 10 ||
+            sym_term_to_integer("") != -1 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "sym_term_to_integer mismatch\n");
+            return 48;
+        }
+        {
+            size_t len = 0;
+            int* term = sym_integer_to_term(5, 4, &len);
+            if (!term || len != 4 || term[0] != 0 || term[1] != 1 ||
+                term[2] != 0 || term[3] != 1) {
+                fprintf(stderr, "sym_integer_to_term mismatch\n");
+                return 49;
+            }
+            sym_ints_free(term);
+        }
+
+        {
+            const int mins[2] = {1, 3};
+            const int tv[4] = {0, 1, 1, 0};
+            sym_expr_t* sop = sym_sop_form(xy, 2, mins, 2, NULL, 0);
+            sym_expr_t* pos = sym_pos_form(xy, 2, mins, 2, NULL, 0);
+            sym_expr_t* anf = sym_anf_form(xy, 2, tv, 4);
+            sym_expr_t* mt = sym_bool_minterm(6, xyz, 3);
+            size_t coeff_len = 0;
+            int* coeffs = sym_anf_coeffs(tv, 4, &coeff_len);
+            s = sym_str(sop);
+            if (!sop || !s || strcmp(s, "y") != 0) {
+                fprintf(stderr, "sym_sop_form mismatch: %s\n", s ? s : "(null)");
+                return 50;
+            }
+            sym_string_free(s);
+            s = sym_str(pos);
+            if (!pos || !s || strcmp(s, "y") != 0) {
+                fprintf(stderr, "sym_pos_form mismatch: %s\n", s ? s : "(null)");
+                return 51;
+            }
+            sym_string_free(s);
+            s = sym_str(anf);
+            if (!anf || !s || strcmp(s, "x ^ y") != 0) {
+                fprintf(stderr, "sym_anf_form mismatch: %s\n", s ? s : "(null)");
+                return 52;
+            }
+            sym_string_free(s);
+            s = sym_str(mt);
+            if (!mt || !s || strcmp(s, "x & y & ~z") != 0) {
+                fprintf(stderr, "sym_bool_minterm mismatch: %s\n", s ? s : "(null)");
+                return 53;
+            }
+            sym_string_free(s);
+            if (!coeffs || coeff_len != 4 || coeffs[0] != 0 || coeffs[1] != 1 ||
+                coeffs[2] != 1 || coeffs[3] != 0) {
+                fprintf(stderr, "sym_anf_coeffs mismatch\n");
+                return 54;
+            }
+            sym_ints_free(coeffs);
+            sym_expr_free(sop);
+            sym_expr_free(pos);
+            sym_expr_free(anf);
+            sym_expr_free(mt);
+        }
+
+        {
+            const sym_expr_t* bad_args[2];
+            bad_args[0] = x;
+            bad_args[1] = NULL;
+            if (sym_and(bad_args, 2) != NULL ||
+                sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+                fprintf(stderr, "sym_and NULL arg should be invalid\n");
+                return 56;
+            }
+        }
+
+        sym_expr_free(asx);
+        sym_expr_free(anf_not);
+        sym_expr_free(nnf_impl);
+        sym_expr_free(dnf_impl);
+        sym_expr_free(cnf_impl);
+        sym_expr_free(ite_xyf);
+        sym_expr_free(impl_xy);
+        sym_expr_free(equiv_xy);
+        sym_expr_free(xnor_xy);
+        sym_expr_free(nor_xy);
+        sym_expr_free(nand_xy);
+        sym_expr_free(xor_xy);
+        sym_expr_free(or_xny);
+        sym_expr_free(or_xy);
+        sym_expr_free(and_xy);
+        sym_expr_free(not_y);
+        sym_expr_free(not_x);
+        sym_expr_free(bf);
+        sym_expr_free(bt);
+        sym_expr_free(z);
+        sym_expr_free(y);
+    }
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

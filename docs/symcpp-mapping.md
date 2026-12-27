@@ -35,6 +35,7 @@
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
 | `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`） |
 | `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、数值 `expand()` 管线、`_eval_evalf` 链） |
+| `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -80,6 +81,23 @@
   `_unevaluated_Mul(r - i*I, 1/(r**2 + i**2))` 分支（`q == 2` 的勾股化简仍留给
   `evalf_pow`）。
 - C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
+- `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
+  `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
+  `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
+  假设，`BooleanTrue/False` 等其余布尔节点无种子假设。
+- `logic.boolalg` 的打印遵循上游 `StrPrinter`/`ReprPrinter`：`True`/`False`、`~x`、
+  `&`/`|`/`^` 的优先级与括号规则、`Implies(x, y)`/`Equivalent(x, y)`/`ITE(x, y, z)`
+  函数式打印；`Nand`/`Nor`/`Xnor`/`Exclusive` 无持久节点，构造时求值为 `Not(And/Or/Xor)`。
+- `logic.boolalg` 的 C++ 接口中 `conjuncts`/`disjuncts` 以规范参数顺序返回 `vector`
+  （上游为 `frozenset`），`to_int_repr` 返回 `vector<set<int>>`；`SOPform/POSform`
+  通过 `BoolInput` 同时支持整数下标、位列表与 partial `{变量: 位}`；`truth_table` 返回
+  `vector<TruthTableRow>`，保留上游 `xreplace` 的字面量结果类型差异
+  （布尔函数为 `BooleanAtom`，整数算术为 `Integer`）。
+- `logic.boolalg` 的 C ABI 覆盖布尔常量/节点构造、谓词、NNF/CNF/DNF/ANF 转换、
+  `simplify_logic`、`conjuncts`/`disjuncts`、`gateinputcount`、`truth_table`、
+  `term_to_integer`/`integer_to_term`、整数下标的 `sym_sop_form`/`sym_pos_form`、
+  `sym_anf_form`/`sym_anf_coeffs` 与 `sym_bool_minterm`/`maxterm`/`monomial`；
+  `BoolInput` 的位列表/partial 变体只保留 C++ 接口。
 
 ## 构建与测试
 
@@ -97,5 +115,6 @@ python tests/golden/gen_golden.py --random 150  # 追加随机差分用例到 ca
 python tests/golden/gen_assumptions.py       # 重新生成 golden_assumptions.tsv
 python tests/golden/gen_evalf.py              # 重新生成 golden_evalf.tsv（curated）
 python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条随机差分
+python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden_boolalg.tsv（curated + 随机差分）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```
