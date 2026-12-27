@@ -382,6 +382,93 @@ int sym_domain_qq_is_nonpositive(const sym_poly_qq_t* a);
 int sym_domain_qq_is_nonnegative(const sym_poly_qq_t* a);
 int sym_domain_qq_convert_from_zz(long long value, sym_poly_qq_t* out_value);
 
+/*
+ * Polynomials (sympy.polys.polytools slice: sparse multivariate Poly over
+ * ZZ/QQ).  `sym_poly_t` is an opaque handle freed with sym_poly_free.
+ * `gens` is an array of ngens C strings (NULL/ngens==0 means auto-detect);
+ * `domain` is NULL/"" (auto), "ZZ"/"Z", or "QQ"/"Q".
+ * Boolean/int functions use 1 = true/success, 0 = false/no-result, -1 = error.
+ * Functions returning handles return NULL on failure with sym_last_status().
+ */
+typedef struct sym_poly sym_poly_t;
+
+sym_poly_t* sym_poly_from_expr(const sym_expr_t* expr,
+                               const char* const* gens, size_t ngens,
+                               const char* domain);
+/* exponents has nterms*ngens entries in row-major order. */
+sym_poly_t* sym_poly_from_dict(const char* const* gens, size_t ngens,
+                               const int* exponents,
+                               const long long* numerators,
+                               const long long* denominators,
+                               size_t nterms, const char* domain);
+sym_poly_t* sym_poly_zero(const char* const* gens, size_t ngens,
+                          const char* domain);
+sym_poly_t* sym_poly_one(const char* const* gens, size_t ngens,
+                         const char* domain);
+void sym_poly_free(sym_poly_t* poly);
+
+char* sym_poly_str(const sym_poly_t* poly);
+sym_expr_t* sym_poly_as_expr(const sym_poly_t* poly);
+char* sym_poly_domain_name(const sym_poly_t* poly);
+sym_expr_t* sym_poly_lc(const sym_poly_t* poly);
+sym_expr_t* sym_poly_tc(const sym_poly_t* poly);
+sym_expr_t* sym_poly_content(const sym_poly_t* poly);
+long long sym_poly_length(const sym_poly_t* poly);
+long long sym_poly_degree(const sym_poly_t* poly, int gen);
+long long sym_poly_total_degree(const sym_poly_t* poly);
+/* Returns 1 and sets *out_order, 0 when homogeneous_order is None, else -1. */
+int sym_poly_homogeneous_order(const sym_poly_t* poly, long long* out_order);
+int sym_poly_eq(const sym_poly_t* a, const sym_poly_t* b, int strict);
+
+int sym_poly_is_zero(const sym_poly_t* poly);
+int sym_poly_is_one(const sym_poly_t* poly);
+int sym_poly_is_monic(const sym_poly_t* poly);
+int sym_poly_is_primitive(const sym_poly_t* poly);
+int sym_poly_is_ground(const sym_poly_t* poly);
+int sym_poly_is_linear(const sym_poly_t* poly);
+int sym_poly_is_quadratic(const sym_poly_t* poly);
+int sym_poly_is_monomial(const sym_poly_t* poly);
+int sym_poly_is_homogeneous(const sym_poly_t* poly);
+int sym_poly_is_univariate(const sym_poly_t* poly);
+int sym_poly_is_multivariate(const sym_poly_t* poly);
+int sym_poly_is_sqf(const sym_poly_t* poly);
+
+sym_poly_t* sym_poly_add(const sym_poly_t* a, const sym_poly_t* b);
+sym_poly_t* sym_poly_sub(const sym_poly_t* a, const sym_poly_t* b);
+sym_poly_t* sym_poly_mul(const sym_poly_t* a, const sym_poly_t* b);
+sym_poly_t* sym_poly_neg(const sym_poly_t* poly);
+sym_poly_t* sym_poly_abs(const sym_poly_t* poly);
+sym_poly_t* sym_poly_sqr(const sym_poly_t* poly);
+sym_poly_t* sym_poly_pow(const sym_poly_t* poly, int exponent);
+sym_poly_t* sym_poly_add_ground(const sym_poly_t* poly, const sym_expr_t* ground);
+sym_poly_t* sym_poly_sub_ground(const sym_poly_t* poly, const sym_expr_t* ground);
+sym_poly_t* sym_poly_mul_ground(const sym_poly_t* poly, const sym_expr_t* ground);
+
+/* Division: 1 = success, -1 = error (outputs set to NULL on failure). */
+int sym_poly_div(const sym_poly_t* f, const sym_poly_t* g, int auto_flag,
+                 sym_poly_t** out_q, sym_poly_t** out_r);
+sym_poly_t* sym_poly_rem(const sym_poly_t* f, const sym_poly_t* g, int auto_flag);
+sym_poly_t* sym_poly_quo(const sym_poly_t* f, const sym_poly_t* g, int auto_flag);
+sym_poly_t* sym_poly_exquo(const sym_poly_t* f, const sym_poly_t* g, int auto_flag);
+sym_poly_t* sym_poly_gcd(const sym_poly_t* a, const sym_poly_t* b);
+sym_poly_t* sym_poly_lcm(const sym_poly_t* a, const sym_poly_t* b);
+/* Returns cofactors (cff, cfg) with h = gcd(f, g) and h*cff = f, h*cfg = g. */
+int sym_poly_cofactors(const sym_poly_t* f, const sym_poly_t* g,
+                       sym_poly_t** out_cff, sym_poly_t** out_cfg);
+/* Returns primitive content and primitive part via out parameters. */
+int sym_poly_primitive(const sym_poly_t* poly, sym_expr_t** out_content,
+                       sym_poly_t** out_primitive);
+sym_poly_t* sym_poly_monic(const sym_poly_t* poly, int auto_flag);
+sym_poly_t* sym_poly_diff(const sym_poly_t* poly, int gen, int times);
+/* Exactly one of out_poly/out_expr becomes non-NULL on success. */
+int sym_poly_eval(const sym_poly_t* poly, const char* gen,
+                  const sym_expr_t* value, int auto_flag,
+                  sym_poly_t** out_poly, sym_expr_t** out_expr);
+sym_poly_t* sym_poly_homogenize(const sym_poly_t* poly, const char* s);
+sym_poly_t* sym_poly_sqf_part(const sym_poly_t* poly);
+sym_expr_t* sym_poly_resultant(const sym_poly_t* a, const sym_poly_t* b);
+sym_expr_t* sym_poly_discriminant(const sym_poly_t* poly);
+
 void sym_expr_free(sym_expr_t* expr);
 
 #ifdef __cplusplus

@@ -1,0 +1,689 @@
+poly_str	x**2 + 2*x + 3@x@	Poly(x**2 + 2*x + 3, x, domain='ZZ')
+as_expr	x**2 + 2*x + 3@x@	x**2 + 2*x + 3
+terms	x**2 + 2*x + 3@x@	[((2,), 1), ((1,), 2), ((0,), 3)]
+coeffs	x**2 + 2*x + 3@x@	[1, 2, 3]
+monoms	x**2 + 2*x + 3@x@	[(2,), (1,), (0,)]
+as_dict	x**2 + 2*x + 3@x@	{(0,): 3, (1,): 2, (2,): 1}
+length	x**2 + 2*x + 3@x@	3
+degree0	x**2 + 2*x + 3@x@	2
+total_degree	x**2 + 2*x + 3@x@	2
+degree_list	x**2 + 2*x + 3@x@	(2,)
+LC	x**2 + 2*x + 3@x@	1
+TC	x**2 + 2*x + 3@x@	3
+LM	x**2 + 2*x + 3@x@	(2,)
+LT	x**2 + 2*x + 3@x@	((2,), 1)
+is_zero	x**2 + 2*x + 3@x@	False
+is_one	x**2 + 2*x + 3@x@	False
+is_monic	x**2 + 2*x + 3@x@	True
+is_primitive	x**2 + 2*x + 3@x@	True
+is_ground	x**2 + 2*x + 3@x@	False
+is_linear	x**2 + 2*x + 3@x@	False
+is_quadratic	x**2 + 2*x + 3@x@	True
+is_monomial	x**2 + 2*x + 3@x@	False
+is_homogeneous	x**2 + 2*x + 3@x@	False
+is_univariate	x**2 + 2*x + 3@x@	True
+is_multivariate	x**2 + 2*x + 3@x@	False
+homogeneous_order	x**2 + 2*x + 3@x@	None
+all_coeffs	x**2 + 2*x + 3@x@	[1, 2, 3]
+all_monoms	x**2 + 2*x + 3@x@	[(2,), (1,), (0,)]
+all_terms	x**2 + 2*x + 3@x@	[((2,), 1), ((1,), 2), ((0,), 3)]
+poly_str	x**2 + 2*x + 3@x@QQ	Poly(x**2 + 2*x + 3, x, domain='QQ')
+as_expr	x**2 + 2*x + 3@x@QQ	x**2 + 2*x + 3
+terms	x**2 + 2*x + 3@x@QQ	[((2,), 1), ((1,), 2), ((0,), 3)]
+coeffs	x**2 + 2*x + 3@x@QQ	[1, 2, 3]
+monoms	x**2 + 2*x + 3@x@QQ	[(2,), (1,), (0,)]
+as_dict	x**2 + 2*x + 3@x@QQ	{(0,): 3, (1,): 2, (2,): 1}
+length	x**2 + 2*x + 3@x@QQ	3
+degree0	x**2 + 2*x + 3@x@QQ	2
+total_degree	x**2 + 2*x + 3@x@QQ	2
+degree_list	x**2 + 2*x + 3@x@QQ	(2,)
+LC	x**2 + 2*x + 3@x@QQ	1
+TC	x**2 + 2*x + 3@x@QQ	3
+LM	x**2 + 2*x + 3@x@QQ	(2,)
+LT	x**2 + 2*x + 3@x@QQ	((2,), 1)
+is_zero	x**2 + 2*x + 3@x@QQ	False
+is_one	x**2 + 2*x + 3@x@QQ	False
+is_monic	x**2 + 2*x + 3@x@QQ	True
+is_primitive	x**2 + 2*x + 3@x@QQ	True
+is_ground	x**2 + 2*x + 3@x@QQ	False
+is_linear	x**2 + 2*x + 3@x@QQ	False
+is_quadratic	x**2 + 2*x + 3@x@QQ	True
+is_monomial	x**2 + 2*x + 3@x@QQ	False
+is_homogeneous	x**2 + 2*x + 3@x@QQ	False
+is_univariate	x**2 + 2*x + 3@x@QQ	True
+is_multivariate	x**2 + 2*x + 3@x@QQ	False
+homogeneous_order	x**2 + 2*x + 3@x@QQ	None
+all_coeffs	x**2 + 2*x + 3@x@QQ	[1, 2, 3]
+all_monoms	x**2 + 2*x + 3@x@QQ	[(2,), (1,), (0,)]
+all_terms	x**2 + 2*x + 3@x@QQ	[((2,), 1), ((1,), 2), ((0,), 3)]
+poly_str	0@x@	Poly(0, x, domain='ZZ')
+as_expr	0@x@	0
+terms	0@x@	[((0,), 0)]
+coeffs	0@x@	[0]
+monoms	0@x@	[(0,)]
+as_dict	0@x@	{}
+length	0@x@	0
+degree0	0@x@	-oo
+total_degree	0@x@	0
+degree_list	0@x@	(-oo,)
+LC	0@x@	0
+TC	0@x@	0
+LM	0@x@	(0,)
+LT	0@x@	((0,), 0)
+is_zero	0@x@	True
+is_one	0@x@	False
+is_monic	0@x@	False
+is_primitive	0@x@	False
+is_ground	0@x@	True
+is_linear	0@x@	True
+is_quadratic	0@x@	True
+is_monomial	0@x@	True
+is_homogeneous	0@x@	True
+is_univariate	0@x@	True
+is_multivariate	0@x@	False
+homogeneous_order	0@x@	-oo
+all_coeffs	0@x@	[0]
+all_monoms	0@x@	[(0,)]
+all_terms	0@x@	[((0,), 0)]
+poly_str	5@x@	Poly(5, x, domain='ZZ')
+as_expr	5@x@	5
+terms	5@x@	[((0,), 5)]
+coeffs	5@x@	[5]
+monoms	5@x@	[(0,)]
+as_dict	5@x@	{(0,): 5}
+length	5@x@	1
+degree0	5@x@	0
+total_degree	5@x@	0
+degree_list	5@x@	(0,)
+LC	5@x@	5
+TC	5@x@	5
+LM	5@x@	(0,)
+LT	5@x@	((0,), 5)
+is_zero	5@x@	False
+is_one	5@x@	False
+is_monic	5@x@	False
+is_primitive	5@x@	False
+is_ground	5@x@	True
+is_linear	5@x@	True
+is_quadratic	5@x@	True
+is_monomial	5@x@	True
+is_homogeneous	5@x@	True
+is_univariate	5@x@	True
+is_multivariate	5@x@	False
+homogeneous_order	5@x@	0
+all_coeffs	5@x@	[5]
+all_monoms	5@x@	[(0,)]
+all_terms	5@x@	[((0,), 5)]
+poly_str	-5@x@ZZ	Poly(-5, x, domain='ZZ')
+as_expr	-5@x@ZZ	-5
+terms	-5@x@ZZ	[((0,), -5)]
+coeffs	-5@x@ZZ	[-5]
+monoms	-5@x@ZZ	[(0,)]
+as_dict	-5@x@ZZ	{(0,): -5}
+length	-5@x@ZZ	1
+degree0	-5@x@ZZ	0
+total_degree	-5@x@ZZ	0
+degree_list	-5@x@ZZ	(0,)
+LC	-5@x@ZZ	-5
+TC	-5@x@ZZ	-5
+LM	-5@x@ZZ	(0,)
+LT	-5@x@ZZ	((0,), -5)
+is_zero	-5@x@ZZ	False
+is_one	-5@x@ZZ	False
+is_monic	-5@x@ZZ	False
+is_primitive	-5@x@ZZ	False
+is_ground	-5@x@ZZ	True
+is_linear	-5@x@ZZ	True
+is_quadratic	-5@x@ZZ	True
+is_monomial	-5@x@ZZ	True
+is_homogeneous	-5@x@ZZ	True
+is_univariate	-5@x@ZZ	True
+is_multivariate	-5@x@ZZ	False
+homogeneous_order	-5@x@ZZ	0
+all_coeffs	-5@x@ZZ	[-5]
+all_monoms	-5@x@ZZ	[(0,)]
+all_terms	-5@x@ZZ	[((0,), -5)]
+poly_str	x/2 + 1@x@	Poly(1/2*x + 1, x, domain='QQ')
+as_expr	x/2 + 1@x@	x/2 + 1
+terms	x/2 + 1@x@	[((1,), 1/2), ((0,), 1)]
+coeffs	x/2 + 1@x@	[1/2, 1]
+monoms	x/2 + 1@x@	[(1,), (0,)]
+as_dict	x/2 + 1@x@	{(0,): 1, (1,): 1/2}
+length	x/2 + 1@x@	2
+degree0	x/2 + 1@x@	1
+total_degree	x/2 + 1@x@	1
+degree_list	x/2 + 1@x@	(1,)
+LC	x/2 + 1@x@	1/2
+TC	x/2 + 1@x@	1
+LM	x/2 + 1@x@	(1,)
+LT	x/2 + 1@x@	((1,), 1/2)
+is_zero	x/2 + 1@x@	False
+is_one	x/2 + 1@x@	False
+is_monic	x/2 + 1@x@	False
+is_primitive	x/2 + 1@x@	False
+is_ground	x/2 + 1@x@	False
+is_linear	x/2 + 1@x@	True
+is_quadratic	x/2 + 1@x@	True
+is_monomial	x/2 + 1@x@	False
+is_homogeneous	x/2 + 1@x@	False
+is_univariate	x/2 + 1@x@	True
+is_multivariate	x/2 + 1@x@	False
+homogeneous_order	x/2 + 1@x@	None
+all_coeffs	x/2 + 1@x@	[1/2, 1]
+all_monoms	x/2 + 1@x@	[(1,), (0,)]
+all_terms	x/2 + 1@x@	[((1,), 1/2), ((0,), 1)]
+poly_str	2*x**3 - 3/2*x + 5@x@	Poly(2*x**3 - 3/2*x + 5, x, domain='QQ')
+as_expr	2*x**3 - 3/2*x + 5@x@	2*x**3 - 3*x/2 + 5
+terms	2*x**3 - 3/2*x + 5@x@	[((3,), 2), ((1,), -3/2), ((0,), 5)]
+coeffs	2*x**3 - 3/2*x + 5@x@	[2, -3/2, 5]
+monoms	2*x**3 - 3/2*x + 5@x@	[(3,), (1,), (0,)]
+as_dict	2*x**3 - 3/2*x + 5@x@	{(0,): 5, (1,): -3/2, (3,): 2}
+length	2*x**3 - 3/2*x + 5@x@	3
+degree0	2*x**3 - 3/2*x + 5@x@	3
+total_degree	2*x**3 - 3/2*x + 5@x@	3
+degree_list	2*x**3 - 3/2*x + 5@x@	(3,)
+LC	2*x**3 - 3/2*x + 5@x@	2
+TC	2*x**3 - 3/2*x + 5@x@	5
+LM	2*x**3 - 3/2*x + 5@x@	(3,)
+LT	2*x**3 - 3/2*x + 5@x@	((3,), 2)
+is_zero	2*x**3 - 3/2*x + 5@x@	False
+is_one	2*x**3 - 3/2*x + 5@x@	False
+is_monic	2*x**3 - 3/2*x + 5@x@	False
+is_primitive	2*x**3 - 3/2*x + 5@x@	False
+is_ground	2*x**3 - 3/2*x + 5@x@	False
+is_linear	2*x**3 - 3/2*x + 5@x@	False
+is_quadratic	2*x**3 - 3/2*x + 5@x@	False
+is_monomial	2*x**3 - 3/2*x + 5@x@	False
+is_homogeneous	2*x**3 - 3/2*x + 5@x@	False
+is_univariate	2*x**3 - 3/2*x + 5@x@	True
+is_multivariate	2*x**3 - 3/2*x + 5@x@	False
+homogeneous_order	2*x**3 - 3/2*x + 5@x@	None
+all_coeffs	2*x**3 - 3/2*x + 5@x@	[2, 0, -3/2, 5]
+all_monoms	2*x**3 - 3/2*x + 5@x@	[(3,), (2,), (1,), (0,)]
+all_terms	2*x**3 - 3/2*x + 5@x@	[((3,), 2), ((2,), 0), ((1,), -3/2), ((0,), 5)]
+poly_str	(x + 1)*(x - 1)@x@ZZ	Poly(x**2 - 1, x, domain='ZZ')
+as_expr	(x + 1)*(x - 1)@x@ZZ	x**2 - 1
+terms	(x + 1)*(x - 1)@x@ZZ	[((2,), 1), ((0,), -1)]
+coeffs	(x + 1)*(x - 1)@x@ZZ	[1, -1]
+monoms	(x + 1)*(x - 1)@x@ZZ	[(2,), (0,)]
+as_dict	(x + 1)*(x - 1)@x@ZZ	{(0,): -1, (2,): 1}
+length	(x + 1)*(x - 1)@x@ZZ	2
+degree0	(x + 1)*(x - 1)@x@ZZ	2
+total_degree	(x + 1)*(x - 1)@x@ZZ	2
+degree_list	(x + 1)*(x - 1)@x@ZZ	(2,)
+LC	(x + 1)*(x - 1)@x@ZZ	1
+TC	(x + 1)*(x - 1)@x@ZZ	-1
+LM	(x + 1)*(x - 1)@x@ZZ	(2,)
+LT	(x + 1)*(x - 1)@x@ZZ	((2,), 1)
+is_zero	(x + 1)*(x - 1)@x@ZZ	False
+is_one	(x + 1)*(x - 1)@x@ZZ	False
+is_monic	(x + 1)*(x - 1)@x@ZZ	True
+is_primitive	(x + 1)*(x - 1)@x@ZZ	True
+is_ground	(x + 1)*(x - 1)@x@ZZ	False
+is_linear	(x + 1)*(x - 1)@x@ZZ	False
+is_quadratic	(x + 1)*(x - 1)@x@ZZ	True
+is_monomial	(x + 1)*(x - 1)@x@ZZ	False
+is_homogeneous	(x + 1)*(x - 1)@x@ZZ	False
+is_univariate	(x + 1)*(x - 1)@x@ZZ	True
+is_multivariate	(x + 1)*(x - 1)@x@ZZ	False
+homogeneous_order	(x + 1)*(x - 1)@x@ZZ	None
+all_coeffs	(x + 1)*(x - 1)@x@ZZ	[1, 0, -1]
+all_monoms	(x + 1)*(x - 1)@x@ZZ	[(2,), (1,), (0,)]
+all_terms	(x + 1)*(x - 1)@x@ZZ	[((2,), 1), ((1,), 0), ((0,), -1)]
+poly_str	(x + y)**2@x,y@ZZ	Poly(x**2 + 2*x*y + y**2, x, y, domain='ZZ')
+as_expr	(x + y)**2@x,y@ZZ	x**2 + 2*x*y + y**2
+terms	(x + y)**2@x,y@ZZ	[((2, 0), 1), ((1, 1), 2), ((0, 2), 1)]
+coeffs	(x + y)**2@x,y@ZZ	[1, 2, 1]
+monoms	(x + y)**2@x,y@ZZ	[(2, 0), (1, 1), (0, 2)]
+as_dict	(x + y)**2@x,y@ZZ	{(0, 2): 1, (1, 1): 2, (2, 0): 1}
+length	(x + y)**2@x,y@ZZ	3
+degree0	(x + y)**2@x,y@ZZ	2
+total_degree	(x + y)**2@x,y@ZZ	2
+degree_list	(x + y)**2@x,y@ZZ	(2, 2)
+LC	(x + y)**2@x,y@ZZ	1
+TC	(x + y)**2@x,y@ZZ	0
+LM	(x + y)**2@x,y@ZZ	(2, 0)
+LT	(x + y)**2@x,y@ZZ	((2, 0), 1)
+is_zero	(x + y)**2@x,y@ZZ	False
+is_one	(x + y)**2@x,y@ZZ	False
+is_monic	(x + y)**2@x,y@ZZ	True
+is_primitive	(x + y)**2@x,y@ZZ	True
+is_ground	(x + y)**2@x,y@ZZ	False
+is_linear	(x + y)**2@x,y@ZZ	False
+is_quadratic	(x + y)**2@x,y@ZZ	True
+is_monomial	(x + y)**2@x,y@ZZ	False
+is_homogeneous	(x + y)**2@x,y@ZZ	True
+is_univariate	(x + y)**2@x,y@ZZ	False
+is_multivariate	(x + y)**2@x,y@ZZ	True
+homogeneous_order	(x + y)**2@x,y@ZZ	2
+poly_str	(x - 2)**3@x@QQ	Poly(x**3 - 6*x**2 + 12*x - 8, x, domain='QQ')
+as_expr	(x - 2)**3@x@QQ	x**3 - 6*x**2 + 12*x - 8
+terms	(x - 2)**3@x@QQ	[((3,), 1), ((2,), -6), ((1,), 12), ((0,), -8)]
+coeffs	(x - 2)**3@x@QQ	[1, -6, 12, -8]
+monoms	(x - 2)**3@x@QQ	[(3,), (2,), (1,), (0,)]
+as_dict	(x - 2)**3@x@QQ	{(0,): -8, (1,): 12, (2,): -6, (3,): 1}
+length	(x - 2)**3@x@QQ	4
+degree0	(x - 2)**3@x@QQ	3
+total_degree	(x - 2)**3@x@QQ	3
+degree_list	(x - 2)**3@x@QQ	(3,)
+LC	(x - 2)**3@x@QQ	1
+TC	(x - 2)**3@x@QQ	-8
+LM	(x - 2)**3@x@QQ	(3,)
+LT	(x - 2)**3@x@QQ	((3,), 1)
+is_zero	(x - 2)**3@x@QQ	False
+is_one	(x - 2)**3@x@QQ	False
+is_monic	(x - 2)**3@x@QQ	True
+is_primitive	(x - 2)**3@x@QQ	True
+is_ground	(x - 2)**3@x@QQ	False
+is_linear	(x - 2)**3@x@QQ	False
+is_quadratic	(x - 2)**3@x@QQ	False
+is_monomial	(x - 2)**3@x@QQ	False
+is_homogeneous	(x - 2)**3@x@QQ	False
+is_univariate	(x - 2)**3@x@QQ	True
+is_multivariate	(x - 2)**3@x@QQ	False
+homogeneous_order	(x - 2)**3@x@QQ	None
+all_coeffs	(x - 2)**3@x@QQ	[1, -6, 12, -8]
+all_monoms	(x - 2)**3@x@QQ	[(3,), (2,), (1,), (0,)]
+all_terms	(x - 2)**3@x@QQ	[((3,), 1), ((2,), -6), ((1,), 12), ((0,), -8)]
+poly_str	x*y + y@y,x@	Poly(y*x + y, y, x, domain='ZZ')
+as_expr	x*y + y@y,x@	x*y + y
+terms	x*y + y@y,x@	[((1, 1), 1), ((1, 0), 1)]
+coeffs	x*y + y@y,x@	[1, 1]
+monoms	x*y + y@y,x@	[(1, 1), (1, 0)]
+as_dict	x*y + y@y,x@	{(1, 0): 1, (1, 1): 1}
+length	x*y + y@y,x@	2
+degree0	x*y + y@y,x@	1
+total_degree	x*y + y@y,x@	2
+degree_list	x*y + y@y,x@	(1, 1)
+LC	x*y + y@y,x@	1
+TC	x*y + y@y,x@	0
+LM	x*y + y@y,x@	(1, 1)
+LT	x*y + y@y,x@	((1, 1), 1)
+is_zero	x*y + y@y,x@	False
+is_one	x*y + y@y,x@	False
+is_monic	x*y + y@y,x@	True
+is_primitive	x*y + y@y,x@	True
+is_ground	x*y + y@y,x@	False
+is_linear	x*y + y@y,x@	False
+is_quadratic	x*y + y@y,x@	True
+is_monomial	x*y + y@y,x@	False
+is_homogeneous	x*y + y@y,x@	False
+is_univariate	x*y + y@y,x@	False
+is_multivariate	x*y + y@y,x@	True
+homogeneous_order	x*y + y@y,x@	None
+poly_str	y + x + y*x@@	Poly(x*y + x + y, x, y, domain='ZZ')
+as_expr	y + x + y*x@@	x*y + x + y
+terms	y + x + y*x@@	[((1, 1), 1), ((1, 0), 1), ((0, 1), 1)]
+coeffs	y + x + y*x@@	[1, 1, 1]
+monoms	y + x + y*x@@	[(1, 1), (1, 0), (0, 1)]
+as_dict	y + x + y*x@@	{(0, 1): 1, (1, 0): 1, (1, 1): 1}
+length	y + x + y*x@@	3
+degree0	y + x + y*x@@	1
+total_degree	y + x + y*x@@	2
+degree_list	y + x + y*x@@	(1, 1)
+LC	y + x + y*x@@	1
+TC	y + x + y*x@@	0
+LM	y + x + y*x@@	(1, 1)
+LT	y + x + y*x@@	((1, 1), 1)
+is_zero	y + x + y*x@@	False
+is_one	y + x + y*x@@	False
+is_monic	y + x + y*x@@	True
+is_primitive	y + x + y*x@@	True
+is_ground	y + x + y*x@@	False
+is_linear	y + x + y*x@@	False
+is_quadratic	y + x + y*x@@	True
+is_monomial	y + x + y*x@@	False
+is_homogeneous	y + x + y*x@@	False
+is_univariate	y + x + y*x@@	False
+is_multivariate	y + x + y*x@@	True
+homogeneous_order	y + x + y*x@@	None
+poly_str	z + b + a + x + y@@	Poly(x + y + z + a + b, x, y, z, a, b, domain='ZZ')
+as_expr	z + b + a + x + y@@	a + b + x + y + z
+terms	z + b + a + x + y@@	[((1, 0, 0, 0, 0), 1), ((0, 1, 0, 0, 0), 1), ((0, 0, 1, 0, 0), 1), ((0, 0, 0, 1, 0), 1), ((0, 0, 0, 0, 1), 1)]
+coeffs	z + b + a + x + y@@	[1, 1, 1, 1, 1]
+monoms	z + b + a + x + y@@	[(1, 0, 0, 0, 0), (0, 1, 0, 0, 0), (0, 0, 1, 0, 0), (0, 0, 0, 1, 0), (0, 0, 0, 0, 1)]
+as_dict	z + b + a + x + y@@	{(0, 0, 0, 0, 1): 1, (0, 0, 0, 1, 0): 1, (0, 0, 1, 0, 0): 1, (0, 1, 0, 0, 0): 1, (1, 0, 0, 0, 0): 1}
+length	z + b + a + x + y@@	5
+degree0	z + b + a + x + y@@	1
+total_degree	z + b + a + x + y@@	1
+degree_list	z + b + a + x + y@@	(1, 1, 1, 1, 1)
+LC	z + b + a + x + y@@	1
+TC	z + b + a + x + y@@	0
+LM	z + b + a + x + y@@	(1, 0, 0, 0, 0)
+LT	z + b + a + x + y@@	((1, 0, 0, 0, 0), 1)
+is_zero	z + b + a + x + y@@	False
+is_one	z + b + a + x + y@@	False
+is_monic	z + b + a + x + y@@	True
+is_primitive	z + b + a + x + y@@	True
+is_ground	z + b + a + x + y@@	False
+is_linear	z + b + a + x + y@@	True
+is_quadratic	z + b + a + x + y@@	True
+is_monomial	z + b + a + x + y@@	False
+is_homogeneous	z + b + a + x + y@@	True
+is_univariate	z + b + a + x + y@@	False
+is_multivariate	z + b + a + x + y@@	True
+homogeneous_order	z + b + a + x + y@@	1
+poly_str	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	Poly(x**2 + 2*x*y**2 + x*y + 3*y, x, y, domain='ZZ')
+as_expr	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	x**2 + 2*x*y**2 + x*y + 3*y
+terms	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	[((2, 0), 1), ((1, 2), 2), ((1, 1), 1), ((0, 1), 3)]
+coeffs	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	[1, 2, 1, 3]
+monoms	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	[(2, 0), (1, 2), (1, 1), (0, 1)]
+as_dict	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	{(0, 1): 3, (1, 1): 1, (1, 2): 2, (2, 0): 1}
+length	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	4
+degree0	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	2
+total_degree	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	3
+degree_list	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	(2, 2)
+LC	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	1
+TC	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	0
+LM	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	(2, 0)
+LT	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	((2, 0), 1)
+is_zero	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_one	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_monic	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	True
+is_primitive	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	True
+is_ground	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_linear	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_quadratic	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_monomial	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_homogeneous	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_univariate	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	False
+is_multivariate	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	True
+homogeneous_order	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	None
+poly_str	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	Poly(x**2 + 2*x*y**2 + x*y + 3*y, x, y, domain='QQ')
+as_expr	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	x**2 + 2*x*y**2 + x*y + 3*y
+terms	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	[((2, 0), 1), ((1, 2), 2), ((1, 1), 1), ((0, 1), 3)]
+coeffs	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	[1, 2, 1, 3]
+monoms	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	[(2, 0), (1, 2), (1, 1), (0, 1)]
+as_dict	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	{(0, 1): 3, (1, 1): 1, (1, 2): 2, (2, 0): 1}
+length	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	4
+degree0	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	2
+total_degree	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	3
+degree_list	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	(2, 2)
+LC	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	1
+TC	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	0
+LM	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	(2, 0)
+LT	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	((2, 0), 1)
+is_zero	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_one	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_monic	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	True
+is_primitive	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	True
+is_ground	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_linear	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_quadratic	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_monomial	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_homogeneous	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_univariate	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	False
+is_multivariate	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	True
+homogeneous_order	x**2 + 2*x*y**2 + x*y + 3*y@x,y@QQ	None
+gens	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	(x, y)
+domain	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ	ZZ
+degree_name	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ@x	2
+degree_name	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ@y	2
+coeff_monomial	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ@1,2	2
+coeff_monomial	x**2 + 2*x*y**2 + x*y + 3*y@x,y@ZZ@3,0	0
+add	x**2 + 1@x@ZZ@x - 2@x@ZZ	Poly(x**2 + x - 1, x, domain='ZZ')
+sub	x**2 + 1@x@ZZ@x - 2@x@ZZ	Poly(x**2 - x + 3, x, domain='ZZ')
+mul	x**2 + 1@x@ZZ@x - 2@x@ZZ	Poly(x**3 - 2*x**2 + x - 2, x, domain='ZZ')
+neg	x**2 + 1@x@ZZ	Poly(-x**2 - 1, x, domain='ZZ')
+abs	x**2 + 1@x@ZZ	Poly(x**2 + 1, x, domain='ZZ')
+sqr	x**2 + 1@x@ZZ	Poly(x**4 + 2*x**2 + 1, x, domain='ZZ')
+add	x**2 + 1@x@ZZ@x/2@x@QQ	Poly(x**2 + 1/2*x + 1, x, domain='QQ')
+sub	x**2 + 1@x@ZZ@x/2@x@QQ	Poly(x**2 - 1/2*x + 1, x, domain='QQ')
+mul	x**2 + 1@x@ZZ@x/2@x@QQ	Poly(1/2*x**3 + 1/2*x, x, domain='QQ')
+neg	x**2 + 1@x@ZZ	Poly(-x**2 - 1, x, domain='ZZ')
+abs	x**2 + 1@x@ZZ	Poly(x**2 + 1, x, domain='ZZ')
+sqr	x**2 + 1@x@ZZ	Poly(x**4 + 2*x**2 + 1, x, domain='ZZ')
+add	x + 1@x@ZZ@y + 1@y@ZZ	Poly(x + y + 2, x, y, domain='ZZ')
+sub	x + 1@x@ZZ@y + 1@y@ZZ	Poly(x - y, x, y, domain='ZZ')
+mul	x + 1@x@ZZ@y + 1@y@ZZ	Poly(x*y + x + y + 1, x, y, domain='ZZ')
+neg	x + 1@x@ZZ	Poly(-x - 1, x, domain='ZZ')
+abs	x + 1@x@ZZ	Poly(x + 1, x, domain='ZZ')
+sqr	x + 1@x@ZZ	Poly(x**2 + 2*x + 1, x, domain='ZZ')
+add	x*y + x@x,y@ZZ@y**2 - 1@x,y@ZZ	Poly(x*y + x + y**2 - 1, x, y, domain='ZZ')
+sub	x*y + x@x,y@ZZ@y**2 - 1@x,y@ZZ	Poly(x*y + x - y**2 + 1, x, y, domain='ZZ')
+mul	x*y + x@x,y@ZZ@y**2 - 1@x,y@ZZ	Poly(x*y**3 + x*y**2 - x*y - x, x, y, domain='ZZ')
+neg	x*y + x@x,y@ZZ	Poly(-x*y - x, x, y, domain='ZZ')
+abs	x*y + x@x,y@ZZ	Poly(x*y + x, x, y, domain='ZZ')
+sqr	x*y + x@x,y@ZZ	Poly(x**2*y**2 + 2*x**2*y + x**2, x, y, domain='ZZ')
+add	x + 1@x@QQ@1/2*x - 2@x@QQ	Poly(3/2*x - 1, x, domain='QQ')
+sub	x + 1@x@QQ@1/2*x - 2@x@QQ	Poly(1/2*x + 3, x, domain='QQ')
+mul	x + 1@x@QQ@1/2*x - 2@x@QQ	Poly(1/2*x**2 - 3/2*x - 2, x, domain='QQ')
+neg	x + 1@x@QQ	Poly(-x - 1, x, domain='QQ')
+abs	x + 1@x@QQ	Poly(x + 1, x, domain='QQ')
+sqr	x + 1@x@QQ	Poly(x**2 + 2*x + 1, x, domain='QQ')
+add	0@x,y@ZZ@x + y@x,y@QQ	Poly(x + y, x, y, domain='QQ')
+sub	0@x,y@ZZ@x + y@x,y@QQ	Poly(-x - y, x, y, domain='QQ')
+mul	0@x,y@ZZ@x + y@x,y@QQ	Poly(0, x, y, domain='QQ')
+neg	0@x,y@ZZ	Poly(0, x, y, domain='ZZ')
+abs	0@x,y@ZZ	Poly(0, x, y, domain='ZZ')
+sqr	0@x,y@ZZ	Poly(0, x, y, domain='ZZ')
+pow	x - 2@x@ZZ@0	Poly(1, x, domain='ZZ')
+pow	x - 2@x@ZZ@1	Poly(x - 2, x, domain='ZZ')
+pow	x - 2@x@ZZ@2	Poly(x**2 - 4*x + 4, x, domain='ZZ')
+pow	x - 2@x@ZZ@3	Poly(x**3 - 6*x**2 + 12*x - 8, x, domain='ZZ')
+pow	x + y@x,y@QQ@2	Poly(x**2 + 2*x*y + y**2, x, y, domain='QQ')
+add_ground	x**2 + 1@x@ZZ@2	Poly(x**2 + 3, x, domain='ZZ')
+sub_ground	x**2 + 1@x@ZZ@2	Poly(x**2 - 1, x, domain='ZZ')
+mul_ground	x**2 + 1@x@ZZ@2	Poly(2*x**2 + 2, x, domain='ZZ')
+add_ground	x**2 + 1@x@ZZ@1/2	Poly(x**2 + 3/2, x, domain='QQ')
+sub_ground	x**2 + 1@x@ZZ@1/2	Poly(x**2 + 1/2, x, domain='QQ')
+mul_ground	x**2 + 1@x@ZZ@1/2	Poly(1/2*x**2 + 1/2, x, domain='QQ')
+add_ground	x**2 + 1@x@ZZ@-3	Poly(x**2 - 2, x, domain='ZZ')
+sub_ground	x**2 + 1@x@ZZ@-3	Poly(x**2 + 4, x, domain='ZZ')
+mul_ground	x**2 + 1@x@ZZ@-3	Poly(-3*x**2 - 3, x, domain='ZZ')
+div	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@1	Poly(1/2*x + 1, x, domain='QQ') ; Poly(5, x, domain='QQ')
+rem	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@1	Poly(5, x, domain='ZZ')
+quo	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@1	Poly(1/2*x + 1, x, domain='QQ')
+exquo_error	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@1	ExactQuotientFailed
+div	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@0	Poly(0, x, domain='ZZ') ; Poly(x**2 + 1, x, domain='ZZ')
+rem	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@0	Poly(x**2 + 1, x, domain='ZZ')
+quo	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@0	Poly(0, x, domain='ZZ')
+exquo_error	x**2 + 1@x@ZZ@2*x - 4@x@ZZ@0	ExactQuotientFailed
+div	x**2 + 1@x@ZZ@x - 1@x@ZZ@1	Poly(x + 1, x, domain='ZZ') ; Poly(2, x, domain='ZZ')
+rem	x**2 + 1@x@ZZ@x - 1@x@ZZ@1	Poly(2, x, domain='ZZ')
+quo	x**2 + 1@x@ZZ@x - 1@x@ZZ@1	Poly(x + 1, x, domain='ZZ')
+exquo_error	x**2 + 1@x@ZZ@x - 1@x@ZZ@1	ExactQuotientFailed
+div	x**2 + 1@x@ZZ@x - 1@x@ZZ@0	Poly(x + 1, x, domain='ZZ') ; Poly(2, x, domain='ZZ')
+rem	x**2 + 1@x@ZZ@x - 1@x@ZZ@0	Poly(2, x, domain='ZZ')
+quo	x**2 + 1@x@ZZ@x - 1@x@ZZ@0	Poly(x + 1, x, domain='ZZ')
+exquo_error	x**2 + 1@x@ZZ@x - 1@x@ZZ@0	ExactQuotientFailed
+div	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@1	Poly(1/2*x + 1/4, x, domain='QQ') ; Poly(5/4, x, domain='QQ')
+rem	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@1	Poly(5/4, x, domain='QQ')
+quo	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@1	Poly(1/2*x + 1/4, x, domain='QQ')
+exquo_error	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@1	ExactQuotientFailed
+div	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@0	Poly(0, x, domain='ZZ') ; Poly(x**2 + 1, x, domain='ZZ')
+rem	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@0	Poly(x**2 + 1, x, domain='ZZ')
+quo	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@0	Poly(0, x, domain='ZZ')
+exquo_error	x**2 + 1@x@ZZ@2*x - 1@x@ZZ@0	ExactQuotientFailed
+div	x**2 - 1@x@ZZ@x - 1@x@ZZ@1	Poly(x + 1, x, domain='ZZ') ; Poly(0, x, domain='ZZ')
+rem	x**2 - 1@x@ZZ@x - 1@x@ZZ@1	Poly(0, x, domain='ZZ')
+quo	x**2 - 1@x@ZZ@x - 1@x@ZZ@1	Poly(x + 1, x, domain='ZZ')
+exquo	x**2 - 1@x@ZZ@x - 1@x@ZZ@1	Poly(x + 1, x, domain='ZZ')
+div	x**2 - 1@x@ZZ@x - 1@x@ZZ@0	Poly(x + 1, x, domain='ZZ') ; Poly(0, x, domain='ZZ')
+rem	x**2 - 1@x@ZZ@x - 1@x@ZZ@0	Poly(0, x, domain='ZZ')
+quo	x**2 - 1@x@ZZ@x - 1@x@ZZ@0	Poly(x + 1, x, domain='ZZ')
+exquo	x**2 - 1@x@ZZ@x - 1@x@ZZ@0	Poly(x + 1, x, domain='ZZ')
+div	2*x + 2@x@ZZ@2@x@ZZ@1	Poly(x + 1, x, domain='ZZ') ; Poly(0, x, domain='ZZ')
+rem	2*x + 2@x@ZZ@2@x@ZZ@1	Poly(0, x, domain='ZZ')
+quo	2*x + 2@x@ZZ@2@x@ZZ@1	Poly(x + 1, x, domain='ZZ')
+exquo	2*x + 2@x@ZZ@2@x@ZZ@1	Poly(x + 1, x, domain='ZZ')
+div	2*x + 2@x@ZZ@2@x@ZZ@0	Poly(x + 1, x, domain='ZZ') ; Poly(0, x, domain='ZZ')
+rem	2*x + 2@x@ZZ@2@x@ZZ@0	Poly(0, x, domain='ZZ')
+quo	2*x + 2@x@ZZ@2@x@ZZ@0	Poly(x + 1, x, domain='ZZ')
+exquo	2*x + 2@x@ZZ@2@x@ZZ@0	Poly(x + 1, x, domain='ZZ')
+div	2*x + 2@x@ZZ@2*x@x@ZZ@1	Poly(1, x, domain='ZZ') ; Poly(2, x, domain='ZZ')
+rem	2*x + 2@x@ZZ@2*x@x@ZZ@1	Poly(2, x, domain='ZZ')
+quo	2*x + 2@x@ZZ@2*x@x@ZZ@1	Poly(1, x, domain='ZZ')
+exquo_error	2*x + 2@x@ZZ@2*x@x@ZZ@1	ExactQuotientFailed
+div	2*x + 2@x@ZZ@2*x@x@ZZ@0	Poly(1, x, domain='ZZ') ; Poly(2, x, domain='ZZ')
+rem	2*x + 2@x@ZZ@2*x@x@ZZ@0	Poly(2, x, domain='ZZ')
+quo	2*x + 2@x@ZZ@2*x@x@ZZ@0	Poly(1, x, domain='ZZ')
+exquo_error	2*x + 2@x@ZZ@2*x@x@ZZ@0	ExactQuotientFailed
+div	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@1	Poly(y + 1, x, y, domain='ZZ') ; Poly(-1, x, y, domain='ZZ')
+rem	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@1	Poly(-1, x, y, domain='ZZ')
+quo	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@1	Poly(y + 1, x, y, domain='ZZ')
+exquo_error	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@1	ExactQuotientFailed
+div	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@0	Poly(y + 1, x, y, domain='ZZ') ; Poly(-1, x, y, domain='ZZ')
+rem	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@0	Poly(-1, x, y, domain='ZZ')
+quo	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@0	Poly(y + 1, x, y, domain='ZZ')
+exquo_error	x*y + x + y@x,y@ZZ@x + 1@x,y@ZZ@0	ExactQuotientFailed
+div	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@1	Poly(x, x, y, domain='ZZ') ; Poly(x*y**2 - x + y, x, y, domain='ZZ')
+rem	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@1	Poly(x*y**2 - x + y, x, y, domain='ZZ')
+quo	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@1	Poly(x, x, y, domain='ZZ')
+exquo_error	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@1	ExactQuotientFailed
+div	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@0	Poly(x, x, y, domain='ZZ') ; Poly(x*y**2 - x + y, x, y, domain='ZZ')
+rem	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@0	Poly(x*y**2 - x + y, x, y, domain='ZZ')
+quo	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@0	Poly(x, x, y, domain='ZZ')
+exquo_error	x**2*y + x*y**2 + y@x,y@ZZ@x*y + 1@x,y@ZZ@0	ExactQuotientFailed
+div	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@1	Poly(3*x + 5/2, x, domain='QQ') ; Poly(19/2, x, domain='QQ')
+rem	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@1	Poly(19/2, x, domain='QQ')
+quo	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@1	Poly(3*x + 5/2, x, domain='QQ')
+exquo_error	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@1	ExactQuotientFailed
+div	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@0	Poly(3*x + 5/2, x, domain='QQ') ; Poly(19/2, x, domain='QQ')
+rem	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@0	Poly(19/2, x, domain='QQ')
+quo	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@0	Poly(3*x + 5/2, x, domain='QQ')
+exquo_error	6*x**2 + 8*x + 12@x@QQ@2*x + 1@x@QQ@0	ExactQuotientFailed
+gcd	x**2 - 1@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ')
+lcm	x**2 - 1@x@ZZ@x - 1@x@ZZ	Poly(x**2 - 1, x, domain='ZZ')
+cofactors	x**2 - 1@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ') ; Poly(x + 1, x, domain='ZZ') ; Poly(1, x, domain='ZZ')
+gcd	x**2 - 1@x@QQ@x - 1@x@QQ	Poly(x - 1, x, domain='QQ')
+lcm	x**2 - 1@x@QQ@x - 1@x@QQ	Poly(x**2 - 1, x, domain='QQ')
+cofactors	x**2 - 1@x@QQ@x - 1@x@QQ	Poly(x - 1, x, domain='QQ') ; Poly(x + 1, x, domain='QQ') ; Poly(1, x, domain='QQ')
+gcd	2*x**2 - 2@x@QQ@x - 1@x@QQ	Poly(x - 1, x, domain='QQ')
+lcm	2*x**2 - 2@x@QQ@x - 1@x@QQ	Poly(x**2 - 1, x, domain='QQ')
+cofactors	2*x**2 - 2@x@QQ@x - 1@x@QQ	Poly(x - 1, x, domain='QQ') ; Poly(2*x + 2, x, domain='QQ') ; Poly(1, x, domain='QQ')
+gcd	2*x**2 - 2@x@ZZ@4*x - 4@x@ZZ	Poly(2*x - 2, x, domain='ZZ')
+lcm	2*x**2 - 2@x@ZZ@4*x - 4@x@ZZ	Poly(4*x**2 - 4, x, domain='ZZ')
+cofactors	2*x**2 - 2@x@ZZ@4*x - 4@x@ZZ	Poly(2*x - 2, x, domain='ZZ') ; Poly(x + 1, x, domain='ZZ') ; Poly(2, x, domain='ZZ')
+gcd	-2*x + 2@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ')
+lcm	-2*x + 2@x@ZZ@x - 1@x@ZZ	Poly(2*x - 2, x, domain='ZZ')
+cofactors	-2*x + 2@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ') ; Poly(-2, x, domain='ZZ') ; Poly(1, x, domain='ZZ')
+gcd	6*x**2 + 8*x + 12@x@ZZ@4*x + 4@x@ZZ	Poly(2, x, domain='ZZ')
+lcm	6*x**2 + 8*x + 12@x@ZZ@4*x + 4@x@ZZ	Poly(12*x**3 + 28*x**2 + 40*x + 24, x, domain='ZZ')
+cofactors	6*x**2 + 8*x + 12@x@ZZ@4*x + 4@x@ZZ	Poly(2, x, domain='ZZ') ; Poly(3*x**2 + 4*x + 6, x, domain='ZZ') ; Poly(2*x + 2, x, domain='ZZ')
+gcd	0@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ')
+lcm	0@x@ZZ@x - 1@x@ZZ	Poly(0, x, domain='ZZ')
+cofactors	0@x@ZZ@x - 1@x@ZZ	Poly(x - 1, x, domain='ZZ') ; Poly(0, x, domain='ZZ') ; Poly(1, x, domain='ZZ')
+gcd	2*x - 2@x@ZZ@0@x@ZZ	Poly(2*x - 2, x, domain='ZZ')
+lcm	2*x - 2@x@ZZ@0@x@ZZ	Poly(0, x, domain='ZZ')
+cofactors	2*x - 2@x@ZZ@0@x@ZZ	Poly(2*x - 2, x, domain='ZZ') ; Poly(1, x, domain='ZZ') ; Poly(0, x, domain='ZZ')
+gcd	0@x@QQ@2*x - 2@x@QQ	Poly(x - 1, x, domain='QQ')
+lcm	0@x@QQ@2*x - 2@x@QQ	Poly(0, x, domain='QQ')
+cofactors	0@x@QQ@2*x - 2@x@QQ	Poly(x - 1, x, domain='QQ') ; Poly(0, x, domain='QQ') ; Poly(2, x, domain='QQ')
+gcd	2*x - 2@x@ZZ@3@x@ZZ	Poly(1, x, domain='ZZ')
+lcm	2*x - 2@x@ZZ@3@x@ZZ	Poly(6*x - 6, x, domain='ZZ')
+cofactors	2*x - 2@x@ZZ@3@x@ZZ	Poly(1, x, domain='ZZ') ; Poly(2*x - 2, x, domain='ZZ') ; Poly(3, x, domain='ZZ')
+gcd	(x**2 - 1)/2@x@QQ@3*x - 3@x@QQ	Poly(x - 1, x, domain='QQ')
+lcm	(x**2 - 1)/2@x@QQ@3*x - 3@x@QQ	Poly(x**2 - 1, x, domain='QQ')
+cofactors	(x**2 - 1)/2@x@QQ@3*x - 3@x@QQ	Poly(x - 1, x, domain='QQ') ; Poly(1/2*x + 1/2, x, domain='QQ') ; Poly(3, x, domain='QQ')
+gcd	x**2 - 1@x@ZZ@x**2 - 3*x + 2@x@ZZ	Poly(x - 1, x, domain='ZZ')
+lcm	x**2 - 1@x@ZZ@x**2 - 3*x + 2@x@ZZ	Poly(x**3 - 2*x**2 - x + 2, x, domain='ZZ')
+cofactors	x**2 - 1@x@ZZ@x**2 - 3*x + 2@x@ZZ	Poly(x - 1, x, domain='ZZ') ; Poly(x + 1, x, domain='ZZ') ; Poly(x - 2, x, domain='ZZ')
+gcd	x + 1@x@QQ@x + 1@x@QQ	Poly(x + 1, x, domain='QQ')
+lcm	x + 1@x@QQ@x + 1@x@QQ	Poly(x + 1, x, domain='QQ')
+cofactors	x + 1@x@QQ@x + 1@x@QQ	Poly(x + 1, x, domain='QQ') ; Poly(1, x, domain='QQ') ; Poly(1, x, domain='QQ')
+content	6*x**2 + 8*x + 12@x@ZZ	2
+primitive	6*x**2 + 8*x + 12@x@ZZ	2 ; Poly(3*x**2 + 4*x + 6, x, domain='ZZ')
+monic	6*x**2 + 8*x + 12@x@ZZ@1	Poly(x**2 + 4/3*x + 2, x, domain='QQ')
+monic_error	6*x**2 + 8*x + 12@x@ZZ@0	ExactQuotientFailed
+content	6*x**2 + 8*x + 12@x@QQ	2
+primitive	6*x**2 + 8*x + 12@x@QQ	2 ; Poly(3*x**2 + 4*x + 6, x, domain='QQ')
+monic	6*x**2 + 8*x + 12@x@QQ@1	Poly(x**2 + 4/3*x + 2, x, domain='QQ')
+monic	6*x**2 + 8*x + 12@x@QQ@0	Poly(x**2 + 4/3*x + 2, x, domain='QQ')
+content	-6*x - 8@x@ZZ	2
+primitive	-6*x - 8@x@ZZ	2 ; Poly(-3*x - 4, x, domain='ZZ')
+monic	-6*x - 8@x@ZZ@1	Poly(x + 4/3, x, domain='QQ')
+monic_error	-6*x - 8@x@ZZ@0	ExactQuotientFailed
+content	(x + 1)/2@x@QQ	1/2
+primitive	(x + 1)/2@x@QQ	1/2 ; Poly(x + 1, x, domain='QQ')
+monic	(x + 1)/2@x@QQ@1	Poly(x + 1, x, domain='QQ')
+monic	(x + 1)/2@x@QQ@0	Poly(x + 1, x, domain='QQ')
+content	6/5*x + 4/5@x@QQ	2/5
+primitive	6/5*x + 4/5@x@QQ	2/5 ; Poly(3*x + 2, x, domain='QQ')
+monic	6/5*x + 4/5@x@QQ@1	Poly(x + 2/3, x, domain='QQ')
+monic	6/5*x + 4/5@x@QQ@0	Poly(x + 2/3, x, domain='QQ')
+content	-2*x - 4@x@QQ	2
+primitive	-2*x - 4@x@QQ	2 ; Poly(-x - 2, x, domain='QQ')
+monic	-2*x - 4@x@QQ@1	Poly(x + 2, x, domain='QQ')
+monic	-2*x - 4@x@QQ@0	Poly(x + 2, x, domain='QQ')
+content	0@x@ZZ	0
+primitive	0@x@ZZ	0 ; Poly(0, x, domain='ZZ')
+monic	0@x@ZZ@1	Poly(0, x, domain='QQ')
+monic	0@x@ZZ@0	Poly(0, x, domain='ZZ')
+content	0@x@QQ	0
+primitive	0@x@QQ	0 ; Poly(0, x, domain='QQ')
+monic	0@x@QQ@1	Poly(0, x, domain='QQ')
+monic	0@x@QQ@0	Poly(0, x, domain='QQ')
+content	2*x*y + 4*x@x,y@ZZ	2
+primitive	2*x*y + 4*x@x,y@ZZ	2 ; Poly(x*y + 2*x, x, y, domain='ZZ')
+monic	2*x*y + 4*x@x,y@ZZ@1	Poly(x*y + 2*x, x, y, domain='QQ')
+monic	2*x*y + 4*x@x,y@ZZ@0	Poly(x*y + 2*x, x, y, domain='ZZ')
+content	2*x*y + 4*x@x,y@QQ	2
+primitive	2*x*y + 4*x@x,y@QQ	2 ; Poly(x*y + 2*x, x, y, domain='QQ')
+monic	2*x*y + 4*x@x,y@QQ@1	Poly(x*y + 2*x, x, y, domain='QQ')
+monic	2*x*y + 4*x@x,y@QQ@0	Poly(x*y + 2*x, x, y, domain='QQ')
+content	2*x*y + 6*x + 4*y + 12@x,y@ZZ	2
+primitive	2*x*y + 6*x + 4*y + 12@x,y@ZZ	2 ; Poly(x*y + 3*x + 2*y + 6, x, y, domain='ZZ')
+monic	2*x*y + 6*x + 4*y + 12@x,y@ZZ@1	Poly(x*y + 3*x + 2*y + 6, x, y, domain='QQ')
+monic	2*x*y + 6*x + 4*y + 12@x,y@ZZ@0	Poly(x*y + 3*x + 2*y + 6, x, y, domain='ZZ')
+monic	3*x**2 + 4*x + 2@x@ZZ@1	Poly(x**2 + 4/3*x + 2/3, x, domain='QQ')
+monic	3*x**2 + 6*x + 9@x@ZZ@1	Poly(x**2 + 2*x + 3, x, domain='QQ')
+monic	0@x@ZZ@1	Poly(0, x, domain='QQ')
+diff0	x**3 + 2*x*y + 1@x,y@ZZ	Poly(3*x**2 + 2*y, x, y, domain='ZZ')
+diff	x**3 + 2*x*y + 1@x,y@ZZ@x@1	Poly(3*x**2 + 2*y, x, y, domain='ZZ')
+diff	x**3 + 2*x*y + 1@x,y@ZZ@y@1	Poly(2*x, x, y, domain='ZZ')
+diff	x**3 + 2*x*y + 1@x,y@ZZ@x@2	Poly(6*x, x, y, domain='ZZ')
+diff0	x**2 + 2*x + 3@x@ZZ	Poly(2*x + 2, x, domain='ZZ')
+diff	x**2 + 2*x + 3@x@ZZ@x@1	Poly(2*x + 2, x, domain='ZZ')
+diff	x**2 + 2*x + 3@x@ZZ@x@2	Poly(2, x, domain='ZZ')
+diff0	(x + 1)/2@x@QQ	Poly(1/2, x, domain='QQ')
+diff	(x + 1)/2@x@QQ@x@1	Poly(1/2, x, domain='QQ')
+diff	(x + 1)/2@x@QQ@x@2	Poly(0, x, domain='QQ')
+diff0	0@x@ZZ	Poly(0, x, domain='ZZ')
+diff	0@x@ZZ@x@1	Poly(0, x, domain='ZZ')
+diff	0@x@ZZ@x@2	Poly(0, x, domain='ZZ')
+eval	x**2 + 2*x + 3@x@ZZ@x@2	11
+eval	x**2 + 2*x + 3@x@ZZ@x@0	3
+eval	x + 1@x@ZZ@x@1/2	3/2
+eval	x + 1@x@QQ@x@2	3
+eval	x**2 + y@x,y@ZZ@x@2	Poly(y + 4, y, domain='ZZ')
+eval	x**2 + y@x,y@ZZ@x@2	Poly(y + 4, y, domain='ZZ')
+eval	2*x*y + 3*x + y + 2*z@x,y,z@ZZ@y@5	Poly(13*x + 2*z + 5, x, z, domain='ZZ')
+eval	2*x*y + 3*x + y + 2@x,y@ZZ@y@2	Poly(7*x + 4, x, domain='ZZ')
+eval_then	x**2 + y@x,y@ZZ@x@2@y@3	7
+homogenize	x**2 + y@x,y@ZZ@z	Poly(x**2 + y*z, x, y, z, domain='ZZ')
+homogenize	x**2 + x*y@x,y@QQ@z	Poly(x**2 + x*y, x, y, z, domain='QQ')
+homogenize	x**2 + 1@x@ZZ@x	Poly(x**2, x, domain='ZZ')
+homogenize	0@x,y@ZZ@z	Poly(0, x, y, z, domain='ZZ')
+is_sqf	x**2 - 1@x@ZZ	True
+sqf_part	x**2 - 1@x@ZZ	Poly(x**2 - 1, x, domain='ZZ')
+is_sqf	x**2 - 2*x + 1@x@ZZ	False
+sqf_part	x**2 - 2*x + 1@x@ZZ	Poly(x - 1, x, domain='ZZ')
+is_sqf	x**3 - 2*x**2 + x@x@ZZ	False
+sqf_part	x**3 - 2*x**2 + x@x@ZZ	Poly(x**2 - x, x, domain='ZZ')
+is_sqf	(x**3 - 2*x**2 + x)/2@x@QQ	False
+sqf_part	(x**3 - 2*x**2 + x)/2@x@QQ	Poly(x**2 - x, x, domain='QQ')
+is_sqf	-x**3 + 2*x**2 - x@x@ZZ	False
+sqf_part	-x**3 + 2*x**2 - x@x@ZZ	Poly(x**2 - x, x, domain='ZZ')
+is_sqf	0@x@ZZ	True
+sqf_part	0@x@ZZ	Poly(0, x, domain='ZZ')
+is_sqf	5@x@ZZ	True
+sqf_part	5@x@ZZ	Poly(1, x, domain='ZZ')
+is_sqf	x**2 - 2*x + 1@x@ZZ	False
+sqf_part	x**2 - 2*x + 1@x@ZZ	Poly(x - 1, x, domain='ZZ')
+resultant	x**2 - 1@x@ZZ@x + 2@x@ZZ	3
+discriminant	x**2 - 1@x@ZZ	4
+resultant	x - 1@x@ZZ@x - 1@x@ZZ	0
+discriminant	x - 1@x@ZZ	1
+resultant	3@x@ZZ@x - 1@x@ZZ	3
+discriminant	3@x@ZZ	0
+resultant	3@x@ZZ@5@x@ZZ	1
+discriminant	3@x@ZZ	0
+resultant	0@x@ZZ@x - 1@x@ZZ	0
+discriminant	0@x@ZZ	0
+resultant	3@x@ZZ@0@x@ZZ	0
+discriminant	3@x@ZZ	0
+resultant	2*x**2 + 1@x@ZZ@3*x - 1@x@ZZ	11
+discriminant	2*x**2 + 1@x@ZZ	-8
+resultant	x**2 + 1@x@QQ@x/2 - 1@x@QQ	5/4
+discriminant	x**2 + 1@x@QQ	-4

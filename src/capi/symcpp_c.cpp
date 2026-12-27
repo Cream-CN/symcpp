@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <new>
 #include <string>
 #include <tuple>
@@ -27,6 +28,7 @@
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
 #include "symcpp/polys/domains.hpp"
+#include "symcpp/polys/polytools.hpp"
 
 struct sym_expr {
     symcpp::ExprPtr expr;
@@ -36,6 +38,11 @@ struct sym_expr {
 struct sym_domain {
     const symcpp::polys::Domain* dom;
     explicit sym_domain(const symcpp::polys::Domain* d) : dom(d) {}
+};
+
+struct sym_poly {
+    symcpp::polys::Poly poly;
+    explicit sym_poly(const symcpp::polys::Poly& p) : poly(p) {}
 };
 
 namespace {
@@ -237,6 +244,84 @@ int domain_qq_bool(const sym_poly_qq_t* a, Fn fn) {
         symcpp::polys::PythonRational x(a->numerator, a->denominator);
         return fn(x);
     });
+}
+
+bool collect_poly_gens(const char* const* gens, size_t ngens,
+                       std::vector<std::string>& out) {
+    if (ngens > 0 && !gens) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return false;
+    }
+    try {
+        out.reserve(ngens);
+        for (size_t i = 0; i < ngens; ++i) {
+            if (!gens[i]) {
+                set_status(SYM_ERR_INVALID_ARGUMENT);
+                return false;
+            }
+            out.push_back(std::string(gens[i]));
+        }
+    } catch (...) {
+        set_status(map_exception());
+        return false;
+    }
+    return true;
+}
+
+template <typename Fn>
+sym_poly_t* poly_new_call(Fn fn) {
+    try {
+        sym_poly_t* result = new sym_poly(fn());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+template <typename Fn>
+sym_expr_t* poly_expr_call(Fn fn) {
+    try {
+        sym_expr_t* result = new sym_expr(fn());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+template <typename Fn>
+int poly_bool_call(const sym_poly_t* poly, Fn fn) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        int value = fn(poly->poly) ? 1 : 0;
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+template <typename Fn>
+long long poly_number_call(const sym_poly_t* poly, Fn fn) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return 0;
+    }
+    try {
+        long long value = static_cast<long long>(fn(poly->poly));
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return 0;
+    }
 }
 
 }  // namespace
@@ -2289,6 +2374,433 @@ int sym_domain_qq_convert_from_zz(long long value, sym_poly_qq_t* out_value) {
         set_status(map_exception());
         return -1;
     }
+}
+
+
+/* Polynomials (polys.polytools slice). */
+sym_poly_t* sym_poly_from_expr(const sym_expr_t* expr,
+                               const char* const* gens, size_t ngens,
+                               const char* domain) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    std::vector<std::string> gs;
+    if (!collect_poly_gens(gens, ngens, gs)) return NULL;
+    std::string dom = form_string(domain);
+    return poly_new_call(
+        [&]() { return symcpp::polys::Poly::from_expr(expr->expr, gs, dom); });
+}
+
+sym_poly_t* sym_poly_from_dict(const char* const* gens, size_t ngens,
+                               const int* exponents,
+                               const long long* numerators,
+                               const long long* denominators,
+                               size_t nterms, const char* domain) {
+    if (ngens > 0 && !gens) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    if (nterms > 0 &&
+        (!numerators || !denominators || (ngens > 0 && !exponents))) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    if (ngens != 0 && nterms > std::numeric_limits<size_t>::max() / ngens) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    std::vector<std::string> gs;
+    if (!collect_poly_gens(gens, ngens, gs)) return NULL;
+    std::string dom = form_string(domain);
+    try {
+        std::map<std::vector<int>, symcpp::polys::PythonRational> rep;
+        for (size_t t = 0; t < nterms; ++t) {
+            std::vector<int> monom(ngens);
+            for (size_t i = 0; i < ngens; ++i) {
+                monom[i] = exponents[t * ngens + i];
+            }
+            rep[monom] = symcpp::polys::PythonRational(numerators[t],
+                                                       denominators[t]);
+        }
+        return poly_new_call([&]() {
+            return symcpp::polys::Poly::from_dict(gs, rep, dom);
+        });
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_poly_t* sym_poly_zero(const char* const* gens, size_t ngens,
+                          const char* domain) {
+    std::vector<std::string> gs;
+    if (!collect_poly_gens(gens, ngens, gs)) return NULL;
+    std::string dom = form_string(domain);
+    return poly_new_call([&]() { return symcpp::polys::Poly::zero(gs, dom); });
+}
+
+sym_poly_t* sym_poly_one(const char* const* gens, size_t ngens,
+                         const char* domain) {
+    std::vector<std::string> gs;
+    if (!collect_poly_gens(gens, ngens, gs)) return NULL;
+    std::string dom = form_string(domain);
+    return poly_new_call([&]() { return symcpp::polys::Poly::one(gs, dom); });
+}
+
+void sym_poly_free(sym_poly_t* poly) { delete poly; }
+
+char* sym_poly_str(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        char* out = dup_string(poly->poly.str());
+        set_status(out ? SYM_OK : SYM_ERR_OUT_OF_MEMORY);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_poly_as_expr(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    return poly_expr_call([&]() { return poly->poly.as_expr(); });
+}
+
+char* sym_poly_domain_name(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        char* out = dup_string(poly->poly.domain_name());
+        set_status(out ? SYM_OK : SYM_ERR_OUT_OF_MEMORY);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_poly_lc(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    return poly_expr_call([&]() { return poly->poly.LC(); });
+}
+
+sym_expr_t* sym_poly_tc(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    return poly_expr_call([&]() { return poly->poly.TC(); });
+}
+
+sym_expr_t* sym_poly_content(const sym_poly_t* poly) {
+    if (!poly) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    return poly_expr_call([&]() { return poly->poly.content(); });
+}
+
+long long sym_poly_length(const sym_poly_t* poly) {
+    return poly_number_call(poly, [](const symcpp::polys::Poly& p) {
+        return static_cast<long long>(p.length());
+    });
+}
+
+long long sym_poly_degree(const sym_poly_t* poly, int gen) {
+    return poly_number_call(poly, [gen](const symcpp::polys::Poly& p) {
+        return static_cast<long long>(p.degree(gen));
+    });
+}
+
+long long sym_poly_total_degree(const sym_poly_t* poly) {
+    return poly_number_call(poly, [](const symcpp::polys::Poly& p) {
+        return static_cast<long long>(p.total_degree());
+    });
+}
+
+int sym_poly_homogeneous_order(const sym_poly_t* poly, long long* out_order) {
+    if (!poly || !out_order) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long order = 0;
+        bool has = poly->poly.homogeneous_order(order);
+        if (has) *out_order = order;
+        set_status(SYM_OK);
+        return has ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_poly_eq(const sym_poly_t* a, const sym_poly_t* b, int strict) {
+    if (!a || !b) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        int value = a->poly.eq(b->poly, strict != 0) ? 1 : 0;
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_poly_is_zero(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_zero(); });
+}
+int sym_poly_is_one(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_one(); });
+}
+int sym_poly_is_monic(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_monic(); });
+}
+int sym_poly_is_primitive(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_primitive(); });
+}
+int sym_poly_is_ground(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_ground(); });
+}
+int sym_poly_is_linear(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_linear(); });
+}
+int sym_poly_is_quadratic(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_quadratic(); });
+}
+int sym_poly_is_monomial(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_monomial(); });
+}
+int sym_poly_is_homogeneous(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_homogeneous(); });
+}
+int sym_poly_is_univariate(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_univariate(); });
+}
+int sym_poly_is_multivariate(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_multivariate(); });
+}
+int sym_poly_is_sqf(const sym_poly_t* p) {
+    return poly_bool_call(p, [](const symcpp::polys::Poly& x) { return x.is_sqf(); });
+}
+
+sym_poly_t* sym_poly_add(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return a->poly.add(b->poly); });
+}
+sym_poly_t* sym_poly_sub(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return a->poly.sub(b->poly); });
+}
+sym_poly_t* sym_poly_mul(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return a->poly.mul(b->poly); });
+}
+sym_poly_t* sym_poly_neg(const sym_poly_t* p) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.neg(); });
+}
+sym_poly_t* sym_poly_abs(const sym_poly_t* p) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.abs(); });
+}
+sym_poly_t* sym_poly_sqr(const sym_poly_t* p) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.sqr(); });
+}
+sym_poly_t* sym_poly_pow(const sym_poly_t* p, int exponent) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.pow(exponent); });
+}
+sym_poly_t* sym_poly_add_ground(const sym_poly_t* p, const sym_expr_t* g) {
+    if (!p || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.add_ground(g->expr); });
+}
+sym_poly_t* sym_poly_sub_ground(const sym_poly_t* p, const sym_expr_t* g) {
+    if (!p || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.sub_ground(g->expr); });
+}
+sym_poly_t* sym_poly_mul_ground(const sym_poly_t* p, const sym_expr_t* g) {
+    if (!p || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.mul_ground(g->expr); });
+}
+
+int sym_poly_div(const sym_poly_t* f, const sym_poly_t* g, int auto_flag,
+                 sym_poly_t** out_q, sym_poly_t** out_r) {
+    if (!f || !g || !out_q || !out_r) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    *out_q = NULL;
+    *out_r = NULL;
+    try {
+        std::pair<symcpp::polys::Poly, symcpp::polys::Poly> qr =
+            f->poly.div(g->poly, auto_flag != 0);
+        sym_poly_t* qh = new sym_poly(qr.first);
+        sym_poly_t* rh = NULL;
+        try {
+            rh = new sym_poly(qr.second);
+        } catch (...) {
+            delete qh;
+            throw;
+        }
+        *out_q = qh;
+        *out_r = rh;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+sym_poly_t* sym_poly_rem(const sym_poly_t* f, const sym_poly_t* g, int auto_flag) {
+    if (!f || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return f->poly.rem(g->poly, auto_flag != 0); });
+}
+sym_poly_t* sym_poly_quo(const sym_poly_t* f, const sym_poly_t* g, int auto_flag) {
+    if (!f || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return f->poly.quo(g->poly, auto_flag != 0); });
+}
+sym_poly_t* sym_poly_exquo(const sym_poly_t* f, const sym_poly_t* g, int auto_flag) {
+    if (!f || !g) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return f->poly.exquo(g->poly, auto_flag != 0); });
+}
+sym_poly_t* sym_poly_gcd(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return a->poly.gcd(b->poly); });
+}
+sym_poly_t* sym_poly_lcm(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return a->poly.lcm(b->poly); });
+}
+
+int sym_poly_cofactors(const sym_poly_t* f, const sym_poly_t* g,
+                       sym_poly_t** out_cff, sym_poly_t** out_cfg) {
+    if (!f || !g || !out_cff || !out_cfg) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    *out_cff = NULL;
+    *out_cfg = NULL;
+    try {
+        std::pair<symcpp::polys::Poly, symcpp::polys::Poly> cf =
+            f->poly.cofactors(g->poly);
+        sym_poly_t* h1 = new sym_poly(cf.first);
+        sym_poly_t* h2 = NULL;
+        try {
+            h2 = new sym_poly(cf.second);
+        } catch (...) {
+            delete h1;
+            throw;
+        }
+        *out_cff = h1;
+        *out_cfg = h2;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_poly_primitive(const sym_poly_t* p, sym_expr_t** out_content,
+                       sym_poly_t** out_primitive) {
+    if (!p || !out_content || !out_primitive) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    *out_content = NULL;
+    *out_primitive = NULL;
+    try {
+        std::pair<symcpp::ExprPtr, symcpp::polys::Poly> pr =
+            p->poly.primitive();
+        sym_expr_t* ch = new sym_expr(pr.first);
+        sym_poly_t* ph = NULL;
+        try {
+            ph = new sym_poly(pr.second);
+        } catch (...) {
+            delete ch;
+            throw;
+        }
+        *out_content = ch;
+        *out_primitive = ph;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+sym_poly_t* sym_poly_monic(const sym_poly_t* p, int auto_flag) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.monic(auto_flag != 0); });
+}
+
+sym_poly_t* sym_poly_diff(const sym_poly_t* p, int gen, int times) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.diff(gen, times); });
+}
+
+int sym_poly_eval(const sym_poly_t* p, const char* gen,
+                  const sym_expr_t* value, int auto_flag,
+                  sym_poly_t** out_poly, sym_expr_t** out_expr) {
+    if (!p || !gen || !value || !out_poly || !out_expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    *out_poly = NULL;
+    *out_expr = NULL;
+    try {
+        symcpp::polys::PolyOrExpr r =
+            p->poly.eval(std::string(gen), value->expr, auto_flag != 0);
+        if (r.is_poly()) {
+            *out_poly = new sym_poly(r.as_poly());
+        } else {
+            *out_expr = new sym_expr(r.as_expr());
+        }
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+sym_poly_t* sym_poly_homogenize(const sym_poly_t* p, const char* s) {
+    if (!p || !s) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.homogenize(std::string(s)); });
+}
+
+sym_poly_t* sym_poly_sqf_part(const sym_poly_t* p) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_new_call([&]() { return p->poly.sqf_part(); });
+}
+
+sym_expr_t* sym_poly_resultant(const sym_poly_t* a, const sym_poly_t* b) {
+    if (!a || !b) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_expr_call([&]() { return a->poly.resultant(b->poly); });
+}
+
+sym_expr_t* sym_poly_discriminant(const sym_poly_t* p) {
+    if (!p) { set_status(SYM_ERR_INVALID_ARGUMENT); return NULL; }
+    return poly_expr_call([&]() { return p->poly.discriminant(); });
 }
 
 void sym_expr_free(sym_expr_t* expr) { delete expr; }

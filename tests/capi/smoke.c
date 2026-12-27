@@ -834,6 +834,436 @@ int main(void) {
         }
     }
 
+    /* Polynomials: polys.polytools C ABI slice. */
+    {
+        const char* gens1[1];
+        const char* gens2[2];
+        int exps_dict[2];
+        long long nums_dict[2];
+        long long dens_dict[2];
+        sym_expr_t* pexpr = NULL;
+        sym_poly_t* p = NULL;
+        sym_poly_t* p2 = NULL;
+        sym_poly_t* pa = NULL;
+        sym_poly_t* pb = NULL;
+        sym_poly_t* pz = NULL;
+        sym_poly_t* pone = NULL;
+        sym_poly_t* pr = NULL;
+        sym_poly_t* pq = NULL;
+        sym_poly_t* phr = NULL;
+        sym_poly_t* pdiff = NULL;
+        sym_poly_t* pextra = NULL;
+        sym_poly_t* pcof_f = NULL;
+        sym_poly_t* pcof_g = NULL;
+        sym_expr_t* pe = NULL;
+        sym_expr_t* pe2 = NULL;
+        sym_poly_t* eval_poly = NULL;
+        sym_expr_t* eval_expr = NULL;
+        char* text = NULL;
+        char* text2 = NULL;
+        long long order = 0;
+
+        gens1[0] = "x";
+        gens2[0] = "x";
+        gens2[1] = "y";
+
+        pexpr = sym_parse_expr("x**2 + 2*x + 3");
+        if (!pexpr) {
+            fprintf(stderr, "polytools parse failed\n");
+            return 98;
+        }
+        p = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        if (!p) {
+            fprintf(stderr, "polytools from_expr failed: %s\n",
+                    sym_status_message(sym_last_status()));
+            return 98;
+        }
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        text = sym_poly_str(p);
+        if (!text ||
+            strcmp(text, "Poly(x**2 + 2*x + 3, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools str mismatch: %s\n",
+                    text ? text : "(null)");
+            return 98;
+        }
+        sym_string_free(text);
+        text = sym_poly_domain_name(p);
+        if (!text || strcmp(text, "ZZ") != 0) {
+            fprintf(stderr, "polytools domain mismatch\n");
+            return 98;
+        }
+        sym_string_free(text);
+        if (sym_poly_length(p) != 3 || sym_poly_degree(p, 0) != 2 ||
+            sym_poly_total_degree(p) != 2 ||
+            sym_poly_is_zero(p) != 0 || sym_poly_is_one(p) != 0 ||
+            sym_poly_is_monic(p) != 1 || sym_poly_is_primitive(p) != 1 ||
+            sym_poly_is_homogeneous(p) != 0 ||
+            sym_poly_homogeneous_order(p, &order) != 0 || order != 0) {
+            fprintf(stderr, "polytools basic queries mismatch\n");
+            return 99;
+        }
+        pe = sym_poly_lc(p);
+        pe2 = sym_poly_tc(p);
+        if (!pe || !pe2) {
+            fprintf(stderr, "polytools LC/TC failed\n");
+            return 99;
+        }
+        text = sym_str(pe);
+        text2 = sym_str(pe2);
+        if (!text || strcmp(text, "1") != 0 || !text2 ||
+            strcmp(text2, "3") != 0) {
+            fprintf(stderr, "polytools LC/TC mismatch\n");
+            return 99;
+        }
+        sym_string_free(text);
+        sym_string_free(text2);
+        sym_expr_free(pe);
+        sym_expr_free(pe2);
+        pe = NULL;
+        pe2 = NULL;
+
+        pexpr = sym_parse_expr("3 + 2*x + x**2");
+        p2 = sym_poly_from_expr(pexpr, gens1, 1, "ZZ");
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        if (!p2 || sym_poly_eq(p, p2, 0) != 1) {
+            fprintf(stderr, "polytools eq/from_expr ZZ mismatch\n");
+            return 99;
+        }
+        sym_poly_free(p2);
+        p2 = NULL;
+
+        exps_dict[0] = 1;
+        exps_dict[1] = 0;
+        nums_dict[0] = 2;
+        nums_dict[1] = 3;
+        dens_dict[0] = 1;
+        dens_dict[1] = 1;
+        p2 = sym_poly_from_dict(gens1, 1, exps_dict, nums_dict, dens_dict, 2,
+                                NULL);
+        if (!p2) {
+            fprintf(stderr, "polytools from_dict failed\n");
+            return 100;
+        }
+        text = sym_poly_str(p2);
+        if (!text || strcmp(text, "Poly(2*x + 3, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools from_dict mismatch\n");
+            return 100;
+        }
+        sym_string_free(text);
+        sym_poly_free(p2);
+        p2 = NULL;
+
+        pz = sym_poly_zero(gens1, 1, NULL);
+        pone = sym_poly_one(gens1, 1, NULL);
+        if (!pz || !pone || sym_poly_is_zero(pz) != 1 ||
+            sym_poly_length(pz) != 0 || sym_poly_degree(pz, 0) != -1 ||
+            sym_poly_total_degree(pz) != 0 || sym_poly_is_one(pone) != 1 ||
+            sym_poly_homogeneous_order(pz, &order) != 1 || order != -1) {
+            fprintf(stderr, "polytools zero/one mismatch\n");
+            return 101;
+        }
+        sym_poly_free(pz);
+        sym_poly_free(pone);
+        pz = NULL;
+        pone = NULL;
+
+        pexpr = sym_parse_expr("x**2 + 1");
+        pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = sym_parse_expr("2*x - 4");
+        pb = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        if (!pa || !pb) {
+            fprintf(stderr, "polytools arithmetic setup failed\n");
+            return 102;
+        }
+        p2 = sym_poly_mul(pa, pa);
+        text = sym_poly_str(p2);
+        if (!text || strcmp(text, "Poly(x**4 + 2*x**2 + 1, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools mul mismatch\n");
+            return 102;
+        }
+        sym_string_free(text);
+        sym_poly_free(p2);
+        p2 = NULL;
+        if (sym_poly_div(pa, pb, 1, &pq, &pr) != 1 || !pq || !pr) {
+            fprintf(stderr, "polytools div failed\n");
+            return 102;
+        }
+        text = sym_poly_str(pq);
+        text2 = sym_poly_str(pr);
+        if (!text || strcmp(text, "Poly(1/2*x + 1, x, domain='QQ')") != 0 ||
+            !text2 || strcmp(text2, "Poly(5, x, domain='QQ')") != 0) {
+            fprintf(stderr, "polytools div mismatch: %s ; %s\n",
+                    text ? text : "(null)", text2 ? text2 : "(null)");
+            return 102;
+        }
+        sym_string_free(text);
+        sym_string_free(text2);
+        sym_poly_free(pq);
+        sym_poly_free(pr);
+        pq = NULL;
+        pr = NULL;
+        phr = sym_poly_rem(pa, pb, 1);
+        text = sym_poly_str(phr);
+        if (!phr || !text || strcmp(text, "Poly(5, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools rem mismatch\n");
+            return 102;
+        }
+        sym_string_free(text);
+        sym_poly_free(phr);
+        phr = NULL;
+        if (sym_poly_exquo(pa, pb, 1) != NULL ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "polytools exquo error mismatch\n");
+            return 102;
+        }
+        pone = sym_poly_one(gens1, 1, NULL);
+        phr = sym_poly_exquo(pa, pone, 1);
+        if (!phr) {
+            fprintf(stderr, "polytools exquo self failed\n");
+            return 102;
+        }
+        sym_poly_free(phr);
+        sym_poly_free(pone);
+        phr = NULL;
+        pone = NULL;
+        pdiff = sym_poly_diff(p, 0, 1);
+        text = sym_poly_str(pdiff);
+        if (!pdiff || !text ||
+            strcmp(text, "Poly(2*x + 2, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools diff mismatch\n");
+            return 103;
+        }
+        sym_string_free(text);
+        sym_poly_free(pdiff);
+        pdiff = NULL;
+        pe = sym_poly_content(p);
+        text = pe ? sym_str(pe) : NULL;
+        if (!text || strcmp(text, "1") != 0) {
+            fprintf(stderr, "polytools content mismatch\n");
+            return 103;
+        }
+        sym_string_free(text);
+        sym_expr_free(pe);
+        pe = NULL;
+        if (sym_poly_primitive(p, &pe, &phr) != 1 || !pe || !phr) {
+            fprintf(stderr, "polytools primitive failed\n");
+            return 103;
+        }
+        text = sym_poly_str(phr);
+        if (!text || strcmp(text, "Poly(x**2 + 2*x + 3, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools primitive mismatch\n");
+            return 103;
+        }
+        sym_string_free(text);
+        sym_expr_free(pe);
+        sym_poly_free(phr);
+        pe = NULL;
+        phr = NULL;
+
+        pexpr = sym_parse_expr("x**2 - 1");
+        pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = sym_parse_expr("x**2 - 3*x + 2");
+        pb = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        phr = sym_poly_gcd(pa, pb);
+        text = sym_poly_str(phr);
+        if (!phr || !text || strcmp(text, "Poly(x - 1, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools gcd mismatch\n");
+            return 104;
+        }
+        sym_string_free(text);
+        sym_poly_free(phr);
+        phr = NULL;
+        if (sym_poly_cofactors(pa, pb, &pcof_f, &pcof_g) != 1 || !pcof_f ||
+            !pcof_g) {
+            fprintf(stderr, "polytools cofactors failed\n");
+            return 104;
+        }
+        text = sym_poly_str(pcof_f);
+        text2 = sym_poly_str(pcof_g);
+        if (!text || strcmp(text, "Poly(x + 1, x, domain='ZZ')") != 0 ||
+            !text2 || strcmp(text2, "Poly(x - 2, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools cofactors mismatch\n");
+            return 104;
+        }
+        sym_string_free(text);
+        sym_string_free(text2);
+        sym_poly_free(pcof_f);
+        sym_poly_free(pcof_g);
+        pcof_f = NULL;
+        pcof_g = NULL;
+        pe = sym_poly_resultant(pa, pb);
+        text = pe ? sym_str(pe) : NULL;
+        if (!text || strcmp(text, "0") != 0) {
+            fprintf(stderr, "polytools resultant mismatch\n");
+            return 104;
+        }
+        sym_string_free(text);
+        sym_expr_free(pe);
+        pe = NULL;
+        pe = sym_poly_discriminant(pa);
+        text = pe ? sym_str(pe) : NULL;
+        if (!text || strcmp(text, "4") != 0) {
+            fprintf(stderr, "polytools discriminant mismatch\n");
+            return 104;
+        }
+        sym_string_free(text);
+        sym_expr_free(pe);
+        pe = NULL;
+        sym_poly_free(pa);
+        sym_poly_free(pb);
+        pa = NULL;
+        pb = NULL;
+
+        pexpr = sym_parse_expr("x**2 + y");
+        pextra = sym_poly_from_expr(pexpr, gens2, 2, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        if (!pextra || sym_poly_is_multivariate(pextra) != 1 ||
+            sym_poly_is_univariate(pextra) != 0) {
+            fprintf(stderr, "polytools multivariate mismatch\n");
+            return 105;
+        }
+        pe = sym_integer(2);
+        if (!pe || sym_poly_eval(pextra, "x", pe, 1, &eval_poly, &eval_expr) != 1 ||
+            !eval_poly || eval_expr) {
+            fprintf(stderr, "polytools eval poly failed\n");
+            return 105;
+        }
+        sym_expr_free(pe);
+        pe = NULL;
+        text = sym_poly_str(eval_poly);
+        if (!text || strcmp(text, "Poly(y + 4, y, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools eval poly mismatch: %s\n",
+                    text ? text : "(null)");
+            return 105;
+        }
+        sym_string_free(text);
+        sym_poly_free(eval_poly);
+        eval_poly = NULL;
+        pe = sym_integer(3);
+        if (!pe || sym_poly_eval(pextra, "y", pe, 1, &eval_poly, &eval_expr) != 1 ||
+            !eval_poly || eval_expr) {
+            fprintf(stderr, "polytools eval y poly failed\n");
+            return 105;
+        }
+        sym_expr_free(pe);
+        pe = NULL;
+        text = sym_poly_str(eval_poly);
+        if (!text || strcmp(text, "Poly(x**2 + 3, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools eval y poly mismatch\n");
+            return 105;
+        }
+        sym_string_free(text);
+        sym_poly_free(eval_poly);
+        eval_poly = NULL;
+        pexpr = sym_parse_expr("x**2 + 1");
+        pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        pe = sym_integer(3);
+        if (!pa || !pe ||
+            sym_poly_eval(pa, "x", pe, 1, &eval_poly, &eval_expr) != 1 ||
+            eval_poly || !eval_expr) {
+            fprintf(stderr, "polytools eval expr failed\n");
+            return 105;
+        }
+        sym_expr_free(pe);
+        pe = NULL;
+        text = sym_str(eval_expr);
+        if (!text || strcmp(text, "10") != 0) {
+            fprintf(stderr, "polytools eval expr mismatch\n");
+            return 105;
+        }
+        sym_string_free(text);
+        sym_expr_free(eval_expr);
+        eval_expr = NULL;
+        sym_poly_free(pa);
+        pa = NULL;
+        phr = sym_poly_homogenize(pextra, "z");
+        text = phr ? sym_poly_str(phr) : NULL;
+        if (!text ||
+            strcmp(text, "Poly(x**2 + y*z, x, y, z, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools homogenize mismatch\n");
+            return 105;
+        }
+        sym_string_free(text);
+        sym_poly_free(phr);
+        phr = NULL;
+        sym_poly_free(pextra);
+        pextra = NULL;
+
+        pexpr = sym_parse_expr("x**2 - 2*x + 1");
+        pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        phr = sym_poly_sqf_part(pa);
+        text = phr ? sym_poly_str(phr) : NULL;
+        if (!pa || sym_poly_is_sqf(pa) != 0 || !text ||
+            strcmp(text, "Poly(x - 1, x, domain='ZZ')") != 0) {
+            fprintf(stderr, "polytools sqf mismatch\n");
+            return 106;
+        }
+        sym_string_free(text);
+        sym_poly_free(phr);
+        phr = NULL;
+        sym_poly_free(pa);
+        pa = NULL;
+
+        pexpr = sym_parse_expr("x/2 + 1");
+        pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        text = pa ? sym_poly_domain_name(pa) : NULL;
+        if (!text || strcmp(text, "QQ") != 0) {
+            fprintf(stderr, "polytools auto QQ mismatch\n");
+            return 106;
+        }
+        sym_string_free(text);
+        sym_poly_free(pa);
+        pa = NULL;
+        pexpr = sym_parse_expr("x/2");
+        if (sym_poly_from_expr(pexpr, gens1, 1, "ZZ") != NULL ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "polytools ZZ fraction error mismatch\n");
+            sym_expr_free(pexpr);
+            return 107;
+        }
+        sym_expr_free(pexpr);
+        pexpr = NULL;
+        pz = sym_poly_zero(gens1, 1, NULL);
+        if (!pz || sym_poly_div(p, pz, 1, &pq, &pr) != -1 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "polytools div zero error mismatch\n");
+            return 108;
+        }
+        sym_poly_free(pz);
+        pz = NULL;
+        if (sym_poly_from_expr(NULL, gens1, 1, NULL) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_poly_div(p, pz, 1, &pq, &pr) != -1 ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_poly_from_dict(NULL, 1, NULL, NULL, NULL, 0, NULL) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+            fprintf(stderr, "polytools argument validation mismatch\n");
+            return 108;
+        }
+        if (sym_poly_degree(p, 5) != 0 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "polytools degree error mismatch\n");
+            return 109;
+        }
+        sym_poly_free(p);
+        p = NULL;
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

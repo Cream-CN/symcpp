@@ -42,6 +42,7 @@
 | `sympy/parsing/sympy_parser.py`、`sympy/core/sympify.py` | `include/symcpp/parsing/sympify.hpp` | `src/parsing/sympy_parser.cpp`、`src/parsing/sympify.cpp`、`src/parsing/sympy_global_names.hpp`（生成表） | 切片完成（Python 风格 tokenizer、12 个 token 变换、`parse_expr`、`sympify` 字符串/数值/ExprPtr 重载、C ABI 解析入口） |
 | `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
 | `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
+| `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -311,6 +312,104 @@
     数值接口失败返回 0 并设置 `sym_last_status()`；结构体/指针参数为空返回
     `SYM_ERR_INVALID_ARGUMENT`。
 
+- `polys.polytools` 当前切片（`sympy.polys.polytools` 首切片，稀疏多变量多项式）：
+  - 公共类型：`Poly`（值语义，内部 `std::shared_ptr<PolyData>` 共享不可变数据，
+    `PolyData`/`PolyAccess` 仅在实现中定义，公共头不暴露 Boost）、`PolyOrExpr`
+    （`eval` 的 Poly/Expr 双重返回，对应上游 `Poly.count_roots` 之外的
+    `Poly.eval` 行为）、`poly()` 包装函数；异常复用
+    `sympy/polys/polyerrors.py` 的 `ExactQuotientFailed`/`DomainError`/
+    `OperationNotSupported`/`MultivariatePolynomialError`/`GeneratorsNeeded`/
+    `GeneratorsError`/`OptionError`/`CoercionFailed`/`PolynomialError`。
+  - 存储与域：支持 `ZZ`/`QQ`（字符串别名 `Z`/`Q`，空串自动按系数是否为整数
+    选择）；系数内部统一为 64 位 `PythonRational`，公开 Expr 出入口用
+    `Integer`/`Rational`；按 `gens` 顺序的指数向量存储稀疏项，项序为 lex
+    降序（即上游 DMP 默认字典表示）。`from_expr` 接受
+    `Integer/Rational/Symbol/Add/Mul/Pow` 组成的表达式，其中幂必须是非负整数
+    指数；解析阶段直接在项图上做分配乘法和幂展开，不先构造展开后的 Expr。
+    空 `gens` 时按上游 `_parse_expr` 的符号排序自动收集：`x,y,z` 优先，随后
+    `p..w`，再 `a..o`；显式重复/空生成元、缺失生成元、非生成元符号、负幂、
+    符号幂、无效域字符串分别抛出对应异常。`from_dict` 要求非空 `gens`、指数
+    向量长度匹配且非负，重复键覆盖合并；`from_expr`/`from_dict` 的显式 `ZZ`
+    遇分数系数抛 `CoercionFailed`（消息 `expected an integer, got 1/2`）。
+  - `Poly` 打印复刻 `StrPrinter._print_Poly`：系数在前（`1/2*x + 1`）而非
+    核心 `sstr` 的 `x/2 + 1`，单项式按生成元顺序拼接（如 `Poly(x*y+y,y,x)`
+    输出 `Poly(y*x + y, y, x, domain='ZZ')`），零多项式输出
+    `Poly(0, x, domain='ZZ')`。`eq`/`operator==`/`!=` 比较 `gens`、`domain`
+    与项表；`eq(Expr)` 尝试按当前 gens/domain 重新构造再比较；`hash()` 对
+    domain/gens/项表做确定性混合。
+  - 项视图精确复刻上游零多项式特例：`terms()`/`coeffs()`/`monoms()`/`all_*`
+    在零多项式上返回单项零项 `[((0,..), 0)]`/`[0]`/`[(0,..)]`，但
+    `as_dict()` 为空、`length() == 0`；`degree()` 返回 -1（对应 `-oo`），
+    `total_degree() == 0`，`degree_list()` 为全 -1，`LC()/TC() == 0`，
+    `LM()` 为零向量，`homogeneous_order()` 以 `bool + out` 返回并区分
+    `None`（非齐次）与 `-oo`（零多项式，out == -1）；`is_monic/is_primitive`
+    对零为 false，`is_ground/is_linear/is_quadratic/is_monomial/is_homogeneous/
+    is_sqf` 对零为 true。`is_linear` 判 `total_degree <= 1`、`is_quadratic`
+    判 `total_degree <= 2`；`TC()` 是零单项式 `(0,...,0)` 的系数（缺失为 0）。
+  - 算术与域提升：`add/sub/mul/neg/abs/sqr/pow`、`add_ground/sub_ground/
+    mul_ground`；两侧 `gens` 不同时按自动生成元顺序取并集并嵌入；`ZZ` 与 `QQ`
+    混合提升为 `QQ`，ground 运算遇分数系数提升为 `QQ`；`pow(n<0)` 抛
+    `DomainError`（上游负幂会落入有理函数，本切片不支持）。
+  - 除法：`div/rem/quo/exquo` 走与上游 `dmp_rr_div`/`dmp_ff_div` 同构的递归
+    主变量除法（每层首项系数作为剩余变量的多项式做递归除法，余式非零时停止），
+    因此多元结果与普通稀疏单项除法不同：例如
+    `(x**2*y + x*y**2 + y) / (x*y + 1)` 得 `q=x`、`r=x*y**2 - x + y`（而非
+    `q=x+y`）。`auto=true` 且域为 `ZZ` 时按上游 `Poly.div/rem/quo/exquo`
+    的回退规则：`div` 仅当商和余式都能退回 `ZZ` 才返回 `ZZ` 对，否则两者都退
+    回 `QQ`；`rem` 只看余式能否退回 `ZZ`；`quo`/`exquo` 只看商。零除抛
+    `DomainError("polynomial division")`；`exquo` 非整除抛
+    `ExactQuotientFailed`，消息为 `"<g> does not divide <f>"`。
+  - `gcd/lcm/cofactors`：当前切片只支持单变量（多元非零输入抛
+    `OperationNotSupported`；零多项式参与时 `gcd` 在多元场景也可返回规范化后的
+    另一个操作数，`lcm` 有零即零）。非零 `ZZ`：`gcd` 为内容 gcd 乘本原部分并
+    取正首项，`lcm` 取正首项；`QQ`：结果均 monic。零输入细节：`ZZ` 的 `0` 与
+    `g` 的 gcd 保留 `g` 的内容并在首项为负时取反（`gcd(0, 2*x-2)=2*x-2`），
+    `QQ` 的零与 `g` 的 gcd 为 `g.monic()`；`cofactors` 返回 `(cff, cfg)`，零
+    情形按 `h = gcd(f,g)`、`cff = f/h`、`cfg = g/h` 计算（如
+    `cofactors(0, 2*x-2)` 在 `QQ` 下为 `(0, 2)`）。
+  - 规范化：`content` 对 `ZZ` 取系数绝对值的 gcd，对 `QQ` 取分子绝对值 gcd
+    除以分母 lcm；`primitive` 返回 `(content, f/content)`，保留原始首项符号，
+    零多项式返回 `(0, 0)`；`monic(auto=true)` 在 `ZZ` 先升到 `QQ` 再除 LC，
+    `monic(auto=false)` 在 `ZZ` 下要求 LC 整除全部系数，否则抛
+    `ExactQuotientFailed`；零多项式 `monic(true)` 在 `ZZ` 返回 `QQ` 零、
+    `monic(false)` 保持 `QQ` 零；`primitive` 后 `is_primitive` 与上游一致按
+    内容是否为 1 判定。
+  - 微积分/代入/齐次化/平方自由/结式：`diff()` 默认对第 0 生成元求一阶导，
+    `diff(gen, times)` 支持生成元索引或名称；上游 Python 的
+    `f.diff(x, 2)` 会把 `2` 当作第二个生成元，本 C++ 接口显式用
+    `times` 参数，golden 生成器用 `diff((x, 2))` 对齐语义。`eval(gen, value,
+    auto)` 部分代入返回 `Poly`（去掉该生成元），全部代入返回 `Expr`；`ZZ` 遇
+    分数代值在 `auto=true` 时提升为 `QQ`，`auto=false` 抛
+    `DomainError("Cannot evaluate at 1/2 in ZZ")`。`homogenize(s)` 在 `s` 不在
+    gens 时追加生成元并按总次数补幂；`s` 已在 gens 时直接改该生成元指数并
+    **按字典键覆盖**（复刻上游 `DOM.homogenize` 的 dict 碰撞行为，例如
+    `Poly(x**2+1,x).homogenize(x) == Poly(x**2,x)`）。`sqf_part` 对非零单变量
+    按 `gcd(f, f')` 取平方自由部分（`ZZ` 取本原部分，`QQ` 取 monic），常量
+    得 1，零得零；`is_sqf` 对零/常量/单项式直接 true（包括多元单项式），其余
+    非零多元抛 `OperationNotSupported`。`resultant` 单变量 Sylvester 行列式，
+    任一为零得 0、两常量得 1；`discriminant` 单变量公式
+    `(-1)^(n(n-1)/2) * Res(f,f')/LC(f)`，零/常量得 0、线性得 1；多元分别抛
+    `MultivariatePolynomialError`。
+  - 明确未纳入本切片的 `polytools` 能力：复合多项式环域（如 `ZZ[y]`）及任意
+    `gens` 之外符号作系数、`Float`/`RR`/`CC`/有限域/模数/代数扩张域、`factor`/
+    `factor_list`/`cancel`/`apart`/`GroebnerBasis`/根隔离与区间/`nroots`/
+    `intervals`/`sturm`、多元 `gcd/lcm/cofactors/sqf_part/is_sqf`（非平凡）与
+    多元结式/判别式、顶层表达式返回重载（`gcd(expr, expr)`、`factor(expr)`
+    等；当前提供 `Poly` 方法、`poly()` 与 C ABI）、非交换/假设参数选项。
+  - `tests/golden/gen_polytools.py` 与 `tests/golden/polytools_runner.cpp` 覆盖
+    golden 689 条；`tests/polys/polytools_api_test.cpp` 覆盖 169 条 API/异常
+    检查；`tests/capi/smoke.c` 追加 `sym_poly_*` C ABI 烟测。云电脑普通构建
+    CTest 与 ASan/UBSan 构建均需通过；构建缓存与冻结 SymPy 的 `__pycache__`
+    在提交前清理。
+  - C ABI 新增 `sym_poly_*`（见 `symcpp.h`）：`sym_poly_t` 为不透明多项式句柄
+    （`sym_poly_free` 释放）；`sym_poly_from_expr`/`sym_poly_from_dict`/
+    `sym_poly_zero`/`sym_poly_one` 构造，`sym_poly_str`/`as_expr`/`domain_name`/
+    `lc`/`tc`/`content` 查询，数值/布尔谓词返回 `long long`/`1,0,-1` 并设置
+    `sym_last_status()`；`sym_poly_div`/`cofactors`/`primitive`/`eval` 用输出
+    参数返回多结果（`eval` 恰好一个输出句柄非空）；其余算术、除法族、`gcd`/
+    `lcm`、`monic`/`diff`/`homogenize`/`sqf_part`/`resultant`/`discriminant`
+    返回新句柄或 `NULL`；空指针参数统一映射为 `SYM_ERR_INVALID_ARGUMENT`。
+
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
     超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
@@ -363,6 +462,7 @@ python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227 
 python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden_parsing.tsv（curated + 随机差分；默认模式/隐式/全部变换）
 python tests/golden/gen_ntheory.py --random 20 --seed 20261227  # 生成 golden_ntheory.tsv（curated + 随机差分）
 python tests/golden/gen_domains.py           # 生成 golden_domains.tsv（curated ZZ/QQ/PythonRational 差分）
+python tests/golden/gen_polytools.py        # 生成 golden_polytools.tsv（curated Poly 首切片差分）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
