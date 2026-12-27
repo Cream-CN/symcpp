@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <map>
 #include <set>
 #include <sstream>
@@ -1390,7 +1391,11 @@ long long term_to_integer(const std::string& term) {
         if (term[i] != '0' && term[i] != '1') {
             throw BaseCoreError("invalid literal for int() with base 2: '" + term + "'");
         }
-        v = v * 2 + (term[i] - '0');
+        const long long bit = term[i] - '0';
+        if (v > (std::numeric_limits<long long>::max() - bit) / 2) {
+            throw BaseCoreError("term_to_integer: result does not fit in long long");
+        }
+        v = v * 2 + bit;
     }
     return v;
 }

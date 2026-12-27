@@ -145,4 +145,8 @@ if(SYMCPP_BUILD_TESTS)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
     target_link_libraries(symcpp_c_smoke PRIVATE symcpp_c)
     add_test(NAME capi_smoke COMMAND symcpp_c_smoke)
+
+    add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
+    target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
+    add_test(NAME robustness COMMAND symcpp_robustness_test)
 endif()

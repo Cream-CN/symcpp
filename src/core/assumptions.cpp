@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/expr.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
@@ -820,8 +821,24 @@ Tri remember(signed char* cache, int fact, Tri value) {
 
 }  // namespace
 
+const unsigned kMaxAskDepth = 512;
+thread_local unsigned t_ask_depth = 0;
+
+struct AskDepthGuard {
+    AskDepthGuard() {
+        if (t_ask_depth >= kMaxAskDepth) {
+            throw BaseCoreError("assumptions: maximum recursion depth exceeded");
+        }
+        ++t_ask_depth;
+    }
+    ~AskDepthGuard() { --t_ask_depth; }
+    AskDepthGuard(const AskDepthGuard&) = delete;
+    AskDepthGuard& operator=(const AskDepthGuard&) = delete;
+};
+
 Tri ask_fact(const Basic& expr, int fact) {
     if (fact < 0 || fact >= kFactCount) return Tri_Unknown;
+    AskDepthGuard depth_guard;
 
     // sympy memoizes every answer on the instance (`obj._assumptions`); without
     // that, nested handlers re-derive the same subtree facts exponentially.

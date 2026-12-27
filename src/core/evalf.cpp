@@ -25,6 +25,7 @@
 #include <boost/multiprecision/cpp_int.hpp>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
@@ -40,6 +41,21 @@
 
 namespace symcpp {
 namespace {
+const unsigned kMaxEvalfDepth = 512;
+thread_local unsigned t_evalf_depth = 0;
+
+struct EvalfDepthGuard {
+    EvalfDepthGuard() {
+        if (t_evalf_depth >= kMaxEvalfDepth) {
+            throw BaseCoreError("evalf: maximum recursion depth exceeded");
+        }
+        ++t_evalf_depth;
+    }
+    ~EvalfDepthGuard() { --t_evalf_depth; }
+    EvalfDepthGuard(const EvalfDepthGuard&) = delete;
+    EvalfDepthGuard& operator=(const EvalfDepthGuard&) = delete;
+};
+
 
 using detail::cpp_int;
 using detail::Mpf;
@@ -1732,6 +1748,7 @@ EvalRes evalf_fallback(const ExprPtr& x, long long prec) {
 
 // evalf.py evalf(x, prec, options): table lookup + chop/strict post checks.
 EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
+    EvalfDepthGuard depth_guard;
     EvalRes r;
     switch (x->kind()) {
         case NodeKind_Float:

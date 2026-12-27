@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -23,6 +24,7 @@
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "printing/unicode_classes.hpp"
 
 namespace symcpp {
 namespace printing {
@@ -171,43 +173,91 @@ bool ends_with_case_insensitive(const std::string& s, const std::string& suffix)
     return true;
 }
 
+std::string modifier_prefix(int kind, const std::string& key) {
+    switch (kind) {
+        case 1: return "{";
+        case 2: return "\\boldsymbol{";
+        case 3: return "\\mathcal{";
+        case 4: return "\\mathfrak{";
+        case 5: return "\\left\\|{";
+        case 6: return "\\left\\langle{";
+        case 7: return "\\left|{";
+        case 8: return "\\mathscr{";
+        default: return "\\" + key + "{";
+    }
+}
+
+std::string modifier_suffix(int kind) {
+    switch (kind) {
+        case 1: return "}'";
+        case 5: return "}\\right\\|";
+        case 6: return "}\\right\\rangle";
+        case 7: return "}\\right|";
+        default: return "}";
+    }
+}
+
+// Iterative form of upstream translate(): recursively peeling suffix modifiers
+// with a 100k-deep chain used to overflow the C++ stack (and copy the
+// remaining name at every level).  The order of suffix checks and the output
+// shape are identical to the recursive version.
 std::string translate(const std::string& s) {
     const std::map<std::string, std::string>& greek = tex_greek_dictionary();
-    std::map<std::string, std::string>::const_iterator it = greek.find(s);
-    if (it != greek.end()) return it->second;
-    const std::string lower = to_lower_ascii(s);
-    if (is_greek_letter(lower)) return "\\" + lower;
-    if (is_other_symbol(s)) return "\\" + s;
-
     std::size_t n = 0;
     const ModifierEntry* mods = modifiers_begin(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        const std::string key(mods[i].key);
-        if (s.size() > key.size() && ends_with_case_insensitive(s, key)) {
-            const std::string inner = translate(s.substr(0, s.size() - key.size()));
-            switch (mods[i].kind) {
-                case 1:
-                    return "{" + inner + "}'";
-                case 2:
-                    return "\\boldsymbol{" + inner + "}";
-                case 3:
-                    return "\\mathcal{" + inner + "}";
-                case 4:
-                    return "\\mathfrak{" + inner + "}";
-                case 5:
-                    return "\\left\\|{" + inner + "}\\right\\|";
-                case 6:
-                    return "\\left\\langle{" + inner + "}\\right\\rangle";
-                case 7:
-                    return "\\left|{" + inner + "}\\right|";
-                case 8:
-                    return "\\mathscr{" + inner + "}";
-                default:
-                    return "\\" + key + "{" + inner + "}";
+    struct AppliedModifier {
+        const char* key;
+        int kind;
+    };
+    std::vector<AppliedModifier> chain;
+    std::string cur = s;
+    std::string result;
+    for (;;) {
+        std::map<std::string, std::string>::const_iterator it = greek.find(cur);
+        if (it != greek.end()) {
+            result = it->second;
+            break;
+        }
+        if (cur.size() <= 64) {
+            const std::string lower = to_lower_ascii(cur);
+            if (is_greek_letter(lower)) {
+                result = "\\" + lower;
+                break;
             }
         }
+        if (is_other_symbol(cur)) {
+            result = "\\" + cur;
+            break;
+        }
+        bool matched = false;
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::string key(mods[i].key);
+            if (cur.size() > key.size() && ends_with_case_insensitive(cur, key)) {
+                cur.resize(cur.size() - key.size());
+                chain.push_back(AppliedModifier{mods[i].key, mods[i].kind});
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            result = cur;
+            break;
+        }
     }
-    return s;
+    // Build the nested wrappers in one pass: prefix outer-to-inner and
+    // suffix inner-to-outer, then concatenate once.  Repeatedly wrapping
+    // `result` made a 100k-modifier name take quadratic time and memory.
+    std::string prefix;
+    std::string suffix;
+    for (std::vector<AppliedModifier>::const_iterator it = chain.begin();
+         it != chain.end(); ++it) {
+        prefix += modifier_prefix(it->kind, it->key);
+    }
+    for (std::vector<AppliedModifier>::const_reverse_iterator it = chain.rbegin();
+         it != chain.rend(); ++it) {
+        suffix += modifier_suffix(it->kind);
+    }
+    return prefix + result + suffix;
 }
 
 struct NameParts {
@@ -218,8 +268,96 @@ struct NameParts {
 
 bool is_ascii_digit(unsigned char c) { return c >= '0' && c <= '9'; }
 
-bool is_ascii_letter_or_unicode(unsigned char c) {
-    return c >= 128 || std::isalpha(c) != 0;
+struct Utf8Unit {
+    std::size_t offset;
+    std::uint32_t cp;
+    bool valid;
+};
+
+// Decode UTF-8 code units for Unicode-aware symbol splitting.  Invalid bytes
+// are kept as one-byte units with valid=false (neither digit nor word).
+std::vector<Utf8Unit> decode_utf8_units(const std::string& s) {
+    std::vector<Utf8Unit> out;
+    const std::size_t len = s.size();
+    std::size_t i = 0;
+    while (i < len) {
+        const unsigned char c0 = static_cast<unsigned char>(s[i]);
+        std::size_t need = 0;
+        std::uint32_t cp = 0xFFFFFFFFu;
+        bool ok = false;
+        if (c0 < 0x80) {
+            cp = c0;
+            ok = true;
+        } else if (c0 >= 0xC2 && c0 <= 0xDF && i + 1 < len) {
+            const unsigned char c1 = static_cast<unsigned char>(s[i + 1]);
+            if (c1 >= 0x80 && c1 <= 0xBF) {
+                cp = (static_cast<std::uint32_t>(c0 & 0x1F) << 6) |
+                     static_cast<std::uint32_t>(c1 & 0x3F);
+                ok = true;
+                need = 1;
+            }
+        } else if (c0 >= 0xE0 && c0 <= 0xEF && i + 2 < len) {
+            const unsigned char c1 = static_cast<unsigned char>(s[i + 1]);
+            const unsigned char c2 = static_cast<unsigned char>(s[i + 2]);
+            const bool c1_ok =
+                (c0 == 0xE0) ? (c1 >= 0xA0 && c1 <= 0xBF)
+                : (c0 == 0xED) ? (c1 >= 0x80 && c1 <= 0x9F)
+                               : (c1 >= 0x80 && c1 <= 0xBF);
+            if (c1_ok && c2 >= 0x80 && c2 <= 0xBF) {
+                cp = (static_cast<std::uint32_t>(c0 & 0x0F) << 12) |
+                     (static_cast<std::uint32_t>(c1 & 0x3F) << 6) |
+                     static_cast<std::uint32_t>(c2 & 0x3F);
+                ok = true;
+                need = 2;
+            }
+        } else if (c0 >= 0xF0 && c0 <= 0xF4 && i + 3 < len) {
+            const unsigned char c1 = static_cast<unsigned char>(s[i + 1]);
+            const unsigned char c2 = static_cast<unsigned char>(s[i + 2]);
+            const unsigned char c3 = static_cast<unsigned char>(s[i + 3]);
+            const bool c1_ok =
+                (c0 == 0xF0) ? (c1 >= 0x90 && c1 <= 0xBF)
+                : (c0 == 0xF4) ? (c1 >= 0x80 && c1 <= 0x8F)
+                               : (c1 >= 0x80 && c1 <= 0xBF);
+            if (c1_ok && c2 >= 0x80 && c2 <= 0xBF && c3 >= 0x80 && c3 <= 0xBF) {
+                cp = (static_cast<std::uint32_t>(c0 & 0x07) << 18) |
+                     (static_cast<std::uint32_t>(c1 & 0x3F) << 12) |
+                     (static_cast<std::uint32_t>(c2 & 0x3F) << 6) |
+                     static_cast<std::uint32_t>(c3 & 0x3F);
+                ok = true;
+                need = 3;
+            }
+        }
+        out.push_back(Utf8Unit{i, cp, ok});
+        i += ok ? need + 1 : 1;
+    }
+    return out;
+}
+
+bool in_unicode_ranges(const unsigned int ranges[][2], std::size_t count,
+                       std::uint32_t cp) {
+    std::size_t lo = 0;
+    std::size_t hi = count;
+    while (lo < hi) {
+        const std::size_t mid = lo + (hi - lo) / 2;
+        if (cp < ranges[mid][0]) {
+            hi = mid;
+        } else if (cp > ranges[mid][1]) {
+            lo = mid + 1;
+        } else {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool is_unicode_digit(std::uint32_t cp) {
+    return in_unicode_ranges(unicode_detail::kDigitRanges,
+                             unicode_detail::kDigitRangeCount, cp);
+}
+
+bool is_unicode_word_non_digit(std::uint32_t cp) {
+    return in_unicode_ranges(unicode_detail::kWordRanges,
+                             unicode_detail::kWordRangeCount, cp);
 }
 
 // sympy/printing/conventions.py split_super_sub
@@ -259,22 +397,23 @@ NameParts split_super_sub(const std::string& text) {
     }
     // _name_with_digits_p = re.compile(r'^([^\W\d_]+)(\d+)$', re.UNICODE)
     if (!out.name.empty()) {
-        std::size_t i = out.name.size();
-        while (i > 0 && is_ascii_digit(static_cast<unsigned char>(out.name[i - 1]))) {
+        const std::vector<Utf8Unit> units = decode_utf8_units(out.name);
+        std::size_t i = units.size();
+        while (i > 0 && units[i - 1].valid && is_unicode_digit(units[i - 1].cp)) {
             --i;
         }
-        if (i > 0 && i < out.name.size()) {
+        if (i > 0 && i < units.size()) {
             bool prefix_ok = true;
             for (std::size_t j = 0; j < i; ++j) {
-                if (!is_ascii_letter_or_unicode(
-                        static_cast<unsigned char>(out.name[j]))) {
+                if (!units[j].valid || !is_unicode_word_non_digit(units[j].cp)) {
                     prefix_ok = false;
                     break;
                 }
             }
             if (prefix_ok) {
-                const std::string digits = out.name.substr(i);
-                out.name = out.name.substr(0, i);
+                const std::size_t byte_pos = units[i].offset;
+                const std::string digits = out.name.substr(byte_pos);
+                out.name = out.name.substr(0, byte_pos);
                 out.subs.insert(out.subs.begin(), digits);
             }
         }
@@ -654,6 +793,21 @@ std::string imaginary_unit_latex_text(const std::string& value) {
 // ---------------------------------------------------------------------------
 // The printer implementation
 
+const unsigned kMaxLatexPrintDepth = 512;
+thread_local unsigned t_latex_print_depth = 0;
+
+struct LatexPrintDepthGuard {
+    LatexPrintDepthGuard() {
+        if (t_latex_print_depth >= kMaxLatexPrintDepth) {
+            throw BaseCoreError("printing: maximum recursion depth exceeded");
+        }
+        ++t_latex_print_depth;
+    }
+    ~LatexPrintDepthGuard() { --t_latex_print_depth; }
+    LatexPrintDepthGuard(const LatexPrintDepthGuard&) = delete;
+    LatexPrintDepthGuard& operator=(const LatexPrintDepthGuard&) = delete;
+};
+
 class LatexImpl {
 public:
     explicit LatexImpl(const LatexSettings& s)
@@ -664,6 +818,7 @@ public:
 
     std::string print(const ExprPtr& expr) {
         if (!expr) return std::string();
+        LatexPrintDepthGuard depth_guard;
         switch (expr->kind()) {
             case NodeKind_Symbol:
                 return print_symbol(expr);

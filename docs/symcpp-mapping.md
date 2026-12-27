@@ -159,6 +159,35 @@
   `sym_anf_form`/`sym_anf_coeffs` 与 `sym_bool_minterm`/`maxterm`/`monomial`；
   `BoolInput` 的位列表/partial 变体只保留 C++ 接口。
 
+- 鲁棒性边界（云电脑攻击型数据加固）：
+  - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
+    超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
+    `SYM_ERR_DOMAIN`），避免极端嵌套输入直接栈溢出。极深表达式（如 10 万层）
+    在 `std::shared_ptr` 递归析构阶段仍可能耗尽栈，这是当前 `ExprPtr` 表示的已知限制。
+  - `latex` 的 `translate()` 改为迭代剥离修饰符并一次拼接前后缀，10 万个 `norm`
+    修饰符的符号可从秒级超时/栈溢出降为线性时间；修饰符匹配顺序与输出形状不变。
+  - `split_super_sub` 的数字/字母判定改为 UTF-8 解码 + `src/printing/unicode_classes.hpp`
+    区间表（`tools/gen_unicode_classes.py` 按 Python `re.UNICODE` 生成：当前 64 个
+    `\d` 区间、709 个 `[^\W\d_]` 区间）；非法 UTF-8 字节按非字母非数字处理。
+    与冻结 SymPy 在 1627 个对抗符号名上逐字符一致（含阿拉伯-印度数字、全角数字、
+    上标数字、emoji、组合字符、修饰符链）。
+  - `mpf_pow_int` / `normalize_impl` / `from_str` 的指数运算带溢出检查，超范围抛
+    `BaseCoreError("mpf: exponent overflow")` 或 `Float: decimal exponent out of range`；
+    `Float("1e-1500")` 等大负指数打印不再在 `to_digits_exp10` 对负指数调用
+    `msb()` 抛 Boost 异常。`Float("1e999999999999999999999999999")` 等不再返回错误的
+    `1.0` 或触发有符号溢出 UB，而是明确报域错误（`Mpf.exp` 为 64 位，当前切片不
+    支持 SymPy 的任意大 Python 整数指数）。
+  - C ABI 的 `collect_expr_args` / `collect_and_call` 在 `nargs` 过大导致
+    `std::length_error` 或 `std::bad_alloc` 时返回 `NULL` 并设置
+    `SYM_ERR_INVALID_ARGUMENT` / `SYM_ERR_OUT_OF_MEMORY`，异常不再越过 `extern "C"`
+    边界；`term_to_integer` 超过 `long long` 范围时抛 `BaseCoreError`
+    （`sym_term_to_integer` 返回 `-1` + `SYM_ERR_DOMAIN`），不再触发有符号溢出 UB。
+  - 安全提醒：`Symbol.name()`、`symbol_names`、自定义 `mul_symbol`/`imaginary_unit`
+    等原样进入 LaTeX 输出，与 SymPy 一致，不做 TeX 转义；对不可信输入调用方应在
+    编译 LaTeX 前自行转义或过滤（存在 TeX 注入/文件读取/命令执行风险）。
+  - 资源复杂度：超大规模 `Add`/`Mul` 以及 `long_frac_ratio` 扫描仍可能呈二次复杂度，
+    属于与上游同类的算法级 DoS 面，当前未设全局资源配额。
+
 ## 构建与测试
 
 ```sh
@@ -180,4 +209,5 @@ python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 gol
 python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
+python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
 ```

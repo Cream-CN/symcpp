@@ -39,6 +39,8 @@ sym_status_t map_exception() {
         throw;
     } catch (const std::bad_alloc&) {
         return SYM_ERR_OUT_OF_MEMORY;
+    } catch (const std::length_error&) {
+        return SYM_ERR_INVALID_ARGUMENT;
     } catch (const symcpp::BaseCoreError&) {
         return SYM_ERR_DOMAIN;
     } catch (...) {
@@ -52,7 +54,15 @@ bool collect_expr_args(const sym_expr_t* const* args, size_t nargs,
         set_status(SYM_ERR_INVALID_ARGUMENT);
         return false;
     }
-    out.reserve(nargs);
+    try {
+        out.reserve(nargs);
+    } catch (const std::bad_alloc&) {
+        set_status(SYM_ERR_OUT_OF_MEMORY);
+        return false;
+    } catch (const std::length_error&) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return false;
+    }
     for (size_t i = 0; i < nargs; ++i) {
         if (!args[i]) {
             set_status(SYM_ERR_INVALID_ARGUMENT);
@@ -304,19 +314,8 @@ sym_expr_t* sym_binomial(const sym_expr_t* n, const sym_expr_t* k) {
 }
 
 static sym_expr_t* collect_and_call(const sym_expr_t* const* args, size_t nargs, bool is_add) {
-    if (nargs > 0 && !args) {
-        set_status(SYM_ERR_INVALID_ARGUMENT);
-        return NULL;
-    }
     std::vector<symcpp::ExprPtr> exprs;
-    exprs.reserve(nargs);
-    for (size_t i = 0; i < nargs; ++i) {
-        if (!args[i]) {
-            set_status(SYM_ERR_INVALID_ARGUMENT);
-            return NULL;
-        }
-        exprs.push_back(args[i]->expr);
-    }
+    if (!collect_expr_args(args, nargs, exprs)) return NULL;
     try {
         symcpp::ExprPtr result = is_add ? symcpp::add(exprs) : symcpp::mul(exprs);
         set_status(SYM_OK);

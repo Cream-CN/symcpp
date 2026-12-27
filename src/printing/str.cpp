@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -19,6 +20,21 @@ namespace symcpp {
 namespace printing {
 
 namespace {
+
+const unsigned kMaxStrPrintDepth = 512;
+thread_local unsigned t_str_print_depth = 0;
+
+struct StrPrintDepthGuard {
+    StrPrintDepthGuard() {
+        if (t_str_print_depth >= kMaxStrPrintDepth) {
+            throw BaseCoreError("printing: maximum recursion depth exceeded");
+        }
+        ++t_str_print_depth;
+    }
+    ~StrPrintDepthGuard() { --t_str_print_depth; }
+    StrPrintDepthGuard(const StrPrintDepthGuard&) = delete;
+    StrPrintDepthGuard& operator=(const StrPrintDepthGuard&) = delete;
+};
 
 const int kPrecAdd = 40;
 const int kPrecMul = 50;
@@ -355,6 +371,7 @@ std::string print_pow(const ExprPtr& expr, int level) {
 }
 
 std::string sstr_impl(const ExprPtr& expr, int level) {
+    StrPrintDepthGuard depth_guard;
     switch (expr->kind()) {
         case NodeKind_Symbol:
             return static_cast<const Symbol&>(*expr).name();
