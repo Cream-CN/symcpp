@@ -1,0 +1,356 @@
+// SymC++ printing/str.cpp
+// Follows sympy/printing/str.py + precedence.py for the first slice.
+#include "symcpp/printing/str.hpp"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "symcpp/core/add.hpp"
+#include "symcpp/core/mul.hpp"
+#include "symcpp/core/numbers.hpp"
+#include "symcpp/core/power.hpp"
+#include "symcpp/core/symbol.hpp"
+#include "core/internal.hpp"
+#include "core/rat_internal.hpp"
+
+namespace symcpp {
+namespace printing {
+
+namespace {
+
+const int kPrecAdd = 40;
+const int kPrecMul = 50;
+const int kPrecPow = 60;
+const int kPrecAtom = 1000;
+
+std::string sstr_impl(const ExprPtr& expr);
+
+ExprPtr leading_rational_coeff(const ExprPtr& e) {
+    if (e->is_Number()) {
+        return e;
+    }
+    if (e->is_Mul() && !e->args().empty() && e->args()[0]->is_Number()) {
+        return e->args()[0];
+    }
+    return one();
+}
+
+int precedence_of(const ExprPtr& e) {
+    switch (e->kind()) {
+        case NodeKind_Integer:
+            return detail::rat_is_negative(e) ? kPrecAdd : kPrecAtom;
+        case NodeKind_Rational:
+            return detail::rat_is_negative(e) ? kPrecAdd : kPrecMul;
+        case NodeKind_Mul: {
+            const std::vector<ExprPtr>& a = e->args();
+            bool neg = !a.empty() && a[0]->is_Number() && detail::rat_is_negative(a[0]);
+            return neg ? kPrecAdd : kPrecMul;
+        }
+        case NodeKind_Add:
+            return kPrecAdd;
+        case NodeKind_Pow:
+            return kPrecPow;
+        case NodeKind_Symbol:
+            return kPrecAtom;
+        case NodeKind_ImaginaryUnit:
+            return kPrecAtom;
+    }
+    return kPrecAtom;
+}
+
+std::string parenthesize(const ExprPtr& e, int level) {
+    std::string s = sstr_impl(e);
+    if (precedence_of(e) <= level) {
+        return "(" + s + ")";
+    }
+    return s;
+}
+
+bool negative_coeff(const ExprPtr& term) {
+    ExprPtr c = term;
+    if (term->is_Mul()) {
+        c = term->args()[0];
+    }
+    if (c->is_Number()) {
+        return detail::rat_is_negative(c);
+    }
+    return false;
+}
+
+bool explicit_imaginary(const ExprPtr& term) {
+    if (term->is_ImaginaryUnit()) {
+        return true;
+    }
+    if (term->is_Mul()) {
+        const std::vector<ExprPtr>& a = term->args();
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (a[i]->is_ImaginaryUnit()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::string join_strings(const std::vector<std::string>& parts, const std::string& sep) {
+    std::string out;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (i != 0) out += sep;
+        out += parts[i];
+    }
+    return out;
+}
+
+std::string print_add(const ExprPtr& expr) {
+    std::vector<ExprPtr> terms = as_ordered_terms(expr);
+    // StrPrinter._as_ordered_terms(): for two terms, prefer a non-imaginary term
+    // and a positive-coefficient term first.
+    if (terms.size() == 2) {
+        bool ia = explicit_imaginary(terms[0]);
+        bool ib = explicit_imaginary(terms[1]);
+        bool na = negative_coeff(terms[0]);
+        bool nb = negative_coeff(terms[1]);
+        bool reverse = (ia && !ib) ||
+                       (ia == ib &&
+                        ((na && !nb) ||
+                         (na && nb && terms[0]->is_Number() && !terms[1]->is_Number())));
+        if (reverse) {
+            std::swap(terms[0], terms[1]);
+        }
+    }
+
+    std::vector<std::string> parts;
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        const ExprPtr& term = terms[i];
+        std::string t = sstr_impl(term);
+        std::string sign;
+        if (!t.empty() && t[0] == '-' && !term->is_Add()) {
+            sign = "-";
+            t = t.substr(1);
+        } else {
+            sign = "+";
+        }
+        if (precedence_of(term) < kPrecAdd || term->is_Add()) {
+            t = "(" + t + ")";
+        }
+        parts.push_back(sign);
+        parts.push_back(t);
+    }
+
+    if (parts.empty()) {
+        return "0";
+    }
+    std::string first_sign = parts[0];
+    if (first_sign == "+") {
+        first_sign.clear();
+    }
+    std::string rest;
+    for (std::size_t i = 1; i < parts.size(); ++i) {
+        if (i != 1) rest += " ";
+        rest += parts[i];
+    }
+    return first_sign + rest;
+}
+
+std::string print_mul(const ExprPtr& expr) {
+    int prec = precedence_of(expr);
+
+    std::pair<ExprPtr, ExprPtr> cm = detail::as_coeff_mul(expr);
+    ExprPtr c = cm.first;
+    ExprPtr rest = cm.second;
+
+    std::string sign;
+    ExprPtr e = expr;
+    if (c->is_Number() && detail::rat_is_negative(c)) {
+        sign = "-";
+        const detail::RatData& cd = detail::rat_data(c);
+        ExprPtr negc = detail::make_rat(-cd.p, cd.q);
+        e = mul(std::vector<ExprPtr>{negc, rest});
+    }
+
+    std::vector<ExprPtr> args = as_ordered_factors(e);
+    std::vector<ExprPtr> a;
+    std::vector<ExprPtr> b;
+    std::vector<ExprPtr> pow_paren;
+
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& item = args[i];
+        if (item->is_Pow()) {
+            const ExprPtr& ie = item->args()[1];
+            bool exp_negative = detail::rat_is_negative(leading_rational_coeff(ie));
+            if (exp_negative) {
+                if (ie->is_Integer() && detail::rat_is_one(
+                        detail::make_rat(-detail::rat_data(ie).p, detail::rat_data(ie).q))) {
+                    // exp is exactly -1
+                    b.push_back(item->args()[0]);
+                    if (item->args()[0]->is_Mul() || item->args()[0]->is_Pow()) {
+                        pow_paren.push_back(item);
+                    }
+                } else {
+                    ExprPtr e2;
+                    if (ie->is_Number()) {
+                        const detail::RatData& ed = detail::rat_data(ie);
+                        e2 = detail::make_rat(-ed.p, ed.q);
+                    } else if (ie->is_Mul()) {
+                        // Mirror sympy: strip -1 from the exponent's factors.
+                        const std::vector<ExprPtr>& ea = ie->args();
+                        std::vector<ExprPtr> eargs;
+                        if (!ea.empty() && ea[0]->is_Number() &&
+                            detail::rat_is_one(detail::make_rat(-detail::rat_data(ea[0]).p,
+                                                                 detail::rat_data(ea[0]).q))) {
+                            eargs.assign(ea.begin() + 1, ea.end());
+                        } else if (!ea.empty() && ea[0]->is_Number()) {
+                            const detail::RatData& f0 = detail::rat_data(ea[0]);
+                            eargs.push_back(detail::make_rat(-f0.p, f0.q));
+                            eargs.insert(eargs.end(), ea.begin() + 1, ea.end());
+                        } else {
+                            eargs = ea;
+                        }
+                        e2 = eargs.size() == 1 ? eargs[0] : mul(eargs);
+                    } else {
+                        e2 = ie;
+                    }
+                    if (e2->is_Integer() && detail::rat_is_one(e2)) {
+                        b.push_back(item->args()[0]);
+                    } else {
+                        b.push_back(Pow::from_canonical_args(item->args()[0], e2));
+                    }
+                }
+                continue;
+            }
+        }
+        if (item->is_Rational()) {
+            const detail::RatData& d = detail::rat_data(item);
+            if (d.p != 1) {
+                a.push_back(detail::make_int(d.p));
+            }
+            if (d.q != 1) {
+                b.push_back(detail::make_int(d.q));
+            }
+            continue;
+        }
+        a.push_back(item);
+    }
+
+    if (a.empty()) {
+        a.push_back(one());
+    }
+
+    std::vector<std::string> a_str;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        a_str.push_back(parenthesize(a[i], prec));
+    }
+    std::vector<std::string> b_str;
+    for (std::size_t i = 0; i < b.size(); ++i) {
+        b_str.push_back(parenthesize(b[i], kPrecMul));
+    }
+
+    // pow_paren handling from StrPrinter._print_Mul.
+    for (std::size_t i = 0; i < pow_paren.size(); ++i) {
+        const ExprPtr& base = pow_paren[i]->args()[0];
+        if (!base->is_Pow()) {
+            continue;
+        }
+        for (std::size_t j = 0; j < b.size(); ++j) {
+            if (!eq(b[j], base)) {
+                continue;
+            }
+            const ExprPtr& be = base->args()[1];
+            bool be_neg_num = be->is_Number() && detail::rat_is_negative(be);
+            if (!be_neg_num) {
+                b_str[j] = "(" + b_str[j] + ")";
+            }
+            break;
+        }
+    }
+
+    // StrPrinter._parenthesize_mul_denominator: a Pow denominator that itself
+    // prints a top-level '/' needs parentheses.
+    for (std::size_t j = 0; j < b.size(); ++j) {
+        if (!b[j]->is_Pow()) {
+            continue;
+        }
+        const std::string& r = b_str[j];
+        int depth = 0;
+        bool has_top_slash = false;
+        for (std::size_t k = 0; k < r.size(); ++k) {
+            char ch = r[k];
+            if (ch == '(' || ch == '[' || ch == '{') {
+                ++depth;
+            } else if (ch == ')' || ch == ']' || ch == '}') {
+                --depth;
+            } else if (ch == '/' && depth == 0) {
+                has_top_slash = true;
+                break;
+            }
+        }
+        if (has_top_slash) {
+            b_str[j] = "(" + r + ")";
+        }
+    }
+
+    std::string numerator = join_strings(a_str, "*");
+    if (b.empty()) {
+        return sign + numerator;
+    }
+    if (b.size() == 1) {
+        return sign + numerator + "/" + b_str[0];
+    }
+    return sign + numerator + "/(" + join_strings(b_str, "*") + ")";
+}
+
+std::string print_pow(const ExprPtr& expr) {
+    const ExprPtr& base = expr->args()[0];
+    const ExprPtr& exp = expr->args()[1];
+
+    if (exp->is_Rational() && !exp->is_Integer()) {
+        const detail::RatData& ed = detail::rat_data(exp);
+        if (ed.q == 2 && ed.p == 1) {
+            return "sqrt(" + sstr_impl(base) + ")";
+        }
+        if (ed.q == 2 && ed.p == -1) {
+            return "1/sqrt(" + sstr_impl(base) + ")";
+        }
+    }
+    if (exp->is_Integer() && detail::rat_data(exp).p == -1) {
+        return "1/" + parenthesize(base, kPrecPow);
+    }
+    return parenthesize(base, kPrecPow) + "**" + parenthesize(exp, kPrecPow);
+}
+
+std::string sstr_impl(const ExprPtr& expr) {
+    switch (expr->kind()) {
+        case NodeKind_Symbol:
+            return static_cast<const Symbol&>(*expr).name();
+        case NodeKind_ImaginaryUnit:
+            return "I";
+        case NodeKind_Integer:
+        case NodeKind_Rational: {
+            const Rational& r = static_cast<const Rational&>(*expr);
+            if (r.q_str() == "1") {
+                return r.p_str();
+            }
+            return r.p_str() + "/" + r.q_str();
+        }
+        case NodeKind_Add:
+            return print_add(expr);
+        case NodeKind_Mul:
+            return print_mul(expr);
+        case NodeKind_Pow:
+            return print_pow(expr);
+    }
+    return std::string();
+}
+
+}  // namespace
+
+std::string sstr(const ExprPtr& expr) {
+    if (!expr) {
+        return std::string();
+    }
+    return sstr_impl(expr);
+}
+
+}  // namespace printing
+}  // namespace symcpp
