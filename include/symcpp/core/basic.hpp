@@ -1,0 +1,86 @@
+// SymC++ core/basic.hpp
+// Port of sympy/core/basic.py (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
+#ifndef SYMCPP_CORE_BASIC_HPP
+#define SYMCPP_CORE_BASIC_HPP
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <tuple>
+#include <vector>
+
+namespace symcpp {
+
+enum NodeKind {
+    NodeKind_Symbol = 1,
+    NodeKind_Integer = 2,
+    NodeKind_Rational = 3,
+    NodeKind_Add = 4,
+    NodeKind_Mul = 5,
+    NodeKind_Pow = 6,
+    NodeKind_ImaginaryUnit = 7
+};
+
+class Basic;
+typedef std::shared_ptr<const Basic> ExprPtr;
+
+std::size_t hash_combine(std::size_t seed, std::size_t value);
+
+// Base class for all expressions (sympy.core.basic.Basic).
+class Basic {
+public:
+    virtual ~Basic();
+
+    virtual NodeKind kind() const = 0;
+    virtual const char* type_name() const = 0;
+
+    // (major, minor, name), matching sympy's Basic.class_key().
+    virtual std::tuple<int, int, std::string> class_key() const = 0;
+
+    virtual bool is_Atom() const { return false; }
+    virtual bool is_Number() const { return false; }
+    virtual bool is_Rational() const { return false; }
+
+    bool is_Symbol() const { return kind() == NodeKind_Symbol; }
+    bool is_Integer() const { return kind() == NodeKind_Integer; }
+    bool is_Add() const { return kind() == NodeKind_Add; }
+    bool is_Mul() const { return kind() == NodeKind_Mul; }
+    bool is_Pow() const { return kind() == NodeKind_Pow; }
+    bool is_ImaginaryUnit() const { return kind() == NodeKind_ImaginaryUnit; }
+
+    // Same as sympy Basic.args (stored, canonical order).
+    const std::vector<ExprPtr>& args() const { return args_; }
+
+    virtual std::size_t hash() const;
+    virtual bool equals(const Basic& other) const;
+
+    // Canonical comparison, matching sympy Basic.compare().
+    int compare(const Basic& other) const;
+
+protected:
+    explicit Basic(std::vector<ExprPtr> args);
+
+private:
+    std::vector<ExprPtr> args_;
+};
+
+// Base class for atoms (sympy.core.basic.Atom).
+class Atom : public Basic {
+public:
+    bool is_Atom() const override { return true; }
+    std::tuple<int, int, std::string> class_key() const override {
+        return std::make_tuple(2, 0, std::string(type_name()));
+    }
+
+protected:
+    explicit Atom(std::vector<ExprPtr> args = std::vector<ExprPtr>()) : Basic(std::move(args)) {}
+};
+
+bool eq(const ExprPtr& a, const ExprPtr& b);
+bool eq(const Basic& a, const Basic& b);
+int compare(const Basic& a, const Basic& b);
+inline int compare(const ExprPtr& a, const ExprPtr& b) { return a->compare(*b); }
+
+}  // namespace symcpp
+
+#endif  // SYMCPP_CORE_BASIC_HPP
