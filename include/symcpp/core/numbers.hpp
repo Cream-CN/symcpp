@@ -1,6 +1,6 @@
 // SymC++ core/numbers.hpp
 // Port of sympy/core/numbers.py (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
-// First slice: exact Integer / Rational only (no Float, no infinities).
+// Slice: exact Integer / Rational and binary Float (no infinities/NaN yet).
 // Boost.Multiprecision stays behind this header; it is never exposed publicly.
 #ifndef SYMCPP_CORE_NUMBERS_HPP
 #define SYMCPP_CORE_NUMBERS_HPP
@@ -16,6 +16,7 @@ namespace symcpp {
 
 namespace detail {
 struct RatData;
+struct FloatData;
 }
 
 // Base class of exact numbers (sympy.core.numbers.Number).
@@ -74,6 +75,63 @@ public:
 
     // Internal: used by src/core/numbers.cpp factories.
     explicit Integer(std::shared_ptr<const detail::RatData> data);
+};
+
+// Arbitrary-precision binary floating point number (sympy.core.numbers.Float).
+// Stores an mpf tuple (sign, mantissa, exponent, bit count) plus the binary
+// precision `_prec`, both hidden behind detail::FloatData.
+//
+// The factories mirror the Python constructor
+//   Float(num, dps=None, precision=None)
+// where `dps` counts decimal digits and `precision` counts binary bits:
+//   make(...)       -> dps omitted (sympy's default branch, dps=15 unless a
+//                      decimal-digit string / integer literal needs more)
+//   make(..., dps)  -> dps given
+//   make_*_prec(..) -> precision= keyword given
+// String inputs follow sympy's _literal_float syntax ("1.5", "1e30", "0.5",
+// "1_000.25", ...).  Non-finite inputs ("inf", "nan", float inf/nan) are
+// rejected with BaseCoreError: the Infinity/NaN singletons are not part of
+// this slice yet.
+class Float : public Number {
+public:
+    // Float(str) / Float(str, dps)
+    static ExprPtr make(const std::string& num);
+    static ExprPtr make(const std::string& num, long long dps);
+    static ExprPtr make_prec(const std::string& num, long long precision);
+
+    // Float(int) / Float(int, dps)
+    static ExprPtr make(long long num);
+    static ExprPtr make(long long num, long long dps);
+    static ExprPtr make_prec(long long num, long long precision);
+
+    // Float(float) / Float(float, dps)
+    static ExprPtr make_double(double num);
+    static ExprPtr make_double(double num, long long dps);
+    static ExprPtr make_double_prec(double num, long long precision);
+
+    // Float(Number) / Float(Number, dps); Integer and Rational inputs land
+    // here.  Float input without dps/precision returns the same object.
+    static ExprPtr make_from(const ExprPtr& num);
+    static ExprPtr make_from(const ExprPtr& num, long long dps);
+    static ExprPtr make_from_prec(const ExprPtr& num, long long precision);
+
+    NodeKind kind() const override { return NodeKind_Float; }
+    const char* type_name() const override { return "Float"; }
+
+    // Binary precision (sympy Float._prec, in bits).
+    long long prec() const;
+
+    // Internal storage accessor (defined in src/core/numval_internal.hpp).
+    const detail::FloatData& data() const { return *data_; }
+
+    std::size_t hash() const override;
+    bool equals(const Basic& other) const override;
+
+    // Internal: used by src/core/float.cpp factories.
+    explicit Float(std::shared_ptr<const detail::FloatData> data);
+
+protected:
+    std::shared_ptr<const detail::FloatData> data_;
 };
 
 // ImaginaryUnit (sympy.core.numbers.ImaginaryUnit), the singleton I.

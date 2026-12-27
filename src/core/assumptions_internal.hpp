@@ -114,6 +114,7 @@ void seed_kb(FactKB& kb, const Basic& expr);
 Tri eval_handler(const Basic& expr, int fact);
 
 Tri handler_number(const Basic& expr, int fact);
+Tri handler_float(const Basic& expr, int fact);
 Tri handler_integer(const Basic& expr, int fact);
 Tri handler_add(const Basic& expr, int fact);
 Tri handler_mul(const Basic& expr, int fact);

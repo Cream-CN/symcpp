@@ -3,6 +3,7 @@
 
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -59,6 +60,7 @@ int class_rank(const Basic& b) {
             if (d.p == 1 && d.q == 2) return 2;  // Half
             return 9;                            // Rational
         }
+        case NodeKind_Float: return 10;          // Float
         case NodeKind_ImaginaryUnit: return 13;  // ImaginaryUnit
         case NodeKind_Symbol: return 14;         // Symbol
         case NodeKind_Pow: return 30;            // Pow
@@ -69,6 +71,7 @@ int class_rank(const Basic& b) {
 }
 
 int cmp_int(int a, int b) { return (a > b) - (a < b); }
+int cmp_ll(long long a, long long b) { return (a > b) - (a < b); }
 
 int cmp_cpp_int(const detail::cpp_int& a, const detail::cpp_int& b) {
     if (a == b) return 0;
@@ -99,6 +102,21 @@ int Basic::compare(const Basic& other) const {
             int c = cmp_cpp_int(a.p, b.p);
             if (c != 0) return c;
             return cmp_cpp_int(a.q, b.q);
+        }
+        case NodeKind_Float: {
+            // sympy Float._hashable_content() == (_mpf_, _prec) compared as
+            // tuples (sign, man, exp, bc, prec).
+            const detail::FloatData& a = detail::float_data(static_cast<const Basic&>(*this));
+            const detail::FloatData& b = detail::float_data(other);
+            int c = cmp_int(a.mpf.sign, b.mpf.sign);
+            if (c != 0) return c;
+            c = cmp_cpp_int(a.mpf.man, b.mpf.man);
+            if (c != 0) return c;
+            c = cmp_ll(a.mpf.exp, b.mpf.exp);
+            if (c != 0) return c;
+            c = cmp_ll(a.mpf.bc, b.mpf.bc);
+            if (c != 0) return c;
+            return cmp_ll(a.prec, b.prec);
         }
         case NodeKind_Symbol: {
             const std::string& a = static_cast<const Symbol&>(*this).name();

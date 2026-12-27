@@ -11,6 +11,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -116,81 +117,104 @@ struct PNew {
 };
 
 ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
-    Q acc = q_one();
+    detail::NumVal acc = detail::nv_one();
     std::vector<NumPower> pnum;
     Q neg1e = Q{cpp_int(0), cpp_int(1)};
     std::vector<std::pair<ExprPtr, ExprPtr> > c_powers;
 
-    std::function<void(const ExprPtr&)> visit = [&](const ExprPtr& f) {
+    // Mul.flatten PART 1 iterates `for o in seq` while doing
+    // `seq.extend(o.args)` for nested Muls and `seq.append(Pow(b, e))` for
+    // negative rational powers: new items go to the end of the work list.
+    // The visit order decides Float rounding order for `coeff *= o`.
+    std::vector<ExprPtr> seq(args.begin(), args.end());
+    for (std::size_t idx = 0; idx < seq.size(); ++idx) {
+        const ExprPtr f = seq[idx];
         if (f->is_Mul()) {
             const std::vector<ExprPtr>& nested = f->args();
-            for (std::size_t i = 0; i < nested.size(); ++i) {
-                visit(nested[i]);
-            }
-            return;
+            seq.insert(seq.end(), nested.begin(), nested.end());
+            continue;
         }
         if (f->is_Number()) {
-            acc = q_mul(acc, q_from_expr(f));
-            return;
+            acc = detail::nv_mul(acc, detail::nv_from_expr(f));
+            continue;
         }
         if (f->is_ImaginaryUnit()) {
             neg1e = q_add(neg1e, q_make(1, 2));
-            return;
+            continue;
         }
 
         ExprPtr base = f;
         ExprPtr e = one();
-        bool is_pow = f->is_Pow();
+        const bool is_pow = f->is_Pow();
         if (is_pow) {
             base = f->args()[0];
             e = f->args()[1];
         }
 
         if (is_pow && base->is_Number() && e->is_Rational()) {
-            const detail::RatData& bd = detail::rat_data(base);
-            const detail::RatData& ed = detail::rat_data(e);
             if (e->is_Integer()) {
-                ExprPtr val = Pow::make(base, e);
+                // coeff *= Pow(b, e)
+                const ExprPtr val = Pow::make(base, e);
                 if (val->is_Number()) {
-                    acc = q_mul(acc, q_from_expr(val));
-                } else {
-                    visit(val);
+                    acc = detail::nv_mul(acc, detail::nv_from_expr(val));
+                    continue;
                 }
-                return;
+                if (!eq(val, f)) {
+                    seq.push_back(val);
+                    continue;
+                }
+            } else {
+                const detail::RatData& ed = detail::rat_data(e);
+                if (ed.p < 0) {
+                    // seq.append(Pow(b, e)); continue
+                    seq.push_back(Pow::make(base, e));
+                    continue;
+                }
+                if (base->is_Float()) {
+                    // Pow(Float, Rational) normally evaluates eagerly; a raw
+                    // Pow reaching here is re-queued once via Pow::make.
+                    const ExprPtr val = Pow::make(base, e);
+                    if (val->is_Number()) {
+                        acc = detail::nv_mul(acc, detail::nv_from_expr(val));
+                        continue;
+                    }
+                    if (!eq(val, f)) {
+                        seq.push_back(val);
+                        continue;
+                    }
+                } else {
+                    // Rational base with positive non-integer rational exp:
+                    // neg1e += e and b = -b when b is negative; pnum_rat[b].
+                    const detail::RatData& bd = detail::rat_data(base);
+                    ExprPtr pos_base = base;
+                    if (bd.p < 0) {
+                        neg1e = q_add(neg1e, q_make(ed.p, ed.q));
+                        pos_base = detail::make_rat(-bd.p, bd.q);
+                    }
+                    Q bq = q_from_expr(pos_base);
+                    if (!q_is_one(bq)) {
+                        pnum.push_back(NumPower{bq, q_make(ed.p, ed.q)});
+                    }
+                    continue;
+                }
             }
-            if (ed.p < 0) {
-                // seq.append(Pow(b, e)) in SymPy; Pow(b, e) is evaluated.
-                ExprPtr val = Pow::make(base, e);
-                visit(val);
-                return;
-            }
-            ExprPtr pos_base = base;
-            if (bd.p < 0) {
-                neg1e = q_add(neg1e, q_make(ed.p, ed.q));
-                pos_base = detail::make_rat(-bd.p, bd.q);
-            }
-            Q bq = q_from_expr(pos_base);
-            if (!q_is_one(bq)) {
-                pnum.push_back(NumPower{bq, q_make(ed.p, ed.q)});
-            }
-            return;
         }
 
         // Symbolic base or numeric base with non-rational exponent.
+        bool merged = false;
         for (std::size_t i = 0; i < c_powers.size(); ++i) {
             if (eq(c_powers[i].first, base)) {
                 c_powers[i].second = add(std::vector<ExprPtr>{c_powers[i].second, e});
-                return;
+                merged = true;
+                break;
             }
         }
-        c_powers.push_back(std::make_pair(base, e));
-    };
-
-    for (std::size_t i = 0; i < args.size(); ++i) {
-        visit(args[i]);
+        if (!merged) {
+            c_powers.push_back(std::make_pair(base, e));
+        }
     }
 
-    if (q_is_zero(acc)) {
+    if (detail::nv_is_zero(acc)) {
         return zero();
     }
 
@@ -244,13 +268,13 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         }
         Q e = comb_e[i].exp;
         if (e.q == 1) {
-            acc = q_mul(acc, q_pow_int(b, e.p));
+            acc = detail::nv_mul(acc, detail::nv_from_expr(q_to_expr(q_pow_int(b, e.p))));
             continue;
         }
         if (e.p > e.q) {
             cpp_int e_i = e.p / e.q;
             cpp_int ep = e.p - e_i * e.q;
-            acc = q_mul(acc, q_pow_int(b, e_i));
+            acc = detail::nv_mul(acc, detail::nv_from_expr(q_to_expr(q_pow_int(b, e_i))));
             e = q_make(ep, e.q);
         }
         num_rat.push_back(RatPair{b, e});
@@ -273,12 +297,13 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
             if (!q_is_one(g)) {
                 Q e = q_add(ei, ej);
                 if (e.q == 1) {
-                    acc = q_mul(acc, q_pow_int(g, e.p));
+                    acc = detail::nv_mul(acc, detail::nv_from_expr(q_to_expr(q_pow_int(g, e.p))));
                 } else {
                     if (e.p > e.q) {
                         cpp_int e_i = e.p / e.q;
                         cpp_int ep = e.p - e_i * e.q;
-                        acc = q_mul(acc, q_pow_int(g, e_i));
+                        acc = detail::nv_mul(acc,
+                                             detail::nv_from_expr(q_to_expr(q_pow_int(g, e_i))));
                         e = q_make(ep, e.q);
                     }
                     grow.push_back(RatPair{g, e});
@@ -292,7 +317,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         if (!q_is_one(bi)) {
             ExprPtr obj = Pow::make(q_to_expr(bi), q_to_expr(ei));
             if (obj->is_Number()) {
-                acc = q_mul(acc, q_from_expr(obj));
+                acc = detail::nv_mul(acc, detail::nv_from_expr(obj));
             } else {
                 std::vector<ExprPtr> parts;
                 if (obj->is_Mul()) {
@@ -302,7 +327,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
                 }
                 for (std::size_t k = 0; k < parts.size(); ++k) {
                     if (parts[k]->is_Number()) {
-                        acc = q_mul(acc, q_from_expr(parts[k]));
+                        acc = detail::nv_mul(acc, detail::nv_from_expr(parts[k]));
                     } else if (parts[k]->is_Pow()) {
                         const ExprPtr& pb = parts[k]->args()[0];
                         const ExprPtr& pe = parts[k]->args()[1];
@@ -324,8 +349,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
                         }
                     } else {
                         // Fallback: keep as a new pending power with exp 0 sum;
-                        // should not occur for numeric bases.
-                        acc = q_mul(acc, Q{cpp_int(1), cpp_int(1)});
+                        // should not occur for numeric bases (no factor added).
                     }
                 }
             }
@@ -372,12 +396,12 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
             }
             bool e_one = e->is_Integer() && detail::rat_is_one(e);
             if (e_one && b->is_Number()) {
-                acc = q_mul(acc, q_from_expr(b));
+                acc = detail::nv_mul(acc, detail::nv_from_expr(b));
                 continue;
             }
             ExprPtr p = e_one ? b : Pow::make(b, e);
             if (p->is_Number()) {
-                acc = q_mul(acc, q_from_expr(p));
+                acc = detail::nv_mul(acc, detail::nv_from_expr(p));
                 continue;
             }
             ExprPtr nb = b;
@@ -405,7 +429,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         break;
     }
 
-    if (q_is_zero(acc)) {
+    if (detail::nv_is_zero(acc)) {
         return zero();
     }
 
@@ -417,7 +441,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         cpp_int rem;
         floor_divmod(neg1e.p, neg1e.q, n_floor, rem);
         if (is_odd(n_floor)) {
-            acc.p = -acc.p;
+            acc = detail::nv_neg(acc);
         }
         if (neg1e.q == 2) {
             factors.push_back(imaginary_unit());
@@ -427,7 +451,7 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
             for (std::size_t n = 0; n < pnew_exprs.size(); ++n) {
                 if (q_eq(pnew_exprs[n].first, remq)) {
                     ExprPtr b = pnew_exprs[n].second;
-                    if (b->is_Number() && detail::rat_data(b).p > 0) {
+                    if (b->is_Number() && detail::numval_sign_expr(b) > 0) {
                         pnew_exprs[n].second = mul(std::vector<ExprPtr>{negative_one(), b});
                         joined = true;
                         break;
@@ -444,19 +468,19 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
     for (std::size_t n = 0; n < pnew_exprs.size(); ++n) {
         ExprPtr pn = Pow::make(pnew_exprs[n].second, q_to_expr(pnew_exprs[n].first));
         if (pn->is_Number()) {
-            acc = q_mul(acc, q_from_expr(pn));
+            acc = detail::nv_mul(acc, detail::nv_from_expr(pn));
         } else {
             // c_part.extend([Pow(b, e) ...]) keeps a Mul result as one arg.
             factors.push_back(pn);
         }
     }
 
-    if (q_is_zero(acc)) {
+    if (detail::nv_is_zero(acc)) {
         return zero();
     }
 
-    ExprPtr acc_expr = q_to_expr(acc);
-    bool acc_is_one = q_is_one(acc);
+    ExprPtr acc_expr = detail::nv_to_expr(acc);
+    bool acc_is_one = detail::nv_is_one(acc);
 
     // sympy Mul.__new__: a numeric coefficient in front of a lone Add
     // distributes over that Add, e.g. 2*(x + 1) -> 2*x + 2.

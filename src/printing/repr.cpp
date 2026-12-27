@@ -7,6 +7,7 @@
 
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -56,6 +57,16 @@ std::string srepr_impl(const ExprPtr& expr) {
         case NodeKind_Rational: {
             const Rational& r = static_cast<const Rational&>(*expr);
             return "Rational(" + r.p_str() + ", " + r.q_str() + ")";
+        }
+        case NodeKind_Float: {
+            // sympy ReprPrinter._print_Float:
+            //   r = mlib_to_str(expr._mpf_, repr_dps(expr._prec))
+            //   "%s('%s', precision=%i)" % (cls, r, expr._prec)
+            const detail::FloatData& fd = detail::float_data(*expr);
+            const std::string r =
+                detail::to_str(fd.mpf, detail::repr_dps(fd.prec));
+            return "Float('" + r + "', precision=" +
+                   std::to_string(fd.prec) + ")";
         }
         case NodeKind_Add:
         case NodeKind_Mul:

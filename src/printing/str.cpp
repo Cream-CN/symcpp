@@ -12,6 +12,7 @@
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -24,7 +25,10 @@ const int kPrecMul = 50;
 const int kPrecPow = 60;
 const int kPrecAtom = 1000;
 
-std::string sstr_impl(const ExprPtr& expr);
+// `level` is sympy's StrPrinter._print_level: 1 at the root expression and +1
+// for every nested _print call.  It selects Float's full_prec="auto" mode,
+// which strips trailing zeros only below the top level.
+std::string sstr_impl(const ExprPtr& expr, int level);
 
 ExprPtr leading_rational_coeff(const ExprPtr& e) {
     if (e->is_Number()) {
@@ -42,9 +46,12 @@ int precedence_of(const ExprPtr& e) {
             return detail::rat_is_negative(e) ? kPrecAdd : kPrecAtom;
         case NodeKind_Rational:
             return detail::rat_is_negative(e) ? kPrecAdd : kPrecMul;
+        case NodeKind_Float:
+            return detail::numval_is_negative_expr(e) ? kPrecAdd : kPrecAtom;
         case NodeKind_Mul: {
             const std::vector<ExprPtr>& a = e->args();
-            bool neg = !a.empty() && a[0]->is_Number() && detail::rat_is_negative(a[0]);
+            bool neg = !a.empty() && a[0]->is_Number() &&
+                       detail::numval_is_negative_expr(a[0]);
             return neg ? kPrecAdd : kPrecMul;
         }
         case NodeKind_Add:
@@ -59,9 +66,9 @@ int precedence_of(const ExprPtr& e) {
     return kPrecAtom;
 }
 
-std::string parenthesize(const ExprPtr& e, int level) {
-    std::string s = sstr_impl(e);
-    if (precedence_of(e) <= level) {
+std::string parenthesize(const ExprPtr& e, int precedence_bound, int level) {
+    std::string s = sstr_impl(e, level + 1);
+    if (precedence_of(e) <= precedence_bound) {
         return "(" + s + ")";
     }
     return s;
@@ -73,7 +80,7 @@ bool negative_coeff(const ExprPtr& term) {
         c = term->args()[0];
     }
     if (c->is_Number()) {
-        return detail::rat_is_negative(c);
+        return detail::numval_is_negative_expr(c);
     }
     return false;
 }
@@ -102,7 +109,7 @@ std::string join_strings(const std::vector<std::string>& parts, const std::strin
     return out;
 }
 
-std::string print_add(const ExprPtr& expr) {
+std::string print_add(const ExprPtr& expr, int level) {
     std::vector<ExprPtr> terms = as_ordered_terms(expr);
     // StrPrinter._as_ordered_terms(): for two terms, prefer a non-imaginary term
     // and a positive-coefficient term first.
@@ -123,7 +130,7 @@ std::string print_add(const ExprPtr& expr) {
     std::vector<std::string> parts;
     for (std::size_t i = 0; i < terms.size(); ++i) {
         const ExprPtr& term = terms[i];
-        std::string t = sstr_impl(term);
+        std::string t = sstr_impl(term, level + 1);
         std::string sign;
         if (!t.empty() && t[0] == '-' && !term->is_Add()) {
             sign = "-";
@@ -153,7 +160,7 @@ std::string print_add(const ExprPtr& expr) {
     return first_sign + rest;
 }
 
-std::string print_mul(const ExprPtr& expr) {
+std::string print_mul(const ExprPtr& expr, int level) {
     int prec = precedence_of(expr);
 
     std::pair<ExprPtr, ExprPtr> cm = detail::as_coeff_mul(expr);
@@ -162,10 +169,9 @@ std::string print_mul(const ExprPtr& expr) {
 
     std::string sign;
     ExprPtr e = expr;
-    if (c->is_Number() && detail::rat_is_negative(c)) {
+    if (c->is_Number() && detail::numval_is_negative_expr(c)) {
         sign = "-";
-        const detail::RatData& cd = detail::rat_data(c);
-        ExprPtr negc = detail::make_rat(-cd.p, cd.q);
+        ExprPtr negc = detail::numval_neg_expr(c);
         e = mul(std::vector<ExprPtr>{negc, rest});
     }
 
@@ -178,11 +184,11 @@ std::string print_mul(const ExprPtr& expr) {
         const ExprPtr& item = args[i];
         if (item->is_Pow()) {
             const ExprPtr& ie = item->args()[1];
-            bool exp_negative = detail::rat_is_negative(leading_rational_coeff(ie));
+            bool exp_negative =
+                detail::numval_sign_expr(leading_rational_coeff(ie)) < 0;
             if (exp_negative) {
-                if (ie->is_Integer() && detail::rat_is_one(
-                        detail::make_rat(-detail::rat_data(ie).p, detail::rat_data(ie).q))) {
-                    // exp is exactly -1
+                if (ie->is_Integer() && detail::rat_data(ie).p == -1) {
+                    // exp is exactly S.NegativeOne
                     b.push_back(item->args()[0]);
                     if (item->args()[0]->is_Mul() || item->args()[0]->is_Pow()) {
                         pow_paren.push_back(item);
@@ -190,19 +196,16 @@ std::string print_mul(const ExprPtr& expr) {
                 } else {
                     ExprPtr e2;
                     if (ie->is_Number()) {
-                        const detail::RatData& ed = detail::rat_data(ie);
-                        e2 = detail::make_rat(-ed.p, ed.q);
+                        e2 = detail::numval_neg_expr(ie);
                     } else if (ie->is_Mul()) {
                         // Mirror sympy: strip -1 from the exponent's factors.
                         const std::vector<ExprPtr>& ea = ie->args();
                         std::vector<ExprPtr> eargs;
-                        if (!ea.empty() && ea[0]->is_Number() &&
-                            detail::rat_is_one(detail::make_rat(-detail::rat_data(ea[0]).p,
-                                                                 detail::rat_data(ea[0]).q))) {
+                        if (!ea.empty() && ea[0]->is_Integer() &&
+                            detail::rat_data(ea[0]).p == -1) {
                             eargs.assign(ea.begin() + 1, ea.end());
                         } else if (!ea.empty() && ea[0]->is_Number()) {
-                            const detail::RatData& f0 = detail::rat_data(ea[0]);
-                            eargs.push_back(detail::make_rat(-f0.p, f0.q));
+                            eargs.push_back(detail::numval_neg_expr(ea[0]));
                             eargs.insert(eargs.end(), ea.begin() + 1, ea.end());
                         } else {
                             eargs = ea;
@@ -239,11 +242,11 @@ std::string print_mul(const ExprPtr& expr) {
 
     std::vector<std::string> a_str;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        a_str.push_back(parenthesize(a[i], prec));
+        a_str.push_back(parenthesize(a[i], prec, level));
     }
     std::vector<std::string> b_str;
     for (std::size_t i = 0; i < b.size(); ++i) {
-        b_str.push_back(parenthesize(b[i], kPrecMul));
+        b_str.push_back(parenthesize(b[i], kPrecMul, level));
     }
 
     // pow_paren handling from StrPrinter._print_Mul.
@@ -257,7 +260,8 @@ std::string print_mul(const ExprPtr& expr) {
                 continue;
             }
             const ExprPtr& be = base->args()[1];
-            bool be_neg_num = be->is_Number() && detail::rat_is_negative(be);
+            bool be_neg_num = be->is_Number() &&
+                              detail::numval_is_negative_expr(be);
             if (!be_neg_num) {
                 b_str[j] = "(" + b_str[j] + ")";
             }
@@ -300,26 +304,26 @@ std::string print_mul(const ExprPtr& expr) {
     return sign + numerator + "/(" + join_strings(b_str, "*") + ")";
 }
 
-std::string print_pow(const ExprPtr& expr) {
+std::string print_pow(const ExprPtr& expr, int level) {
     const ExprPtr& base = expr->args()[0];
     const ExprPtr& exp = expr->args()[1];
 
     if (exp->is_Rational() && !exp->is_Integer()) {
         const detail::RatData& ed = detail::rat_data(exp);
         if (ed.q == 2 && ed.p == 1) {
-            return "sqrt(" + sstr_impl(base) + ")";
+            return "sqrt(" + sstr_impl(base, level + 1) + ")";
         }
         if (ed.q == 2 && ed.p == -1) {
-            return "1/sqrt(" + sstr_impl(base) + ")";
+            return "1/sqrt(" + sstr_impl(base, level + 1) + ")";
         }
     }
     if (exp->is_Integer() && detail::rat_data(exp).p == -1) {
-        return "1/" + parenthesize(base, kPrecPow);
+        return "1/" + parenthesize(base, kPrecPow, level);
     }
-    return parenthesize(base, kPrecPow) + "**" + parenthesize(exp, kPrecPow);
+    return parenthesize(base, kPrecPow, level) + "**" + parenthesize(exp, kPrecPow, level);
 }
 
-std::string sstr_impl(const ExprPtr& expr) {
+std::string sstr_impl(const ExprPtr& expr, int level) {
     switch (expr->kind()) {
         case NodeKind_Symbol:
             return static_cast<const Symbol&>(*expr).name();
@@ -333,12 +337,33 @@ std::string sstr_impl(const ExprPtr& expr) {
             }
             return r.p_str() + "/" + r.q_str();
         }
+        case NodeKind_Float: {
+            // sympy StrPrinter._print_Float (full_prec="auto", dps=None):
+            //   prec = expr._prec
+            //   dps = 0 if prec < 5 else prec_to_dps(prec)
+            //   strip = self._print_level > 1
+            //   rv = mlib_to_str(expr._mpf_, dps, strip_zeros=strip)
+            const detail::FloatData& fd = detail::float_data(*expr);
+            const long long dps =
+                fd.prec < 5 ? 0 : detail::prec_to_dps(fd.prec);
+            const bool strip = level > 1;
+            std::string rv = detail::to_str(fd.mpf, dps, strip);
+            if (rv.compare(0, 3, "-.0") == 0) {
+                rv = "-0." + rv.substr(3);
+            } else if (rv.compare(0, 2, ".0") == 0) {
+                rv = "0." + rv.substr(2);
+            }
+            if (!rv.empty() && rv[0] == '+') {
+                rv = rv.substr(1);
+            }
+            return rv;
+        }
         case NodeKind_Add:
-            return print_add(expr);
+            return print_add(expr, level);
         case NodeKind_Mul:
-            return print_mul(expr);
+            return print_mul(expr, level);
         case NodeKind_Pow:
-            return print_pow(expr);
+            return print_pow(expr, level);
     }
     return std::string();
 }
@@ -349,7 +374,7 @@ std::string sstr(const ExprPtr& expr) {
     if (!expr) {
         return std::string();
     }
-    return sstr_impl(expr);
+    return sstr_impl(expr, 1);
 }
 
 }  // namespace printing

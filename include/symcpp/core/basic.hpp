@@ -18,7 +18,8 @@ enum NodeKind {
     NodeKind_Add = 4,
     NodeKind_Mul = 5,
     NodeKind_Pow = 6,
-    NodeKind_ImaginaryUnit = 7
+    NodeKind_ImaginaryUnit = 7,
+    NodeKind_Float = 8
 };
 
 class Basic;
@@ -47,6 +48,7 @@ public:
     bool is_Mul() const { return kind() == NodeKind_Mul; }
     bool is_Pow() const { return kind() == NodeKind_Pow; }
     bool is_ImaginaryUnit() const { return kind() == NodeKind_ImaginaryUnit; }
+    bool is_Float() const { return kind() == NodeKind_Float; }
 
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }

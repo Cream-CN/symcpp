@@ -15,6 +15,7 @@
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/numeric_sign_internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 #include "core/tri_internal.hpp"
 
@@ -96,7 +97,7 @@ bool arg_over_pi(const ExprPtr& base, cpp_int& num, cpp_int& den) {
         return true;
     }
     if (base->is_Number()) {
-        const int sign = rat_sign(base);
+        const int sign = numval_sign_expr(base);
         if (sign == 0) return false;  // arg(0) is undefined
         num = sign > 0 ? cpp_int(0) : cpp_int(1);
         den = 1;
@@ -189,6 +190,27 @@ Tri handler_number(const Basic& expr, int fact) {
     if (fact == f.positive || fact == f.extended_positive) return B(d.p > 0);
     if (fact == f.negative || fact == f.extended_negative) return B(d.p < 0);
     if (fact == f.zero) return B(d.p == 0);
+    return Tri_Unknown;
+}
+
+// ---------------------------------------------------------------------------
+// sympy.core.numbers.Float
+// ---------------------------------------------------------------------------
+Tri handler_float(const Basic& expr, int fact) {
+    const FloatData& d = float_data(expr);
+    const FactIds& f = F();
+    if (fact == f.positive || fact == f.extended_positive) return B(mpf_sign(d.mpf) > 0);
+    if (fact == f.negative || fact == f.extended_negative) return B(mpf_sign(d.mpf) < 0);
+    if (fact == f.zero) return B(mpf_sign(d.mpf) == 0);
+    if (fact == f.finite) return Tri_True;
+    if (fact == f.infinite) return Tri_False;
+    if (fact == f.integer) {
+        // Float._eval_is_integer: zero -> True; not int_valued -> False;
+        // otherwise None.  int_valued(x) is x._mpf_[2] >= 0 for a Float.
+        if (mpf_sign(d.mpf) == 0) return Tri_True;
+        if (d.mpf.exp < 0) return Tri_False;
+        return Tri_Unknown;
+    }
     return Tri_Unknown;
 }
 

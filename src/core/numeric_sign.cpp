@@ -16,6 +16,7 @@
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -230,6 +231,22 @@ bool eval_value(const Basic& expr, Value& out) {
             out.real = true;
             out.bounded = true;
             out.interval = iv_from_parts(d.p, d.q);
+            return true;
+        }
+        case NodeKind_Float: {
+            // A binary Float is exactly p / q with q a power of two; the
+            // rational bounds come straight from the mpf triple.
+            cpp_int p;
+            cpp_int q;
+            int sign = 1;
+            out.real = true;
+            if (!numval_rational_bounds(expr, p, q, sign)) {
+                out.bounded = false;
+                return true;
+            }
+            if (sign < 0) p = -p;
+            out.bounded = true;
+            out.interval = iv_from_parts(p, q);
             return true;
         }
         case NodeKind_ImaginaryUnit: {

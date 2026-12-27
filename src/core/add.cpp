@@ -1,14 +1,16 @@
 // SymC++ core/add.cpp
-// Follows sympy/core/add.py Add.__new__ for the first slice.
+// Follows sympy/core/add.py Add.__new__ / Add.flatten for the current slice.
+// Coefficients are NumVal values so mixed Rational/Float terms combine with
+// sympy's operator-dispatch precision rules.
 #include "symcpp/core/add.hpp"
 
 #include <algorithm>
-#include <functional>
 #include <map>
 
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -19,50 +21,27 @@ ExprPtr Add::from_canonical_args(const std::vector<ExprPtr>& args) {
     return ExprPtr(new Add(args));
 }
 
-namespace {
-
-struct Rat {
-    detail::cpp_int p;
-    detail::cpp_int q;
-};
-
-void rat_add_inplace(Rat& a, const Rat& b) {
-    // a += b, reduced after every step to keep growth bounded.
-    detail::cpp_int p = a.p * b.q + b.p * a.q;
-    detail::cpp_int q = a.q * b.q;
-    if (p == 0) {
-        a.p = 0;
-        a.q = 1;
-        return;
-    }
-    detail::cpp_int g = detail::gcd_int(p, q);
-    a.p = p / g;
-    a.q = q / g;
-}
-
-}  // namespace
-
 ExprPtr Add::make(const std::vector<ExprPtr>& args) {
-    Rat constant;
-    constant.p = 0;
-    constant.q = 1;
+    detail::NumVal constant = detail::nv_zero();
 
-    std::map<ExprPtr, Rat, detail::SortKeyLess> like;
+    std::map<ExprPtr, detail::NumVal, detail::SortKeyLess> like;
 
-    std::function<void(const ExprPtr&)> visit = [&](const ExprPtr& f) {
+    // Add.flatten iterates `for o in seq` while doing `seq.extend(o_args)`
+    // for nested Adds: nested terms are appended to the end of the work list
+    // instead of being visited depth-first.  The order matters for Float
+    // accumulation (`coeff += o`, `terms[s] += c`).
+    std::vector<ExprPtr> seq(args.begin(), args.end());
+    for (std::size_t idx = 0; idx < seq.size(); ++idx) {
+        const ExprPtr& f = seq[idx];
         if (f->is_Add()) {
             const std::vector<ExprPtr>& nested = f->args();
-            for (std::size_t i = 0; i < nested.size(); ++i) {
-                visit(nested[i]);
-            }
-            return;
+            seq.insert(seq.end(), nested.begin(), nested.end());
+            continue;
         }
         if (f->is_Number()) {
-            Rat b;
-            b.p = detail::rat_data(f).p;
-            b.q = detail::rat_data(f).q;
-            rat_add_inplace(constant, b);
-            return;
+            // coeff += o
+            constant = detail::nv_add(constant, detail::nv_from_expr(f));
+            continue;
         }
         ExprPtr coeff = one();
         ExprPtr rest = f;
@@ -71,37 +50,35 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
             coeff = cm.first;
             rest = cm.second;
         }
-        Rat b;
-        b.p = detail::rat_data(coeff).p;
-        b.q = detail::rat_data(coeff).q;
-        std::map<ExprPtr, Rat, detail::SortKeyLess>::iterator it = like.find(rest);
+        const detail::NumVal b = detail::nv_from_expr(coeff);
+        std::map<ExprPtr, detail::NumVal, detail::SortKeyLess>::iterator it = like.find(rest);
         if (it == like.end()) {
             like[rest] = b;
         } else {
-            rat_add_inplace(it->second, b);
+            // terms[s] = terms.get(s, S.Zero) + c
+            it->second = detail::nv_add(it->second, b);
         }
-    };
-
-    for (std::size_t i = 0; i < args.size(); ++i) {
-        visit(args[i]);
     }
 
     std::vector<ExprPtr> terms;
-    for (std::map<ExprPtr, Rat, detail::SortKeyLess>::const_iterator it = like.begin();
+    for (std::map<ExprPtr, detail::NumVal, detail::SortKeyLess>::const_iterator it =
+             like.begin();
          it != like.end(); ++it) {
-        if (it->second.p == 0) {
+        // if c.is_zero: continue
+        if (detail::nv_is_zero(it->second)) {
             continue;
         }
-        ExprPtr c = detail::make_rat(it->second.p, it->second.q);
-        if (detail::rat_is_one(c)) {
+        // elif c is S.One: newseq.append(s); else: Mul(c, s)
+        if (detail::nv_is_one(it->second)) {
             terms.push_back(it->first);
         } else {
+            ExprPtr c = detail::nv_to_expr(it->second);
             terms.push_back(mul(std::vector<ExprPtr>{c, it->first}));
         }
     }
 
-    if (constant.p != 0) {
-        terms.push_back(detail::make_rat(constant.p, constant.q));
+    if (!detail::nv_is_zero(constant)) {
+        terms.push_back(detail::nv_to_expr(constant));
     }
 
     if (terms.empty()) {

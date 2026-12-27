@@ -23,6 +23,8 @@
 | `sympy/core/singleton.py` | `include/symcpp/core/singleton.hpp` | `src/core/singleton.cpp` | 切片完成 |
 | `sympy/core/symbol.py` | `include/symcpp/core/symbol.hpp` | `src/core/symbol.cpp` | 切片完成（无假设关键字） |
 | `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit） |
+| `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
+| `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
 | `sympy/core/add.py` | `include/symcpp/core/add.hpp` | `src/core/add.cpp` | 切片完成 |
 | `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并） |
@@ -32,11 +34,12 @@
 | `sympy/core/sorting.py` | （内部） | `src/core/expr.cpp`（`detail::sort_key_cmp`） | 切片完成（default_sort_key） |
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
 | `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`） |
+| `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、数值 `expand()` 管线、`_eval_evalf` 链） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
-- `numbers.py` 仅覆盖 Integer / Rational / ImaginaryUnit；Float、Infinity、NaN、
-  ComplexInfinity（zoo）未覆盖。
+- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float；Infinity、NaN、
+  ComplexInfinity（zoo）仍未覆盖（非有限 Float 输入不支持）。
 - `symbol.py` 仅覆盖无假设的普通 Symbol；`Dummy`、`Wild`、假设系统未覆盖。
 - `power.py`：`0**负数`（`zoo`）按未实现处理并抛出领域错误；Float/Infinity/NaN
   指数未覆盖。已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
@@ -61,6 +64,22 @@
   SymPy 对这些表达式一律返回 None，与当前行为等价。
 - Symbol 仍不支持假设关键字（`Symbol("x", positive=True)`），因此带假设的符号域
   暂不可表达。
+- `evalf.py`：覆盖内置节点（Integer / Rational / Float / ImaginaryUnit / Symbol /
+  Add / Mul / Pow）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
+  `n == 1 and isinstance(self, Number)` 特例未实现；函数类（sin、exp 等）的
+  evalf 表项属于后续接口。
+- 非有限值（NaN / Infinity / ComplexInfinity）节点缺失处，evalf 走向需要这些值的
+  分支时抛 `BaseCoreError`（如 `evalf_mul` 的 special 分支、`0**负数` / `0**复数` 等）；
+  `strict=True` 且精度不足时抛 `PrecisionExhausted`。
+- `Mul._eval_evalf` 结尾的 `rv.expand()` 按 `Expr.expand` 移植了数值版管线
+  （multinomial → power_base → power_exp → mul 循环），指数超过 10000 时抛
+  `BaseCoreError`；`as_real_imag` 的近似按扩展实数判定处理。
+- `core.add` / `core.mul` 的展平按 SymPy `flatten` 的 work list（`seq.extend` /
+  `seq.append`）队列顺序遍历，保证 Float 系数累加/累乘的舍入顺序一致；`core.power`
+  的 `Add._eval_power` 覆盖数值纯复底数 `expt == -1` 的
+  `_unevaluated_Mul(r - i*I, 1/(r**2 + i**2))` 分支（`q == 2` 的勾股化简仍留给
+  `evalf_pow`）。
+- C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
 
 ## 构建与测试
 
@@ -76,5 +95,7 @@ ctest --test-dir build --output-on-failure
 python tests/golden/gen_golden.py            # 由 cases.txt 重新生成 golden.tsv
 python tests/golden/gen_golden.py --random 150  # 追加随机差分用例到 cases.txt
 python tests/golden/gen_assumptions.py       # 重新生成 golden_assumptions.tsv
+python tests/golden/gen_evalf.py              # 重新生成 golden_evalf.tsv（curated）
+python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条随机差分
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```

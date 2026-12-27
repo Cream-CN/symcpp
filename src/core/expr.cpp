@@ -12,6 +12,7 @@
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -38,6 +39,20 @@ std::pair<ExprPtr, ExprPtr> as_coeff_mul(const ExprPtr& e) {
 namespace {
 
 std::string number_str(const ExprPtr& e) {
+    if (e->is_Float()) {
+        // str(Float) == sstr(Float) at print level 1: full precision digits,
+        // strip_zeros=False, with sympy's leading ".0" / "+" fixups.
+        const detail::FloatData& d = detail::float_data(e);
+        const long long dps = d.prec < 5 ? 0 : detail::prec_to_dps(d.prec);
+        std::string rv = detail::to_str(d.mpf, dps, false);
+        if (rv.compare(0, 3, "-.0") == 0) {
+            rv = "-0." + rv.substr(3);
+        } else if (rv.compare(0, 2, ".0") == 0) {
+            rv = "0." + rv.substr(2);
+        }
+        if (!rv.empty() && rv[0] == '+') rv = rv.substr(1);
+        return rv;
+    }
     const Rational& r = static_cast<const Rational&>(*e);
     if (r.q_str() == "1") {
         return r.p_str();
@@ -179,8 +194,10 @@ int sort_key_cmp(const ExprPtr& a, const ExprPtr& b) {
     c = sort_key_cmp(ka.exp, kb.exp);
     if (c != 0) return c;
 
-    // coefficient (a Rational/Integer)
-    int rc = rat_cmp(ka.coeff, kb.coeff);
+    // coefficient (a Number: Integer/Rational/Float; sympy compares the
+    // coeff sort-key entries numerically, e.g. Float(1.0) and Integer(1)
+    // compare equal here even though == is False)
+    int rc = numval_cmp_expr(ka.coeff, kb.coeff);
     if (rc != 0) return rc;
     return 0;
 }
@@ -320,16 +337,16 @@ std::vector<ExprPtr> as_ordered_terms(const ExprPtr& expr) {
                 return a.monom[i] > b.monom[i];
             }
         }
-        bool aim = !detail::rat_is_zero(a.im);
-        bool bim = !detail::rat_is_zero(b.im);
+        bool aim = !detail::numval_is_zero_expr(a.im);
+        bool bim = !detail::numval_is_zero_expr(b.im);
         if (aim != bim) return !aim;
         if (aim) {
-            int c = detail::rat_cmp(a.im, b.im);
+            int c = detail::numval_cmp_expr(a.im, b.im);
             if (c != 0) return c < 0;
         }
-        int c = detail::rat_cmp(a.re, b.re);
+        int c = detail::numval_cmp_expr(a.re, b.re);
         if (c != 0) return c < 0;
-        return detail::rat_cmp(a.im, b.im) < 0;
+        return detail::numval_cmp_expr(a.im, b.im) < 0;
     });
 
     std::vector<ExprPtr> result;

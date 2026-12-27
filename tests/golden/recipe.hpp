@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/evalf.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -117,6 +118,40 @@ inline symcpp::ExprPtr eval(const Node& n) {
         if (nargs != 2 || n.kids[1].is_list || n.kids[2].is_list)
             throw std::runtime_error("(rat P Q) expects 2 atoms");
         return symcpp::Rational::make_str(n.kids[1].atom, n.kids[2].atom);
+    }
+    if (op == "float") {
+        if ((nargs != 1 && nargs != 2) || n.kids[1].is_list ||
+            (nargs == 2 && n.kids[2].is_list))
+            throw std::runtime_error("(float STR [DPS]) expects 1 or 2 atoms");
+        if (nargs == 1) return symcpp::Float::make(n.kids[1].atom);
+        return symcpp::Float::make(n.kids[1].atom, std::stoll(n.kids[2].atom));
+    }
+    if (op == "floatp") {
+        if (nargs != 2 || n.kids[1].is_list || n.kids[2].is_list)
+            throw std::runtime_error("(floatp STR PREC) expects 2 atoms");
+        return symcpp::Float::make_prec(n.kids[1].atom, std::stoll(n.kids[2].atom));
+    }
+    if (op == "I") {
+        if (nargs != 0) throw std::runtime_error("(I) expects no args");
+        return symcpp::imaginary_unit();
+    }
+    if (op == "evalf" || op == "evalf-chop" || op == "evalf-strict") {
+        if (nargs < 1 || nargs > 3 || !n.kids[1].is_list)
+            throw std::runtime_error("(evalf EXPR [N [MAXN]]) expects an expression");
+        symcpp::ExprPtr e = eval(n.kids[1]);
+        int digits = 15;
+        int maxn = 100;
+        if (nargs >= 2) {
+            if (n.kids[2].is_list) throw std::runtime_error("(evalf ... N) expects an atom");
+            digits = std::stoi(n.kids[2].atom);
+        }
+        if (nargs >= 3) {
+            if (n.kids[3].is_list) throw std::runtime_error("(evalf ... MAXN) expects an atom");
+            maxn = std::stoi(n.kids[3].atom);
+        }
+        if (op == "evalf") return symcpp::evalf(e, digits, maxn, false, false);
+        if (op == "evalf-chop") return symcpp::evalf(e, digits, maxn, true, false);
+        return symcpp::evalf(e, digits, maxn, false, true);
     }
     std::vector<symcpp::ExprPtr> args;
     for (std::size_t i = 0; i < nargs; ++i) {

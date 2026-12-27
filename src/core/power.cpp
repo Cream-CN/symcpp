@@ -12,7 +12,9 @@
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -73,7 +75,7 @@ bool definitely_nonreal(const ExprPtr& e) {
 int tri_nonnegative(const ExprPtr& e) {
     if (!e) return 0;
     if (e->is_Number()) {
-        return detail::rat_data(e).p >= 0 ? 1 : -1;
+        return detail::numval_sign_expr(e) >= 0 ? 1 : -1;
     }
     if (e->is_ImaginaryUnit()) return -1;
     if (e->is_Pow()) {
@@ -160,6 +162,17 @@ ExprPtr eval_power_zero(const ExprPtr& expt) {
         }
         return one();
     }
+    if (expt->is_Float()) {
+        // Zero._eval_power: is_extended_positive -> self, negative -> zoo,
+        // is_zero -> One (a Float is always extended_real).
+        const int s = detail::numval_sign_expr(expt);
+        if (s > 0) return zero();
+        if (s < 0) {
+            throw BaseCoreError(
+                "Pow(0, negative): ComplexInfinity (zoo) is not implemented in this slice");
+        }
+        return one();
+    }
     return ExprPtr();
 }
 
@@ -186,6 +199,12 @@ ExprPtr eval_power_neg_one(const ExprPtr& expt) {
             return mul(std::vector<ExprPtr>{a, b});
         }
         return ExprPtr();
+    }
+    if (expt->is_Float()) {
+        // NegativeOne._eval_power(Float): return Float(-1.0)**expt
+        const detail::Mpf m1 = detail::from_str("-1.0", 53, detail::RoundNearest);
+        ExprPtr m1f = detail::float_from_mpf(m1, 53, false);
+        return Pow::make(m1f, expt);
     }
     return ExprPtr();
 }
@@ -216,7 +235,72 @@ ExprPtr eval_power_imaginary(const ExprPtr& expt) {
     return ExprPtr();
 }
 
+// Float._eval_power (numbers.py).  Mirrors the mpf/mpc dispatch and the
+// `round_nearest` rounding sympy passes (numbers.py binds rnd=round_nearest).
+ExprPtr eval_power_float(const ExprPtr& base, const ExprPtr& expt) {
+    const detail::FloatData& fd = detail::float_data(base);
+    const detail::Mpf& m = fd.mpf;
+    const long long prec0 = fd.prec;
+
+    if (detail::mpf_sign(m) == 0) {
+        // equal_valued(self, 0)
+        const detail::FactIds& F = detail::fact_ids();
+        if (detail::ask_fact(*expt, F.extended_positive) == Tri_True) return base;
+        if (detail::ask_fact(*expt, F.extended_negative) == Tri_True) {
+            throw BaseCoreError(
+                "Pow(Float(0), negative): ComplexInfinity (zoo) is not implemented in this slice");
+        }
+    }
+    if (!expt->is_Number()) return ExprPtr();
+
+    if (expt->is_Integer()) {
+        const detail::RatData& ed = detail::rat_data(expt);
+        const detail::Mpf y = detail::mpf_pow_int(m, ed.p, prec0, detail::RoundNearest);
+        return detail::float_from_mpf(y, prec0, true);
+    }
+
+    long long prec = prec0;
+    detail::Mpf rhs;
+    if (expt->is_Float()) {
+        rhs = detail::float_data(expt).mpf;
+        if (detail::float_data(expt).prec > prec) prec = detail::float_data(expt).prec;
+    } else {
+        const detail::RatData& ed = detail::rat_data(expt);
+        if (ed.p == 1 && is_odd(ed.q) && detail::mpf_sign(m) < 0) {
+            // Pow(S.NegativeOne, expt, evaluate=False) * (-self)._eval_power(expt)
+            ExprPtr negpow = Pow::from_canonical_args(negative_one(), expt);
+            ExprPtr neg_self = detail::numval_neg_expr(base);
+            ExprPtr rest = eval_power_float(neg_self, expt);
+            return mul(std::vector<ExprPtr>{negpow, rest});
+        }
+        rhs = detail::from_rational(ed.p, ed.q, prec, detail::RoundNearest);
+    }
+
+    try {
+        const detail::Mpf y = detail::mpf_pow(m, rhs, prec, detail::RoundNearest);
+        return detail::float_from_mpf(y, prec, true);
+    } catch (const detail::ComplexResult&) {
+        const detail::Mpc z = detail::mpc_pow(detail::Mpc{m, detail::fzero()},
+                                              detail::Mpc{rhs, detail::fzero()}, prec,
+                                              detail::RoundNearest);
+        // Float._new(re, prec) + Float._new(im, prec)*I
+        ExprPtr re_part = detail::float_from_mpf(z.re, prec, true);
+        ExprPtr im_part =
+            mul(std::vector<ExprPtr>{detail::float_from_mpf(z.im, prec, true), imaginary_unit()});
+        return add(std::vector<ExprPtr>{re_part, im_part});
+    }
+}
+
 ExprPtr eval_power_integer(const ExprPtr& base, const ExprPtr& expt) {
+    if (expt->is_Float()) {
+        // Integer._eval_power(Float): super()._eval_power -> Rational._eval_power
+        // -> self._eval_evalf(expt._prec)**expt
+        const long long prec = detail::float_data(expt).prec;
+        const detail::RatData& bd = detail::rat_data(base);
+        const detail::Mpf m = detail::from_int(bd.p, prec, detail::RoundNearest);
+        ExprPtr basef = detail::float_from_mpf(m, prec, true);
+        return Pow::make(basef, expt);
+    }
     if (!expt->is_Rational()) return ExprPtr();
     const detail::RatData& bd = detail::rat_data(base);
     const detail::RatData& ed = detail::rat_data(expt);
@@ -312,6 +396,14 @@ ExprPtr eval_power_integer(const ExprPtr& base, const ExprPtr& expt) {
 }
 
 ExprPtr eval_power_rational_general(const ExprPtr& base, const ExprPtr& expt) {
+    if (expt->is_Float()) {
+        // Rational._eval_power(Float): self._eval_evalf(expt._prec)**expt
+        const long long prec = detail::float_data(expt).prec;
+        const detail::RatData& bd = detail::rat_data(base);
+        const detail::Mpf m = detail::from_rational(bd.p, bd.q, prec, detail::RoundNearest);
+        ExprPtr basef = detail::float_from_mpf(m, prec, true);
+        return Pow::make(basef, expt);
+    }
     if (!expt->is_Rational()) return ExprPtr();
     const detail::RatData& bd = detail::rat_data(base);
     const detail::RatData& ed = detail::rat_data(expt);
@@ -569,7 +661,69 @@ ExprPtr eval_power_mul(const ExprPtr& base, const ExprPtr& expt) {
     return ExprPtr();
 }
 
+// evalf.py pure_complex(v, or_real=False), the subset used by
+// Add._eval_power: a + I*b with both coefficients present.
+bool pure_complex_numeric(const ExprPtr& v, ExprPtr& a_out, ExprPtr& b_out) {
+    ExprPtr h;
+    ExprPtr t;
+    if (v->is_Add()) {
+        const std::vector<ExprPtr>& args = v->args();
+        if (!args.empty() && args[0]->is_Number()) {
+            h = args[0];
+            if (args.size() == 2) {
+                t = args[1];
+            } else {
+                t = Add::from_canonical_args(
+                    std::vector<ExprPtr>(args.begin() + 1, args.end()));
+            }
+        } else {
+            h = zero();
+            t = v;
+        }
+    } else {
+        h = zero();
+        t = v;
+    }
+    const std::pair<ExprPtr, ExprPtr> ci = detail::as_coeff_mul(t);
+    if (ci.second->is_ImaginaryUnit()) {
+        a_out = h;
+        b_out = ci.first;
+        return true;
+    }
+    return false;
+}
+
+// Add._eval_power (sympy/core/add.py lines 501-537): numeric pure complex
+// base with expt == -1 returns _unevaluated_Mul(r - i*I, 1/(r**2 + i**2)).
+// The q == 2 Pythagorean branch is not part of this slice.
+ExprPtr eval_power_add(const ExprPtr& base, const ExprPtr& expt) {
+    if (!expt->is_Rational() || !expr_is_number(*base)) {
+        return ExprPtr();
+    }
+    ExprPtr r;
+    ExprPtr i;
+    if (!pure_complex_numeric(base, r, i)) {
+        return ExprPtr();
+    }
+    if (eq(expt, negative_one())) {
+        ExprPtr conj = add(std::vector<ExprPtr>{
+            r, mul(std::vector<ExprPtr>{negative_one(), i, imaginary_unit()})});
+        ExprPtr denom = add(std::vector<ExprPtr>{
+            Pow::make(r, detail::make_int(2)),
+            Pow::make(i, detail::make_int(2))});
+        ExprPtr inv = div(one(), denom);
+        if (eq(inv, one())) {
+            return conj;
+        }
+        return mul(std::vector<ExprPtr>{inv, conj});
+    }
+    return ExprPtr();
+}
+
 ExprPtr eval_power_dispatch(const ExprPtr& base, const ExprPtr& exp) {
+    if (base->is_Float()) {
+        return eval_power_float(base, exp);
+    }
     if (base->is_Rational()) {
         const detail::RatData& bd = detail::rat_data(base);
         if (bd.q == 1) {
@@ -591,22 +745,26 @@ ExprPtr eval_power_dispatch(const ExprPtr& base, const ExprPtr& exp) {
         const Pow& p = static_cast<const Pow&>(*base);
         return eval_power_pow(p, exp);
     }
+    if (base->is_Add()) {
+        return eval_power_add(base, exp);
+    }
     return ExprPtr();
 }
 
 }  // namespace
 
 ExprPtr Pow::make(const ExprPtr& base, const ExprPtr& exp) {
-    // exp == 0 -> 1 (including 0**0 == 1, matching sympy).
-    if (exp->is_Number() && detail::rat_is_zero(exp)) {
+    // exp is S.Zero -> 1 (including 0**0 == 1, matching sympy).  Only the
+    // Integer zero singleton: x**Float(0.0) stays a Pow in sympy.
+    if (exp->is_Integer() && detail::rat_is_zero(exp)) {
         return one();
     }
-    // exp == 1 -> base.
+    // exp is S.One -> base.
     if (exp->is_Integer() && detail::rat_is_one(exp)) {
         return base;
     }
-    // base == 1 -> 1 (finite exponents).
-    if (base->is_Number() && detail::rat_is_one(base)) {
+    // base is S.One -> 1 (Float(1.0)**x stays a Pow in sympy).
+    if (base->is_Integer() && detail::rat_is_one(base)) {
         return one();
     }
 

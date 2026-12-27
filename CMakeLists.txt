@@ -16,10 +16,15 @@ set(SYMCPP_SOURCES
     src/core/basic.cpp
     src/core/symbol.cpp
     src/core/numbers.cpp
+    src/core/mpf.cpp
+    src/core/mpfc.cpp
+    src/core/float.cpp
+    src/core/numval.cpp
     src/core/expr.cpp
     src/core/add.cpp
     src/core/mul.cpp
     src/core/power.cpp
+    src/core/evalf.cpp
     src/core/assumptions.cpp
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
@@ -58,6 +63,12 @@ if(SYMCPP_BUILD_TESTS)
     target_include_directories(symcpp_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME assumptions COMMAND symcpp_assumptions_runner
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_assumptions.tsv")
+
+    add_executable(symcpp_evalf_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_evalf_runner PRIVATE symcpp)
+    target_include_directories(symcpp_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME evalf COMMAND symcpp_evalf_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_evalf.tsv")
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)

@@ -249,6 +249,22 @@ void seed_kb(FactKB& kb, const Basic& expr) {
             seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
             return;
         }
+        // Float (sympy.core.numbers.Float): class attributes
+        //   is_rational = None, is_irrational = None, is_number = True,
+        //   is_real = True, is_extended_real = True
+        // plus the Expr default is_commutative = True.  The two explicit
+        // None class attributes behave like seeded "known None" facts: a
+        // direct query returns None even if the knowledge base later derives
+        // e.g. rational=True from integer=True (Float(0.0)).
+        case NodeKind_Float: {
+            const Seed seeds[] = {{f.commutative, Tri_True},
+                                  {f.real, Tri_True},
+                                  {f.extended_real, Tri_True},
+                                  {f.rational, Tri_Unknown},
+                                  {f.irrational, Tri_Unknown}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
         case NodeKind_ImaginaryUnit: {
             const Seed seeds[] = {{f.commutative, Tri_True},
                                   {f.imaginary, Tri_True},
@@ -287,6 +303,8 @@ Tri eval_handler(const Basic& expr, int fact) {
             return handler_number(expr, fact);
         case NodeKind_Rational:
             return handler_number(expr, fact);
+        case NodeKind_Float:
+            return handler_float(expr, fact);
         case NodeKind_Add:
             return handler_add(expr, fact);
         case NodeKind_Mul:
@@ -378,6 +396,7 @@ bool expr_is_number(const Basic& expr) {
             return false;
         case NodeKind_Integer:
         case NodeKind_Rational:
+        case NodeKind_Float:
         case NodeKind_ImaginaryUnit:
             return true;
         case NodeKind_Add:

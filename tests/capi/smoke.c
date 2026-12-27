@@ -109,6 +109,38 @@ int main(void) {
         return 13;
     }
 
+    /* evalf: N(2, 15) -> 2.00000000000000, symbols stay symbolic. */
+    sym_expr_t* n2 = sym_evalf(two, 15);
+    char* n2s = n2 ? sym_str(n2) : NULL;
+    char* n2r = n2 ? sym_srepr(n2) : NULL;
+    if (!n2s || strcmp(n2s, "2.00000000000000") != 0) {
+        fprintf(stderr, "evalf str mismatch: %s\n", n2s ? n2s : "(null)");
+        return 14;
+    }
+    if (!n2r || strcmp(n2r, "Float('2.0', precision=53)") != 0) {
+        fprintf(stderr, "evalf srepr mismatch: %s\n", n2r ? n2r : "(null)");
+        return 15;
+    }
+    sym_string_free(n2s);
+    sym_string_free(n2r);
+    sym_expr_free(n2);
+    sym_expr_t* nx = sym_evalf(x, 15);
+    char* nxs = nx ? sym_str(nx) : NULL;
+    if (!nxs || strcmp(nxs, "x") != 0) {
+        fprintf(stderr, "evalf symbol str mismatch: %s\n", nxs ? nxs : "(null)");
+        return 16;
+    }
+    sym_string_free(nxs);
+    sym_expr_free(nx);
+    if (sym_evalf(NULL, 15) != NULL || sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+        fprintf(stderr, "expected invalid argument for NULL evalf expr\n");
+        return 17;
+    }
+    if (sym_evalf(two, 0) != NULL || sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+        fprintf(stderr, "expected invalid argument for evalf n < 1\n");
+        return 18;
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

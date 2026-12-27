@@ -38,6 +38,12 @@ sym_expr_t* sym_add(const sym_expr_t* const* args, size_t nargs);
 sym_expr_t* sym_mul(const sym_expr_t* const* args, size_t nargs);
 sym_expr_t* sym_pow(const sym_expr_t* base, const sym_expr_t* exp);
 
+/*
+ * Numerical evaluation: equivalent to Expr.evalf(n) with default options.
+ * `n` is the requested number of decimal digits (n >= 1).
+ */
+sym_expr_t* sym_evalf(const sym_expr_t* expr, int n);
+
 /* Printers. Returned strings are owned by the caller: free with sym_string_free. */
 char* sym_str(const sym_expr_t* expr);
 char* sym_srepr(const sym_expr_t* expr);

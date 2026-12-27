@@ -10,6 +10,7 @@
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
+#include "symcpp/core/evalf.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -159,6 +160,21 @@ sym_expr_t* sym_pow(const sym_expr_t* base, const sym_expr_t* exp) {
     }
     try {
         sym_expr_t* result = new sym_expr(symcpp::pow(base->expr, exp->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_evalf(const sym_expr_t* expr, int n) {
+    if (!expr || n < 1) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::evalf(expr->expr, n));
         set_status(SYM_OK);
         return result;
     } catch (...) {
