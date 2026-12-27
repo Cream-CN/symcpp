@@ -19,6 +19,7 @@
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
+#include "symcpp/ntheory/ntheory.hpp"
 #include "symcpp/parsing/sympify.hpp"
 #include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
@@ -86,6 +87,42 @@ char* dup_string(const std::string& s) {
     std::memcpy(buf, s.data(), s.size());
     buf[s.size()] = '\0';
     return buf;
+}
+
+long long fill_i64_array(const std::vector<long long>& values,
+                         long long* out, size_t capacity) {
+    if (capacity > 0 && !out) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    size_t count = values.size() < capacity ? values.size() : capacity;
+    for (size_t i = 0; i < count; ++i) out[i] = values[i];
+    set_status(SYM_OK);
+    return static_cast<long long>(values.size());
+}
+
+template <typename Fn>
+long long ntheory_number_call(Fn fn) {
+    try {
+        long long value = fn();
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return 0;
+    }
+}
+
+template <typename Fn>
+int ntheory_bool_call(Fn fn) {
+    try {
+        int value = fn() ? 1 : 0;
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
 }
 
 }  // namespace
@@ -1036,6 +1073,335 @@ sym_expr_t* sym_parse_expr_ex(const char* text, unsigned int flags) {
         set_status(map_exception());
         return NULL;
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* Number theory (sympy.ntheory.slice)                                  */
+/* ------------------------------------------------------------------ */
+
+long long sym_ntheory_prime(long long n) {
+    return ntheory_number_call([n]() { return symcpp::prime(n); });
+}
+
+long long sym_ntheory_primepi(long long n) {
+    return ntheory_number_call([n]() { return symcpp::primepi(n); });
+}
+
+long long sym_ntheory_nextprime(long long n, long long ith) {
+    return ntheory_number_call(
+        [n, ith]() { return symcpp::nextprime(n, ith); });
+}
+
+long long sym_ntheory_prevprime(long long n) {
+    return ntheory_number_call([n]() { return symcpp::prevprime(n); });
+}
+
+long long sym_ntheory_primorial(long long n, int nth) {
+    return ntheory_number_call(
+        [n, nth]() { return symcpp::primorial(n, nth != 0); });
+}
+
+long long sym_ntheory_composite(long long nth) {
+    return ntheory_number_call([nth]() { return symcpp::composite(nth); });
+}
+
+long long sym_ntheory_compositepi(long long n) {
+    return ntheory_number_call([n]() { return symcpp::compositepi(n); });
+}
+
+int sym_ntheory_isprime(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::isprime(n); });
+}
+
+int sym_ntheory_is_square(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::is_square(n); });
+}
+
+int sym_ntheory_is_mersenne_prime(long long n) {
+    return ntheory_bool_call(
+        [n]() { return symcpp::is_mersenne_prime(n); });
+}
+
+long long sym_ntheory_factorint(long long n, long long* out_primes,
+                                long long* out_exponents, size_t capacity) {
+    if (capacity > 0 && (!out_primes || !out_exponents)) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::Factorization factors = symcpp::factorint(n);
+        size_t count = factors.size() < capacity ? factors.size() : capacity;
+        size_t idx = 0;
+        for (symcpp::Factorization::const_iterator it = factors.begin();
+             it != factors.end() && idx < count; ++it, ++idx) {
+            out_primes[idx] = it->first;
+            out_exponents[idx] = it->second;
+        }
+        set_status(SYM_OK);
+        return static_cast<long long>(factors.size());
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_primefactors(long long n, long long* out,
+                                   size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::primefactors(n), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_divisors(long long n, long long* out, size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::divisors(n), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_proper_divisors(long long n, long long* out,
+                                      size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::proper_divisors(n), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_divisor_count(long long n, long long modulus,
+                                    int proper) {
+    return ntheory_number_call([n, modulus, proper]() {
+        return symcpp::divisor_count(n, modulus, proper != 0);
+    });
+}
+
+long long sym_ntheory_divisor_sigma(long long n, long long k) {
+    return ntheory_number_call([n, k]() { return symcpp::divisor_sigma(n, k); });
+}
+
+long long sym_ntheory_multiplicity(long long p, long long n) {
+    return ntheory_number_call(
+        [p, n]() { return symcpp::multiplicity(p, n); });
+}
+
+long long sym_ntheory_multiplicity_in_factorial(long long p, long long n) {
+    return ntheory_number_call(
+        [p, n]() { return symcpp::multiplicity_in_factorial(p, n); });
+}
+
+long long sym_ntheory_totient(long long n) {
+    return ntheory_number_call([n]() { return symcpp::totient(n); });
+}
+
+long long sym_ntheory_reduced_totient(long long n) {
+    return ntheory_number_call([n]() { return symcpp::reduced_totient(n); });
+}
+
+long long sym_ntheory_primenu(long long n) {
+    return ntheory_number_call([n]() { return symcpp::primenu(n); });
+}
+
+long long sym_ntheory_primeomega(long long n) {
+    return ntheory_number_call([n]() { return symcpp::primeomega(n); });
+}
+
+long long sym_ntheory_mobius(long long n) {
+    return ntheory_number_call([n]() { return symcpp::mobius(n); });
+}
+
+long long sym_ntheory_core(long long n, long long t) {
+    return ntheory_number_call([n, t]() { return symcpp::core(n, t); });
+}
+
+int sym_ntheory_is_perfect(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::is_perfect(n); });
+}
+
+int sym_ntheory_is_abundant(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::is_abundant(n); });
+}
+
+int sym_ntheory_is_deficient(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::is_deficient(n); });
+}
+
+int sym_ntheory_is_amicable(long long m, long long n) {
+    return ntheory_bool_call([m, n]() { return symcpp::is_amicable(m, n); });
+}
+
+int sym_ntheory_is_carmichael(long long n) {
+    return ntheory_bool_call([n]() { return symcpp::is_carmichael(n); });
+}
+
+long long sym_ntheory_abundance(long long n) {
+    return ntheory_number_call([n]() { return symcpp::abundance(n); });
+}
+
+long long sym_ntheory_dra(long long n, long long b) {
+    return ntheory_number_call([n, b]() { return symcpp::dra(n, b); });
+}
+
+long long sym_ntheory_drm(long long n, long long b) {
+    return ntheory_number_call([n, b]() { return symcpp::drm(n, b); });
+}
+
+long long sym_ntheory_symmetric_residue(long long a, long long m) {
+    return ntheory_number_call(
+        [a, m]() { return symcpp::symmetric_residue(a, m); });
+}
+
+int sym_ntheory_crt(const long long* moduli, const long long* residues,
+                    size_t n, int symmetric, int check,
+                    long long* out_residue, long long* out_modulus) {
+    if (!out_residue || !out_modulus || (n > 0 && (!moduli || !residues))) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        std::vector<long long> m;
+        std::vector<long long> r;
+        if (n > 0) {
+            m.assign(moduli, moduli + n);
+            r.assign(residues, residues + n);
+        }
+        symcpp::Congruence out;
+        bool ok = symcpp::crt(m, r, out, symmetric != 0, check != 0);
+        if (ok) {
+            *out_residue = out.first;
+            *out_modulus = out.second;
+        }
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_ntheory_solve_congruence(const long long* residues,
+                                 const long long* moduli, size_t n,
+                                 int symmetric, long long* out_residue,
+                                 long long* out_modulus) {
+    if (!out_residue || !out_modulus || (n > 0 && (!residues || !moduli))) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        std::vector<symcpp::Congruence> congruences;
+        congruences.reserve(n);
+        for (size_t i = 0; i < n; ++i) {
+            congruences.push_back(symcpp::Congruence(residues[i], moduli[i]));
+        }
+        symcpp::Congruence out;
+        bool ok = symcpp::solve_congruence(congruences, out, symmetric != 0);
+        if (ok) {
+            *out_residue = out.first;
+            *out_modulus = out.second;
+        }
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_n_order(long long a, long long n) {
+    return ntheory_number_call([a, n]() { return symcpp::n_order(a, n); });
+}
+
+int sym_ntheory_primitive_root(long long p, long long* out_root) {
+    if (!out_root) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long root = 0;
+        bool ok = symcpp::primitive_root(p, root);
+        if (ok) *out_root = root;
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_ntheory_is_primitive_root(long long a, long long p) {
+    return ntheory_bool_call(
+        [a, p]() { return symcpp::is_primitive_root(a, p); });
+}
+
+long long sym_ntheory_legendre_symbol(long long a, long long p) {
+    return ntheory_number_call(
+        [a, p]() { return static_cast<long long>(symcpp::legendre_symbol(a, p)); });
+}
+
+long long sym_ntheory_jacobi_symbol(long long m, long long n) {
+    return ntheory_number_call(
+        [m, n]() { return static_cast<long long>(symcpp::jacobi_symbol(m, n)); });
+}
+
+long long sym_ntheory_quadratic_residues(long long p, long long* out,
+                                         size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::quadratic_residues(p), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_ntheory_is_quad_residue(long long a, long long p) {
+    return ntheory_bool_call([a, p]() { return symcpp::is_quad_residue(a, p); });
+}
+
+int sym_ntheory_sqrt_mod(long long a, long long p, long long* out_root) {
+    if (!out_root) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long root = 0;
+        bool ok = symcpp::sqrt_mod(a, p, root);
+        if (ok) *out_root = root;
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_sqrt_mod_iter(long long a, long long p, long long* out,
+                                    size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::sqrt_mod_iter(a, p), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+long long sym_ntheory_digits(long long n, long long base, long long* out,
+                             size_t capacity) {
+    try {
+        return fill_i64_array(symcpp::digits(n, base), out, capacity);
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_ntheory_is_palindromic(long long n, long long base) {
+    return ntheory_bool_call(
+        [n, base]() { return symcpp::is_palindromic(n, base); });
 }
 
 void sym_expr_free(sym_expr_t* expr) { delete expr; }

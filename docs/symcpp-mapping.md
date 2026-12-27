@@ -40,6 +40,7 @@
 | `sympy/functions/combinatorial/factorials.py`（factorials 切片） | `include/symcpp/functions/combinatorial/factorials.hpp` | `src/functions/combinatorial/factorials.cpp` | 切片完成（`factorial`/`subfactorial`/`factorial2`/`RisingFactorial(rf)`/`FallingFactorial(ff)`/`binomial`；`ComplexInfinity` 节点与算术吸收） |
 | `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
 | `sympy/parsing/sympy_parser.py`、`sympy/core/sympify.py` | `include/symcpp/parsing/sympify.hpp` | `src/parsing/sympy_parser.cpp`、`src/parsing/sympify.cpp`、`src/parsing/sympy_global_names.hpp`（生成表） | 切片完成（Python 风格 tokenizer、12 个 token 变换、`parse_expr`、`sympify` 字符串/数值/ExprPtr 重载、C ABI 解析入口） |
+| `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -216,6 +217,56 @@
     空指针/未知 flag 返回 `SYM_ERR_INVALID_ARGUMENT`，解析失败返回
     `SYM_ERR_DOMAIN`。
 
+- `ntheory` 当前切片（`sympy/ntheory/` 基础模块 + moved combinatorial numbers）：
+  - 覆盖入口：`is_square`/`mr`/`isprime`/`is_mersenne_prime`；
+    `prime`/`primepi`/`nextprime`/`prevprime`/`primerange`/`primorial`/
+    `composite`/`compositepi`；`factorint`/`primefactors`/`divisors`/
+    `proper_divisors`/`divisor_count`/`proper_divisor_count`/`divisor_sigma`/
+    `multiplicity`/`multiplicity_in_factorial`/`totient`/`reduced_totient`/
+    `primenu`/`primeomega`/`mobius`/`core`/`is_perfect`/`is_abundant`/
+    `is_deficient`/`is_amicable`/`is_carmichael`/`abundance`/`dra`/`drm`；
+    `symmetric_residue`/`crt`/`solve_congruence`；`n_order`/`primitive_root`/
+    `is_primitive_root`/`legendre_symbol`/`jacobi_symbol`/`quadratic_residues`/
+    `is_quad_residue`/`sqrt_mod`/`sqrt_mod_iter`；`digits`/`count_digits`/
+    `is_palindromic`。
+  - 所有公共整数接口使用 `long long`，内部大整数仅用 Boost `cpp_int`；公共头不暴露
+    Boost。超出 64 位范围时抛 `BaseCoreError`（例如 `primorial`、`factorint` 的
+    `LLONG_MIN` 等极端输入、素数表超上限）。`factorint` 返回 `std::map`，键按升序
+    规范化（负数含 `-1` 键；`0 -> {0:1}`、`1 -> {}`），与 Python dict 的插入顺序
+    语义不同但查询结果等价。
+  - `tests/golden/gen_ntheory.py` 与 `tests/golden/ntheory_runner.cpp` 覆盖 golden
+    607 条（curated + `--random 20`，默认 `--random 30`、seed `20261227`）；
+    `tests/ntheory/ntheory_api_test.cpp` 覆盖 106 条 API/异常检查。
+  - 未纳入本切片的高级模块：`ecm`、`qs`/`qs_factor`、`elliptic_curve.py`、
+    `continued_fraction`、`partitions_`/`npartitions`、`egyptian_fraction`、
+    `bbp_pi`、`multinomial`（`binomial_coefficients` 等）、`is_gaussian_prime`、
+    `nthroot_mod`/`is_nthpow_residue`、`discrete_log`、`quadratic_congruence`/
+    `polynomial_congruence`、公共 `perfect_power`/`pollard_rho`/`pollard_pm1`、
+    `factorrat`/`mersenne_prime_exponent`/`cycle_length`/`randprime`/`Sieve`/
+    `sieve`/`factor_cache`、`smoothness`。
+  - 已知边界：素数筛缓存上限 `kSieveLimit = 20000000`，`prime`/`primepi` 超过该
+    上限抛 `BaseCoreError`；`composite` 顺序扫描上限 5,000,000；`primerange`
+    需要显式有限上界；`primorial` 结果必须能装入 `long long`；`isprime` 对
+    signed 64 位使用确定性 7 基数 Miller-Rabin；`factorint` 先试除到 1000，再用
+    确定性 Pollard Rho（`c=1..1999`、每轮迭代上限 200000），极端困难半素数可能
+    在迭代上限内未分解而抛 `BaseCoreError`；`is_perfect` 只按偶数完美数公式判定，
+    奇数完美数在切片值域内返回 false。
+  - `symmetric_residue` 复刻 Python `%` 与 `a <= m//2` 的 tie 规则（支持负模数）；
+    `crt`/`solve_congruence` 支持负模数并按上游探针复刻合并模数符号规则；
+    `crt(..., check=false)` 保留参数，但非互素时也走通用合并路径（不保证复刻
+    SymPy unchecked `gf_crt` 的未定义行为）；`solve_congruence` 空输入在 C++ 抛
+    `BaseCoreError`（SymPy 空迭代器无定义结果）。
+  - `sqrt_mod` 保留上游按因子顺序迭代后的选择规则（不保证最小非负根，例如
+    `sqrt_mod(4, 12) == 4`）；公开 `sqrt_mod_iter` 返回排序去重后的全部根（上游
+    为生成器顺序）；`sqrt_mod`/`primitive_root` 以 bool 返回是否存在（对应 SymPy
+    返回 `None`）；`drm` 严格复刻上游 `while n > b` 行为（因此 `drm(10, 10) == 10`）；
+    `count_digits` 保留首次出现顺序。
+  - C ABI 新增 `sym_ntheory_*` 整数接口（见 `symcpp.h`）：数值接口返回 `long long`，
+    失败返回 0/-1 并设置 `sym_last_status()`；布尔接口返回 1/0/-1；可选结果接口
+    `sym_ntheory_primitive_root`/`sym_ntheory_sqrt_mod` 返回 1（找到）、0（无解）、
+    -1（错误）；数组接口传入 `out`/`capacity`，返回总元素数并填充前
+    `min(capacity, count)` 项，`capacity == 0` 可查询数量；`factorint` 使用
+    prime/exponent 双数组；C ABI 的 `sym_ntheory_digits` 不暴露带最小位数的重载。
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
     超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
@@ -266,6 +317,7 @@ python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 gol
 python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
 python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden_parsing.tsv（curated + 随机差分；默认模式/隐式/全部变换）
+python tests/golden/gen_ntheory.py --random 20 --seed 20261227  # 生成 golden_ntheory.tsv（curated + 随机差分）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

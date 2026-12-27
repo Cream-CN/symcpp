@@ -177,6 +177,80 @@ sym_expr_t* sym_parse_expr_ex(const char* text, unsigned int flags);
  */
 int sym_assumption(const sym_expr_t* expr, const char* fact);
 
+/*
+ * Number theory (sympy.ntheory slice).
+ * Integer APIs use signed 64-bit values and mirror the C++ headers:
+ * failures return 0/-1 and set sym_last_status() != SYM_OK.  Boolean calls
+ * return 1 (true), 0 (false) or -1 (error).  Optional-result calls return 1
+ * (found), 0 (no solution/root, SymPy None) or -1 (error).  Array-returning
+ * calls take a caller buffer/capacity, fill the first min(capacity, count)
+ * entries and return the total count (or -1 on error); capacity 0 queries
+ * the count with out == NULL allowed.
+ */
+long long sym_ntheory_prime(long long n);
+long long sym_ntheory_primepi(long long n);
+long long sym_ntheory_nextprime(long long n, long long ith);
+long long sym_ntheory_prevprime(long long n);
+long long sym_ntheory_primorial(long long n, int nth);
+long long sym_ntheory_composite(long long nth);
+long long sym_ntheory_compositepi(long long n);
+int sym_ntheory_isprime(long long n);
+int sym_ntheory_is_square(long long n);
+int sym_ntheory_is_mersenne_prime(long long n);
+
+/* factorint: fills prime/exponent arrays in canonical ascending key order;
+ * returns the total factor count. */
+long long sym_ntheory_factorint(long long n, long long* out_primes,
+                                long long* out_exponents, size_t capacity);
+long long sym_ntheory_primefactors(long long n, long long* out,
+                                   size_t capacity);
+long long sym_ntheory_divisors(long long n, long long* out, size_t capacity);
+long long sym_ntheory_proper_divisors(long long n, long long* out,
+                                      size_t capacity);
+long long sym_ntheory_divisor_count(long long n, long long modulus,
+                                    int proper);
+long long sym_ntheory_divisor_sigma(long long n, long long k);
+long long sym_ntheory_multiplicity(long long p, long long n);
+long long sym_ntheory_multiplicity_in_factorial(long long p, long long n);
+long long sym_ntheory_totient(long long n);
+long long sym_ntheory_reduced_totient(long long n);
+long long sym_ntheory_primenu(long long n);
+long long sym_ntheory_primeomega(long long n);
+long long sym_ntheory_mobius(long long n);
+long long sym_ntheory_core(long long n, long long t);
+int sym_ntheory_is_perfect(long long n);
+int sym_ntheory_is_abundant(long long n);
+int sym_ntheory_is_deficient(long long n);
+int sym_ntheory_is_amicable(long long m, long long n);
+int sym_ntheory_is_carmichael(long long n);
+long long sym_ntheory_abundance(long long n);
+long long sym_ntheory_dra(long long n, long long b);
+long long sym_ntheory_drm(long long n, long long b);
+
+long long sym_ntheory_symmetric_residue(long long a, long long m);
+int sym_ntheory_crt(const long long* moduli, const long long* residues,
+                    size_t n, int symmetric, int check,
+                    long long* out_residue, long long* out_modulus);
+int sym_ntheory_solve_congruence(const long long* residues,
+                                 const long long* moduli, size_t n,
+                                 int symmetric, long long* out_residue,
+                                 long long* out_modulus);
+
+long long sym_ntheory_n_order(long long a, long long n);
+int sym_ntheory_primitive_root(long long p, long long* out_root);
+int sym_ntheory_is_primitive_root(long long a, long long p);
+long long sym_ntheory_legendre_symbol(long long a, long long p);
+long long sym_ntheory_jacobi_symbol(long long m, long long n);
+long long sym_ntheory_quadratic_residues(long long p, long long* out,
+                                         size_t capacity);
+int sym_ntheory_is_quad_residue(long long a, long long p);
+int sym_ntheory_sqrt_mod(long long a, long long p, long long* out_root);
+long long sym_ntheory_sqrt_mod_iter(long long a, long long p, long long* out,
+                                    size_t capacity);
+long long sym_ntheory_digits(long long n, long long base, long long* out,
+                             size_t capacity);
+int sym_ntheory_is_palindromic(long long n, long long base);
+
 void sym_expr_free(sym_expr_t* expr);
 
 #ifdef __cplusplus

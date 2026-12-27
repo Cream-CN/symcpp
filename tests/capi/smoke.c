@@ -677,6 +677,90 @@ int main(void) {
         sym_expr_free(p1);
     }
 
+    /* ntheory C ABI. */
+    {
+        long long primes[8] = {0};
+        long long exps[8] = {0};
+        long long roots[8] = {0};
+        long long root = 0;
+        long long out_r = 0;
+        long long out_m = 0;
+        const long long moduli[2] = {6, 10};
+        const long long residues[2] = {4, 6};
+        const long long bad_residues[2] = {3, 4};
+        const long long bad_moduli[2] = {12, 6};
+        const long long eq_res[3] = {2, 3, 2};
+        const long long eq_mod[3] = {3, 5, 7};
+        if (sym_ntheory_prime(10) != 29 || sym_last_status() != SYM_OK) {
+            fprintf(stderr, "sym_ntheory_prime mismatch\n");
+            return 80;
+        }
+        if (sym_ntheory_isprime(97) != 1 || sym_ntheory_isprime(91) != 0 ||
+            sym_ntheory_is_square(16) != 1) {
+            fprintf(stderr, "ntheory predicates mismatch\n");
+            return 81;
+        }
+        if (sym_ntheory_factorint(360, primes, exps, 8) != 3 ||
+            primes[0] != 2 || exps[0] != 3 || primes[1] != 3 ||
+            exps[1] != 2 || primes[2] != 5 || exps[2] != 1) {
+            fprintf(stderr, "sym_ntheory_factorint mismatch\n");
+            return 82;
+        }
+        if (sym_ntheory_factorint(360, NULL, NULL, 0) != 3 ||
+            sym_ntheory_divisors(12, roots, 8) != 6 || roots[5] != 12 ||
+            sym_ntheory_totient(12) != 4 || sym_ntheory_mobius(30) != -1) {
+            fprintf(stderr, "ntheory arrays/totient mismatch\n");
+            return 83;
+        }
+        if (sym_ntheory_symmetric_residue(4, 6) != -2 ||
+            sym_ntheory_crt(moduli, residues, 2, 0, 1, &out_r, &out_m) != 1 ||
+            out_r != 16 || out_m != 30) {
+            fprintf(stderr, "ntheory crt mismatch\n");
+            return 84;
+        }
+        if (sym_ntheory_crt(bad_moduli, bad_residues, 2, 0, 1, &out_r, &out_m) != 0 ||
+            sym_last_status() != SYM_OK) {
+            fprintf(stderr, "ntheory inconsistent crt mismatch\n");
+            return 85;
+        }
+        if (sym_ntheory_solve_congruence(eq_res, eq_mod, 3, 0, &out_r, &out_m) != 1 ||
+            out_r != 23 || out_m != 105) {
+            fprintf(stderr, "ntheory solve_congruence mismatch\n");
+            return 86;
+        }
+        if (sym_ntheory_primitive_root(7, &root) != 1 || root != 3 ||
+            sym_ntheory_primitive_root(8, &root) != 0 ||
+            sym_ntheory_legendre_symbol(3, 7) != -1 ||
+            sym_ntheory_jacobi_symbol(2, 15) != 1) {
+            fprintf(stderr, "ntheory residue symbols mismatch\n");
+            return 87;
+        }
+        if (sym_ntheory_sqrt_mod(4, 12, &root) != 1 || root != 4 ||
+            sym_ntheory_sqrt_mod(3, 7, &root) != 0 ||
+            sym_ntheory_sqrt_mod_iter(4, 12, roots, 8) != 4 ||
+            roots[0] != 2 || roots[3] != 10) {
+            fprintf(stderr, "ntheory sqrt_mod mismatch\n");
+            return 88;
+        }
+        if (sym_ntheory_digits(123, 10, roots, 8) != 4 ||
+            roots[0] != 10 || roots[3] != 3 ||
+            sym_ntheory_is_palindromic(12321, 10) != 1) {
+            fprintf(stderr, "ntheory digits mismatch\n");
+            return 89;
+        }
+        if (sym_ntheory_factorint(360, roots, NULL, 1) != -1 ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_ntheory_crt(moduli, residues, 2, 0, 1, NULL, &out_m) != -1 ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT ||
+            sym_ntheory_prime(0) != 0 ||
+            sym_last_status() != SYM_ERR_DOMAIN ||
+            sym_ntheory_totient(0) != 0 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "ntheory error mapping mismatch\n");
+            return 90;
+        }
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);
