@@ -1,0 +1,488 @@
+domain_meta	ZZ	ZZ|ZZ|ZZ|IntegerRing
+domain_flags	ZZ	1,0,1,1,1,0,0,1,1,1,1,0,1,1,1,0
+domain_ring_field	ZZ	ZZ|QQ
+domain_meta	QQ	QQ|QQ|QQ|RationalField
+domain_flags	QQ	1,1,1,0,0,1,1,1,1,1,1,0,1,1,1,0
+domain_ring_field	QQ	ZZ|QQ
+domain_unify	ZZ ZZ	ZZ
+domain_unify	ZZ QQ	QQ
+domain_unify	QQ ZZ	QQ
+domain_unify	QQ QQ	QQ
+zz_call	0	0
+zz_to_sympy	0	0
+zz_call	1	1
+zz_to_sympy	1	1
+zz_call	-1	-1
+zz_to_sympy	-1	-1
+zz_call	5	5
+zz_to_sympy	5	5
+zz_call	-42	-42
+zz_to_sympy	-42	-42
+zz_call	9223372036854775807	9223372036854775807
+zz_to_sympy	9223372036854775807	9223372036854775807
+zz_call	-9223372036854775808	-9223372036854775808
+zz_to_sympy	-9223372036854775808	-9223372036854775808
+zz_from_sympy	int:0	0
+zz_from_sympy	int:5	5
+zz_from_sympy	int:-42	-42
+zz_from_sympy	int:9223372036854775807	9223372036854775807
+zz_from_sympy	rat:4:2	2
+zz_from_sympy	rat:-6:3	-2
+zz_from_sympy	rat:0:7	0
+zz_from_sympy	float:2.0	2
+zz_from_sympy	float:-3.0	-3
+zz_from_sympy	float:0.0	0
+qq_call	0:1	0
+qq_call	5:1	5
+qq_call	6:3	2
+qq_call	-6:10	-3/5
+qq_call	5:-10	-1/2
+qq_call	-5:-10	1/2
+qq_call	-9223372036854775808:1	-9223372036854775808
+qq_call	9223372036854775807:1	9223372036854775807
+qq_to_sympy	0:1	0
+qq_to_sympy	5:1	5
+qq_to_sympy	6:3	2
+qq_to_sympy	-6:10	-3/5
+qq_to_sympy	5:-10	-1/2
+qq_to_sympy	-5:-10	1/2
+qq_to_sympy	-9223372036854775808:1	-9223372036854775808
+qq_from_sympy	int:0	0
+qq_from_sympy	int:5	5
+qq_from_sympy	int:-42	-42
+qq_from_sympy	rat:4:2	2
+qq_from_sympy	rat:-6:10	-3/5
+qq_from_sympy	rat:0:7	0
+qq_from_sympy	rat:-9223372036854775808:1	-9223372036854775808
+qq_from_sympy	float:2.0	2
+qq_from_sympy	float:2.5	5/2
+qq_from_sympy	float:0.5	1/2
+qq_from_sympy	float:0.0	0
+qq_from_sympy	float:-1.25	-5/4
+pr_str	0:5	0
+pr_repr	0:5	MPQ(0,1)
+pr_str	6:3	2
+pr_repr	6:3	MPQ(2,1)
+pr_str	-6:10	-3/5
+pr_repr	-6:10	MPQ(-3,5)
+pr_str	5:-10	-1/2
+pr_repr	5:-10	MPQ(-1,2)
+pr_str	-5:-10	1/2
+pr_repr	-5:-10	MPQ(1,2)
+pr_str	-9223372036854775808:1	-9223372036854775808
+pr_repr	-9223372036854775808:1	MPQ(-9223372036854775808,1)
+pr_int	-7:3	-2
+pr_floor	-7:3	-3
+pr_ceil	-7:3	-2
+pr_int	-1:2	0
+pr_floor	-1:2	-1
+pr_ceil	-1:2	0
+pr_int	0:1	0
+pr_floor	0:1	0
+pr_ceil	0:1	0
+pr_int	7:3	2
+pr_floor	7:3	2
+pr_ceil	7:3	3
+pr_int	9:4	2
+pr_floor	9:4	2
+pr_ceil	9:4	3
+pr_pow	2:3 0	1
+pr_pow	2:3 3	8/27
+pr_pow	2:3 -2	9/4
+pr_pow	-2:3 5	-32/243
+pr_pow	0:1 0	1
+pr_pow	0:1 2	0
+pr_pow	-1:1 3	-1
+pr_pow	-1:1 2	1
+zz_add	7 3	10
+zz_sub	7 3	4
+zz_mul	7 3	21
+zz_quo	7 3	2
+zz_rem	7 3	1
+zz_div	7 3	2,1
+zz_add	-7 3	-4
+zz_sub	-7 3	-10
+zz_mul	-7 3	-21
+zz_quo	-7 3	-3
+zz_rem	-7 3	2
+zz_div	-7 3	-3,2
+zz_add	7 -3	4
+zz_sub	7 -3	10
+zz_mul	7 -3	-21
+zz_quo	7 -3	-3
+zz_rem	7 -3	-2
+zz_div	7 -3	-3,-2
+zz_add	-7 -3	-10
+zz_sub	-7 -3	-4
+zz_mul	-7 -3	21
+zz_quo	-7 -3	2
+zz_rem	-7 -3	-1
+zz_div	-7 -3	2,-1
+zz_add	0 5	5
+zz_sub	0 5	-5
+zz_mul	0 5	0
+zz_quo	0 5	0
+zz_rem	0 5	0
+zz_div	0 5	0,0
+zz_add	5 0	5
+zz_sub	5 0	5
+zz_mul	5 0	0
+zz_add	100 -25	75
+zz_sub	100 -25	125
+zz_mul	100 -25	-2500
+zz_quo	100 -25	-4
+zz_rem	100 -25	0
+zz_div	100 -25	-4,0
+zz_add	-100 25	-75
+zz_sub	-100 25	-125
+zz_mul	-100 25	-2500
+zz_quo	-100 25	-4
+zz_rem	-100 25	0
+zz_div	-100 25	-4,0
+zz_add	2 3	5
+zz_sub	2 3	-1
+zz_mul	2 3	6
+zz_quo	2 3	0
+zz_rem	2 3	2
+zz_div	2 3	0,2
+zz_add	-2 3	1
+zz_sub	-2 3	-5
+zz_mul	-2 3	-6
+zz_quo	-2 3	-1
+zz_rem	-2 3	1
+zz_div	-2 3	-1,1
+zz_exquo	6 3	2
+zz_exquo	-6 3	-2
+zz_exquo	6 -3	-2
+zz_exquo	-6 -3	2
+zz_exquo	0 5	0
+zz_exquo	-5 -5	1
+zz_pow	-3 2	9
+zz_pow	-3 3	-27
+zz_pow	-2 10	1024
+zz_pow	-1 101	-1
+zz_pow	0 0	1
+zz_pow	0 5	0
+zz_pow	1 123	1
+zz_pow	2 10	1024
+zz_pow	2 62	4611686018427387904
+zz_pow	3 3	27
+zz_neg	-5	5
+zz_abs	-5	5
+zz_pos	-5	-5
+zz_canonical_unit	-5	-1
+zz_conjugate	-5	-5
+zz_is_zero	-5	False
+zz_is_one	-5	False
+zz_is_positive	-5	False
+zz_is_negative	-5	True
+zz_is_nonpositive	-5	True
+zz_is_nonnegative	-5	False
+zz_neg	-1	1
+zz_abs	-1	1
+zz_pos	-1	-1
+zz_canonical_unit	-1	-1
+zz_conjugate	-1	-1
+zz_is_zero	-1	False
+zz_is_one	-1	False
+zz_is_positive	-1	False
+zz_is_negative	-1	True
+zz_is_nonpositive	-1	True
+zz_is_nonnegative	-1	False
+zz_neg	0	0
+zz_abs	0	0
+zz_pos	0	0
+zz_canonical_unit	0	1
+zz_conjugate	0	0
+zz_is_zero	0	True
+zz_is_one	0	False
+zz_is_positive	0	False
+zz_is_negative	0	False
+zz_is_nonpositive	0	True
+zz_is_nonnegative	0	True
+zz_neg	1	-1
+zz_abs	1	1
+zz_pos	1	1
+zz_canonical_unit	1	1
+zz_conjugate	1	1
+zz_is_zero	1	False
+zz_is_one	1	True
+zz_is_positive	1	True
+zz_is_negative	1	False
+zz_is_nonpositive	1	False
+zz_is_nonnegative	1	True
+zz_neg	5	-5
+zz_abs	5	5
+zz_pos	5	5
+zz_canonical_unit	5	1
+zz_conjugate	5	5
+zz_is_zero	5	False
+zz_is_one	5	False
+zz_is_positive	5	True
+zz_is_negative	5	False
+zz_is_nonpositive	5	False
+zz_is_nonnegative	5	True
+zz_gcd	12 8	4
+zz_lcm	12 8	24
+zz_gcdex	12 8	1,-1,4
+zz_gcd	-12 8	4
+zz_lcm	-12 8	24
+zz_gcdex	-12 8	-1,-1,4
+zz_gcd	12 -8	4
+zz_lcm	12 -8	24
+zz_gcdex	12 -8	1,1,4
+zz_gcd	-12 -8	4
+zz_lcm	-12 -8	24
+zz_gcdex	-12 -8	-1,1,4
+zz_gcd	0 0	0
+zz_lcm	0 0	0
+zz_gcdex	0 0	0,0,0
+zz_gcd	0 6	6
+zz_lcm	0 6	0
+zz_gcdex	0 6	0,1,6
+zz_gcd	6 0	6
+zz_lcm	6 0	0
+zz_gcdex	6 0	1,0,6
+zz_gcd	-6 0	6
+zz_lcm	-6 0	0
+zz_gcdex	-6 0	-1,0,6
+zz_gcd	0 -6	6
+zz_lcm	0 -6	0
+zz_gcdex	0 -6	0,-1,6
+zz_gcd	-4 -6	2
+zz_lcm	-4 -6	12
+zz_gcdex	-4 -6	1,-1,2
+zz_gcd	10 12	2
+zz_lcm	10 12	60
+zz_gcdex	10 12	-1,1,2
+zz_gcd	100 2004	4
+zz_lcm	100 2004	50100
+zz_gcdex	100 2004	-20,1,4
+zz_half_gcdex	12 8	1,4
+zz_cofactors	12 8	4,3,2
+zz_half_gcdex	10 12	-1,2
+zz_cofactors	10 12	2,5,6
+zz_half_gcdex	-12 8	-1,4
+zz_cofactors	-12 8	4,-3,2
+zz_invert	2 3	2
+zz_invert	3 5	2
+zz_invert	3 -5	-3
+zz_invert	-2 -3	-2
+zz_invert	-1 1	0
+zz_invert	1 -1	0
+zz_invert	5 -2	-1
+zz_invert	7 3	1
+zz_is_unit	0	False
+zz_is_unit	1	True
+zz_revert	1	1
+zz_is_unit	-1	True
+zz_revert	-1	-1
+zz_is_unit	2	False
+zz_is_unit	-2	False
+zz_sqrt	0	0
+zz_is_square	0	True
+zz_exsqrt	0	0
+zz_sqrt	1	1
+zz_is_square	1	True
+zz_exsqrt	1	1
+zz_sqrt	2	1
+zz_is_square	2	False
+zz_exsqrt	2	None
+zz_sqrt	3	1
+zz_is_square	3	False
+zz_exsqrt	3	None
+zz_sqrt	4	2
+zz_is_square	4	True
+zz_exsqrt	4	2
+zz_sqrt	5	2
+zz_is_square	5	False
+zz_exsqrt	5	None
+zz_sqrt	8	2
+zz_is_square	8	False
+zz_exsqrt	8	None
+zz_sqrt	9	3
+zz_is_square	9	True
+zz_exsqrt	9	3
+zz_sqrt	15	3
+zz_is_square	15	False
+zz_exsqrt	15	None
+zz_sqrt	16	4
+zz_is_square	16	True
+zz_exsqrt	16	4
+zz_sqrt	42	6
+zz_is_square	42	False
+zz_exsqrt	42	None
+zz_sqrt	1000000000000000000	1000000000
+zz_is_square	1000000000000000000	True
+zz_exsqrt	1000000000000000000	1000000000
+zz_sqrt	9223372036854775807	3037000499
+zz_is_square	9223372036854775807	False
+zz_exsqrt	9223372036854775807	None
+zz_factorial	0	1
+zz_factorial	1	1
+zz_factorial	2	2
+zz_factorial	5	120
+zz_factorial	10	3628800
+zz_factorial	20	2432902008176640000
+zz_convert_from_zz	5	5
+zz_convert_from_qq	6:3	2
+qq_convert_from_zz	-7	-7
+qq_convert_from_qq	6:3	2
+qq_add	2:3 -2:3	0
+qq_sub	2:3 -2:3	4/3
+qq_mul	2:3 -2:3	-4/9
+qq_rem	2:3 -2:3	0
+qq_div	2:3 -2:3	-1,0
+qq_exquo	2:3 -2:3	-1
+qq_quo	2:3 -2:3	-1
+qq_add	2:3 2:-3	0
+qq_sub	2:3 2:-3	4/3
+qq_mul	2:3 2:-3	-4/9
+qq_rem	2:3 2:-3	0
+qq_div	2:3 2:-3	-1,0
+qq_exquo	2:3 2:-3	-1
+qq_quo	2:3 2:-3	-1
+qq_add	-2:3 2:-3	-4/3
+qq_sub	-2:3 2:-3	0
+qq_mul	-2:3 2:-3	4/9
+qq_rem	-2:3 2:-3	0
+qq_div	-2:3 2:-3	1,0
+qq_exquo	-2:3 2:-3	1
+qq_quo	-2:3 2:-3	1
+qq_add	-2:3 2:3	0
+qq_sub	-2:3 2:3	-4/3
+qq_mul	-2:3 2:3	-4/9
+qq_rem	-2:3 2:3	0
+qq_div	-2:3 2:3	-1,0
+qq_exquo	-2:3 2:3	-1
+qq_quo	-2:3 2:3	-1
+qq_add	0:1 2:3	2/3
+qq_sub	0:1 2:3	-2/3
+qq_mul	0:1 2:3	0
+qq_rem	0:1 2:3	0
+qq_div	0:1 2:3	0,0
+qq_exquo	0:1 2:3	0
+qq_quo	0:1 2:3	0
+qq_add	5:1 -2:3	13/3
+qq_sub	5:1 -2:3	17/3
+qq_mul	5:1 -2:3	-10/3
+qq_rem	5:1 -2:3	0
+qq_div	5:1 -2:3	-15/2,0
+qq_exquo	5:1 -2:3	-15/2
+qq_quo	5:1 -2:3	-15/2
+qq_pow	2:3 0	1
+qq_pow	2:3 3	8/27
+qq_pow	2:3 -2	9/4
+qq_pow	-2:3 5	-32/243
+qq_pow	0:1 0	1
+qq_pow	0:1 2	0
+qq_neg	-3:2	3/2
+qq_abs	-3:2	3/2
+qq_pos	-3:2	-3/2
+qq_canonical_unit	-3:2	-1
+qq_conjugate	-3:2	-3/2
+qq_is_zero	-3:2	False
+qq_is_one	-3:2	False
+qq_is_positive	-3:2	False
+qq_is_negative	-3:2	True
+qq_is_nonpositive	-3:2	True
+qq_is_nonnegative	-3:2	False
+qq_numer	-3:2	-3
+qq_denom	-3:2	2
+qq_is_unit	-3:2	True
+qq_revert	-3:2	-2/3
+qq_neg	-1:1	1
+qq_abs	-1:1	1
+qq_pos	-1:1	-1
+qq_canonical_unit	-1:1	-1
+qq_conjugate	-1:1	-1
+qq_is_zero	-1:1	False
+qq_is_one	-1:1	False
+qq_is_positive	-1:1	False
+qq_is_negative	-1:1	True
+qq_is_nonpositive	-1:1	True
+qq_is_nonnegative	-1:1	False
+qq_numer	-1:1	-1
+qq_denom	-1:1	1
+qq_is_unit	-1:1	True
+qq_revert	-1:1	-1
+qq_neg	0:1	0
+qq_abs	0:1	0
+qq_pos	0:1	0
+qq_canonical_unit	0:1	1
+qq_conjugate	0:1	0
+qq_is_zero	0:1	True
+qq_is_one	0:1	False
+qq_is_positive	0:1	False
+qq_is_negative	0:1	False
+qq_is_nonpositive	0:1	True
+qq_is_nonnegative	0:1	True
+qq_numer	0:1	0
+qq_denom	0:1	1
+qq_is_unit	0:1	False
+qq_neg	1:1	-1
+qq_abs	1:1	1
+qq_pos	1:1	1
+qq_canonical_unit	1:1	1
+qq_conjugate	1:1	1
+qq_is_zero	1:1	False
+qq_is_one	1:1	True
+qq_is_positive	1:1	True
+qq_is_negative	1:1	False
+qq_is_nonpositive	1:1	False
+qq_is_nonnegative	1:1	True
+qq_numer	1:1	1
+qq_denom	1:1	1
+qq_is_unit	1:1	True
+qq_revert	1:1	1
+qq_neg	2:3	-2/3
+qq_abs	2:3	2/3
+qq_pos	2:3	2/3
+qq_canonical_unit	2:3	1
+qq_conjugate	2:3	2/3
+qq_is_zero	2:3	False
+qq_is_one	2:3	False
+qq_is_positive	2:3	True
+qq_is_negative	2:3	False
+qq_is_nonpositive	2:3	False
+qq_is_nonnegative	2:3	True
+qq_numer	2:3	2
+qq_denom	2:3	3
+qq_is_unit	2:3	True
+qq_revert	2:3	3/2
+qq_gcd	2:3 4:9	2/9
+qq_lcm	2:3 4:9	4/3
+qq_gcdex	2:3 4:9	1/3,0,2/9
+qq_gcd	0:1 3:2	3/2
+qq_lcm	0:1 3:2	0
+qq_gcdex	0:1 3:2	0,1,3/2
+qq_gcd	1:2 0:1	1/2
+qq_lcm	1:2 0:1	0
+qq_gcdex	1:2 0:1	1,0,1/2
+qq_gcd	0:1 0:1	0
+qq_lcm	0:1 0:1	0
+qq_gcdex	0:1 0:1	0,1,0
+qq_gcd	-6:5 4:15	2/15
+qq_lcm	-6:5 4:15	12/5
+qq_gcdex	-6:5 4:15	-1/9,0,2/15
+qq_gcd	-2:3 -4:9	2/9
+qq_lcm	-2:3 -4:9	4/3
+qq_gcdex	-2:3 -4:9	-1/3,0,2/9
+qq_is_square	9:4	True
+qq_exsqrt	9:4	3/2
+qq_is_square	18:8	True
+qq_exsqrt	18:8	3/2
+qq_is_square	11:4	False
+qq_exsqrt	11:4	None
+qq_is_square	0:1	True
+qq_exsqrt	0:1	0
+qq_is_square	4:1	True
+qq_exsqrt	4:1	2
+qq_is_square	-16:9	False
+qq_exsqrt	-16:9	None
+qq_is_square	-9:-4	True
+qq_exsqrt	-9:-4	3/2
+qq_is_square	2:3	False
+qq_exsqrt	2:3	None
+qq_is_square	16:9	True
+qq_exsqrt	16:9	4/3

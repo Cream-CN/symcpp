@@ -6,6 +6,8 @@
 #include <limits>
 #include <new>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "symcpp/core/add.hpp"
@@ -24,10 +26,16 @@
 #include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
+#include "symcpp/polys/domains.hpp"
 
 struct sym_expr {
     symcpp::ExprPtr expr;
     explicit sym_expr(const symcpp::ExprPtr& e) : expr(e) {}
+};
+
+struct sym_domain {
+    const symcpp::polys::Domain* dom;
+    explicit sym_domain(const symcpp::polys::Domain* d) : dom(d) {}
 };
 
 namespace {
@@ -44,6 +52,8 @@ sym_status_t map_exception() {
     } catch (const std::length_error&) {
         return SYM_ERR_INVALID_ARGUMENT;
     } catch (const symcpp::BaseCoreError&) {
+        return SYM_ERR_DOMAIN;
+    } catch (const symcpp::polys::BasePolynomialError&) {
         return SYM_ERR_DOMAIN;
     } catch (...) {
         return SYM_ERR_INTERNAL;
@@ -123,6 +133,110 @@ int ntheory_bool_call(Fn fn) {
         set_status(map_exception());
         return -1;
     }
+}
+
+const sym_domain_t* zz_domain_handle() {
+    static const sym_domain handle(&symcpp::polys::ZZ);
+    return &handle;
+}
+
+const sym_domain_t* qq_domain_handle() {
+    static const sym_domain handle(&symcpp::polys::QQ);
+    return &handle;
+}
+
+const sym_domain_t* domain_handle_from(const symcpp::polys::Domain* dom) {
+    if (dom == &symcpp::polys::ZZ) return zz_domain_handle();
+    if (dom == &symcpp::polys::QQ) return qq_domain_handle();
+    return NULL;
+}
+
+template <typename Fn>
+long long domain_number_call(Fn fn) {
+    try {
+        long long value = fn();
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return 0;
+    }
+}
+
+template <typename Fn>
+int domain_bool_call(Fn fn) {
+    try {
+        int value = fn() ? 1 : 0;
+        set_status(SYM_OK);
+        return value;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+template <typename Fn>
+int domain_meta_bool(const sym_domain_t* dom, Fn fn) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    return domain_bool_call([dom, &fn]() { return fn(*dom->dom); });
+}
+
+void store_qq(sym_poly_qq_t* out, const symcpp::polys::PythonRational& value) {
+    out->numerator = value.numerator();
+    out->denominator = value.denominator();
+}
+
+template <typename Fn>
+int domain_qq_unary(const sym_poly_qq_t* a, sym_poly_qq_t* out, Fn fn) {
+    if (!a || !out) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        symcpp::polys::PythonRational result = fn(x);
+        store_qq(out, result);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+template <typename Fn>
+int domain_qq_binary(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                     sym_poly_qq_t* out, Fn fn) {
+    if (!a || !b || !out) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        symcpp::polys::PythonRational y(b->numerator, b->denominator);
+        symcpp::polys::PythonRational result = fn(x, y);
+        store_qq(out, result);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+template <typename Fn>
+int domain_qq_bool(const sym_poly_qq_t* a, Fn fn) {
+    if (!a) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    return domain_bool_call([a, &fn]() {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        return fn(x);
+    });
 }
 
 }  // namespace
@@ -1402,6 +1516,779 @@ long long sym_ntheory_digits(long long n, long long base, long long* out,
 int sym_ntheory_is_palindromic(long long n, long long base) {
     return ntheory_bool_call(
         [n, base]() { return symcpp::is_palindromic(n, base); });
+}
+
+const sym_domain_t* sym_domain_zz(void) { return zz_domain_handle(); }
+
+const sym_domain_t* sym_domain_qq(void) { return qq_domain_handle(); }
+
+const char* sym_domain_rep(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    set_status(SYM_OK);
+    return dom->dom->rep();
+}
+
+const char* sym_domain_class_name(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    set_status(SYM_OK);
+    return dom->dom->class_name();
+}
+
+const char* sym_domain_alias(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    set_status(SYM_OK);
+    return dom->dom->alias();
+}
+
+int sym_domain_is_ring(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_Ring();
+    });
+}
+
+int sym_domain_is_field(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_Field();
+    });
+}
+
+int sym_domain_is_zz(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_ZZ();
+    });
+}
+
+int sym_domain_is_qq(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_QQ();
+    });
+}
+
+int sym_domain_is_simple(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_Simple();
+    });
+}
+
+int sym_domain_is_pid(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_PID();
+    });
+}
+
+int sym_domain_is_numerical(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_Numerical();
+    });
+}
+
+int sym_domain_is_conjugate(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_ConjugateDomain();
+    });
+}
+
+int sym_domain_is_exact(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.is_Exact();
+    });
+}
+
+int sym_domain_has_assoc_ring(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.has_assoc_Ring();
+    });
+}
+
+int sym_domain_has_assoc_field(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.has_assoc_Field();
+    });
+}
+
+int sym_domain_has_characteristic_zero(const sym_domain_t* dom) {
+    return domain_meta_bool(dom, [](const symcpp::polys::Domain& d) {
+        return d.has_CharacteristicZero();
+    });
+}
+
+long long sym_domain_characteristic(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return 0;
+    }
+    return domain_number_call([dom]() { return dom->dom->characteristic(); });
+}
+
+const sym_domain_t* sym_domain_get_ring(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        const symcpp::polys::Domain* ring = dom->dom->get_ring();
+        const sym_domain_t* handle = domain_handle_from(ring);
+        if (!handle) {
+            set_status(SYM_ERR_NOT_IMPLEMENTED);
+            return NULL;
+        }
+        set_status(SYM_OK);
+        return handle;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+const sym_domain_t* sym_domain_get_field(const sym_domain_t* dom) {
+    if (!dom || !dom->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        const symcpp::polys::Domain* field = dom->dom->get_field();
+        const sym_domain_t* handle = domain_handle_from(field);
+        if (!handle) {
+            set_status(SYM_ERR_NOT_IMPLEMENTED);
+            return NULL;
+        }
+        set_status(SYM_OK);
+        return handle;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+const sym_domain_t* sym_domain_unify(const sym_domain_t* a,
+                                     const sym_domain_t* b) {
+    if (!a || !b || !a->dom || !b->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        const symcpp::polys::Domain* result = a->dom->unify(*b->dom);
+        const sym_domain_t* handle = domain_handle_from(result);
+        if (!handle) {
+            set_status(SYM_ERR_NOT_IMPLEMENTED);
+            return NULL;
+        }
+        set_status(SYM_OK);
+        return handle;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+int sym_domain_equal(const sym_domain_t* a, const sym_domain_t* b) {
+    if (!a || !b || !a->dom || !b->dom) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    set_status(SYM_OK);
+    return (*a->dom == *b->dom) ? 1 : 0;
+}
+
+int sym_domain_zz_from_expr(const sym_expr_t* expr, long long* out_value) {
+    if (!expr || !out_value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long value = symcpp::polys::ZZ.from_sympy(expr->expr);
+        *out_value = value;
+        set_status(SYM_OK);
+        return 1;
+    } catch (const symcpp::polys::CoercionFailed&) {
+        set_status(SYM_OK);
+        return 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+sym_expr_t* sym_domain_zz_to_expr(long long value) {
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::polys::ZZ.to_sympy(value));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+int sym_domain_qq_from_expr(const sym_expr_t* expr,
+                            sym_poly_qq_t* out_value) {
+    if (!expr || !out_value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational value =
+            symcpp::polys::QQ.from_sympy(expr->expr);
+        store_qq(out_value, value);
+        set_status(SYM_OK);
+        return 1;
+    } catch (const symcpp::polys::CoercionFailed&) {
+        set_status(SYM_OK);
+        return 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+sym_expr_t* sym_domain_qq_to_expr(const sym_poly_qq_t* value) {
+    if (!value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        symcpp::polys::PythonRational q(value->numerator, value->denominator);
+        sym_expr_t* result =
+            new sym_expr(symcpp::polys::QQ.to_sympy(q));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+long long sym_domain_zz_add(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.add(a, b);
+    });
+}
+
+long long sym_domain_zz_sub(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.sub(a, b);
+    });
+}
+
+long long sym_domain_zz_mul(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.mul(a, b);
+    });
+}
+
+long long sym_domain_zz_pow(long long a, long long exponent) {
+    return domain_number_call([a, exponent]() {
+        return symcpp::polys::ZZ.pow(a, exponent);
+    });
+}
+
+long long sym_domain_zz_neg(long long a) {
+    return domain_number_call([a]() { return symcpp::polys::ZZ.neg(a); });
+}
+
+long long sym_domain_zz_abs(long long a) {
+    return domain_number_call([a]() { return symcpp::polys::ZZ.abs(a); });
+}
+
+long long sym_domain_zz_quo(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.quo(a, b);
+    });
+}
+
+long long sym_domain_zz_rem(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.rem(a, b);
+    });
+}
+
+long long sym_domain_zz_exquo(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.exquo(a, b);
+    });
+}
+
+long long sym_domain_zz_invert(long long a, long long mod) {
+    return domain_number_call([a, mod]() {
+        return symcpp::polys::ZZ.invert(a, mod);
+    });
+}
+
+long long sym_domain_zz_revert(long long a) {
+    return domain_number_call([a]() { return symcpp::polys::ZZ.revert(a); });
+}
+
+long long sym_domain_zz_gcd(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.gcd(a, b);
+    });
+}
+
+long long sym_domain_zz_lcm(long long a, long long b) {
+    return domain_number_call([a, b]() {
+        return symcpp::polys::ZZ.lcm(a, b);
+    });
+}
+
+long long sym_domain_zz_sqrt(long long a) {
+    return domain_number_call([a]() { return symcpp::polys::ZZ.sqrt(a); });
+}
+
+long long sym_domain_zz_factorial(long long n) {
+    return domain_number_call([n]() {
+        return symcpp::polys::ZZ.factorial(n);
+    });
+}
+
+long long sym_domain_zz_canonical_unit(long long a) {
+    return domain_number_call([a]() {
+        return symcpp::polys::ZZ.canonical_unit(a);
+    });
+}
+
+int sym_domain_zz_is_unit(long long a) {
+    return domain_bool_call([a]() { return symcpp::polys::ZZ.is_unit(a); });
+}
+
+int sym_domain_zz_is_square(long long a) {
+    return domain_bool_call([a]() { return symcpp::polys::ZZ.is_square(a); });
+}
+
+int sym_domain_zz_exsqrt(long long a, long long* out_root) {
+    if (!out_root) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long root = 0;
+        bool ok = symcpp::polys::ZZ.exsqrt(a, root);
+        if (ok) *out_root = root;
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_zz_is_zero(long long a) {
+    return domain_bool_call([a]() { return symcpp::polys::ZZ.is_zero(a); });
+}
+
+int sym_domain_zz_is_one(long long a) {
+    return domain_bool_call([a]() { return symcpp::polys::ZZ.is_one(a); });
+}
+
+int sym_domain_zz_is_positive(long long a) {
+    return domain_bool_call([a]() {
+        return symcpp::polys::ZZ.is_positive(a);
+    });
+}
+
+int sym_domain_zz_is_negative(long long a) {
+    return domain_bool_call([a]() {
+        return symcpp::polys::ZZ.is_negative(a);
+    });
+}
+
+int sym_domain_zz_is_nonpositive(long long a) {
+    return domain_bool_call([a]() {
+        return symcpp::polys::ZZ.is_nonpositive(a);
+    });
+}
+
+int sym_domain_zz_is_nonnegative(long long a) {
+    return domain_bool_call([a]() {
+        return symcpp::polys::ZZ.is_nonnegative(a);
+    });
+}
+
+int sym_domain_zz_div(long long a, long long b, long long* out_q,
+                      long long* out_r) {
+    if (!out_q || !out_r) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        std::pair<long long, long long> result = symcpp::polys::ZZ.div(a, b);
+        *out_q = result.first;
+        *out_r = result.second;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_zz_gcdex(long long a, long long b, long long* out_s,
+                        long long* out_t, long long* out_g) {
+    if (!out_s || !out_t || !out_g) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long s = 0, t = 0, g = 0;
+        std::tie(s, t, g) = symcpp::polys::ZZ.gcdex(a, b);
+        *out_s = s;
+        *out_t = t;
+        *out_g = g;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_zz_half_gcdex(long long a, long long b, long long* out_s,
+                             long long* out_h) {
+    if (!out_s || !out_h) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        std::pair<long long, long long> result =
+            symcpp::polys::ZZ.half_gcdex(a, b);
+        *out_s = result.first;
+        *out_h = result.second;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_zz_cofactors(long long a, long long b, long long* out_g,
+                            long long* out_ca, long long* out_cb) {
+    if (!out_g || !out_ca || !out_cb) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        long long g = 0, ca = 0, cb = 0;
+        std::tie(g, ca, cb) = symcpp::polys::ZZ.cofactors(a, b);
+        *out_g = g;
+        *out_ca = ca;
+        *out_cb = cb;
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_zz_convert_from_qq(const sym_poly_qq_t* value,
+                                  long long* out_value) {
+    if (!value || !out_value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational q(value->numerator, value->denominator);
+        long long converted =
+            symcpp::polys::ZZ.convert_from(q, symcpp::polys::QQ);
+        *out_value = converted;
+        set_status(SYM_OK);
+        return 1;
+    } catch (const symcpp::polys::CoercionFailed&) {
+        set_status(SYM_OK);
+        return 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_qq_make(long long numerator, long long denominator,
+                       sym_poly_qq_t* out_value) {
+    if (!out_value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational value(numerator, denominator);
+        store_qq(out_value, value);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_qq_add(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.add(x, y);
+                            });
+}
+
+int sym_domain_qq_sub(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.sub(x, y);
+                            });
+}
+
+int sym_domain_qq_mul(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.mul(x, y);
+                            });
+}
+
+int sym_domain_qq_pow(const sym_poly_qq_t* a, long long exponent,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value, [exponent](
+                                            const symcpp::polys::PythonRational& x) {
+        return symcpp::polys::QQ.pow(x, exponent);
+    });
+}
+
+int sym_domain_qq_neg(const sym_poly_qq_t* a, sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value,
+                           [](const symcpp::polys::PythonRational& x) {
+                               return symcpp::polys::QQ.neg(x);
+                           });
+}
+
+int sym_domain_qq_abs(const sym_poly_qq_t* a, sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value,
+                           [](const symcpp::polys::PythonRational& x) {
+                               return symcpp::polys::QQ.abs(x);
+                           });
+}
+
+int sym_domain_qq_quo(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.quo(x, y);
+                            });
+}
+
+int sym_domain_qq_rem(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.rem(x, y);
+                            });
+}
+
+int sym_domain_qq_exquo(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                        sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.exquo(x, y);
+                            });
+}
+
+int sym_domain_qq_div(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_q, sym_poly_qq_t* out_r) {
+    if (!a || !b || !out_q || !out_r) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        symcpp::polys::PythonRational y(b->numerator, b->denominator);
+        std::pair<symcpp::polys::PythonRational,
+                  symcpp::polys::PythonRational> result =
+            symcpp::polys::QQ.div(x, y);
+        store_qq(out_q, result.first);
+        store_qq(out_r, result.second);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_qq_invert(const sym_poly_qq_t* a, const sym_poly_qq_t* mod,
+                         sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, mod, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.invert(x, y);
+                            });
+}
+
+int sym_domain_qq_revert(const sym_poly_qq_t* a, sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value,
+                           [](const symcpp::polys::PythonRational& x) {
+                               return symcpp::polys::QQ.revert(x);
+                           });
+}
+
+int sym_domain_qq_is_unit(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_unit(x);
+                          });
+}
+
+int sym_domain_qq_gcd(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.gcd(x, y);
+                            });
+}
+
+int sym_domain_qq_lcm(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value) {
+    return domain_qq_binary(a, b, out_value,
+                            [](const symcpp::polys::PythonRational& x,
+                               const symcpp::polys::PythonRational& y) {
+                                return symcpp::polys::QQ.lcm(x, y);
+                            });
+}
+
+int sym_domain_qq_gcdex(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                        sym_poly_qq_t* out_s, sym_poly_qq_t* out_t,
+                        sym_poly_qq_t* out_g) {
+    if (!a || !b || !out_s || !out_t || !out_g) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        symcpp::polys::PythonRational y(b->numerator, b->denominator);
+        symcpp::polys::PythonRational s, t, g;
+        std::tie(s, t, g) = symcpp::polys::QQ.gcdex(x, y);
+        store_qq(out_s, s);
+        store_qq(out_t, t);
+        store_qq(out_g, g);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_qq_canonical_unit(const sym_poly_qq_t* a,
+                                 sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value,
+                           [](const symcpp::polys::PythonRational& x) {
+                               return symcpp::polys::QQ.canonical_unit(x);
+                           });
+}
+
+int sym_domain_qq_conjugate(const sym_poly_qq_t* a,
+                            sym_poly_qq_t* out_value) {
+    return domain_qq_unary(a, out_value,
+                           [](const symcpp::polys::PythonRational& x) {
+                               return symcpp::polys::QQ.conjugate(x);
+                           });
+}
+
+int sym_domain_qq_is_square(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_square(x);
+                          });
+}
+
+int sym_domain_qq_exsqrt(const sym_poly_qq_t* a, sym_poly_qq_t* out_root) {
+    if (!a || !out_root) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational x(a->numerator, a->denominator);
+        symcpp::polys::PythonRational root;
+        bool ok = symcpp::polys::QQ.exsqrt(x, root);
+        if (ok) store_qq(out_root, root);
+        set_status(SYM_OK);
+        return ok ? 1 : 0;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
+}
+
+int sym_domain_qq_is_zero(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_zero(x);
+                          });
+}
+
+int sym_domain_qq_is_one(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_one(x);
+                          });
+}
+
+int sym_domain_qq_is_positive(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_positive(x);
+                          });
+}
+
+int sym_domain_qq_is_negative(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_negative(x);
+                          });
+}
+
+int sym_domain_qq_is_nonpositive(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_nonpositive(x);
+                          });
+}
+
+int sym_domain_qq_is_nonnegative(const sym_poly_qq_t* a) {
+    return domain_qq_bool(a,
+                          [](const symcpp::polys::PythonRational& x) {
+                              return symcpp::polys::QQ.is_nonnegative(x);
+                          });
+}
+
+int sym_domain_qq_convert_from_zz(long long value, sym_poly_qq_t* out_value) {
+    if (!out_value) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        symcpp::polys::PythonRational converted =
+            symcpp::polys::QQ.convert_from(value, symcpp::polys::ZZ);
+        store_qq(out_value, converted);
+        set_status(SYM_OK);
+        return 1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
+    }
 }
 
 void sym_expr_free(sym_expr_t* expr) { delete expr; }

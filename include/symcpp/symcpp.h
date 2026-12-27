@@ -251,6 +251,137 @@ long long sym_ntheory_digits(long long n, long long base, long long* out,
                              size_t capacity);
 int sym_ntheory_is_palindromic(long long n, long long base);
 
+/*
+ * Polynomial domains (sympy.polys.domains slice: ZZ, QQ).
+ *
+ * `sym_domain_t` handles are library-owned singletons; do not free them.
+ * QQ values are normalized numerator/denominator pairs (denominator > 0).
+ * Functions returning `int` use 1 = success/found/true, 0 = coercion
+ * failure, no result or false, and -1 = error with sym_last_status() set.
+ * Numeric-returning functions return 0 and set sym_last_status() != SYM_OK
+ * on failure (boolean predicates return -1 instead).
+ */
+typedef struct sym_domain sym_domain_t;
+typedef struct sym_poly_qq {
+    long long numerator;
+    long long denominator;
+} sym_poly_qq_t;
+
+const sym_domain_t* sym_domain_zz(void);
+const sym_domain_t* sym_domain_qq(void);
+const char* sym_domain_rep(const sym_domain_t* dom);
+const char* sym_domain_class_name(const sym_domain_t* dom);
+const char* sym_domain_alias(const sym_domain_t* dom);
+int sym_domain_is_ring(const sym_domain_t* dom);
+int sym_domain_is_field(const sym_domain_t* dom);
+int sym_domain_is_zz(const sym_domain_t* dom);
+int sym_domain_is_qq(const sym_domain_t* dom);
+int sym_domain_is_simple(const sym_domain_t* dom);
+int sym_domain_is_pid(const sym_domain_t* dom);
+int sym_domain_is_numerical(const sym_domain_t* dom);
+int sym_domain_is_conjugate(const sym_domain_t* dom);
+int sym_domain_is_exact(const sym_domain_t* dom);
+int sym_domain_has_assoc_ring(const sym_domain_t* dom);
+int sym_domain_has_assoc_field(const sym_domain_t* dom);
+int sym_domain_has_characteristic_zero(const sym_domain_t* dom);
+long long sym_domain_characteristic(const sym_domain_t* dom);
+const sym_domain_t* sym_domain_get_ring(const sym_domain_t* dom);
+const sym_domain_t* sym_domain_get_field(const sym_domain_t* dom);
+const sym_domain_t* sym_domain_unify(const sym_domain_t* a,
+                                     const sym_domain_t* b);
+int sym_domain_equal(const sym_domain_t* a, const sym_domain_t* b);
+
+/* from_expr: 1 = success, 0 = CoercionFailed, -1 = error. */
+int sym_domain_zz_from_expr(const sym_expr_t* expr, long long* out_value);
+sym_expr_t* sym_domain_zz_to_expr(long long value);
+int sym_domain_qq_from_expr(const sym_expr_t* expr,
+                            sym_poly_qq_t* out_value);
+sym_expr_t* sym_domain_qq_to_expr(const sym_poly_qq_t* value);
+
+/* ZZ arithmetic. */
+long long sym_domain_zz_add(long long a, long long b);
+long long sym_domain_zz_sub(long long a, long long b);
+long long sym_domain_zz_mul(long long a, long long b);
+long long sym_domain_zz_pow(long long a, long long exponent);
+long long sym_domain_zz_neg(long long a);
+long long sym_domain_zz_abs(long long a);
+long long sym_domain_zz_quo(long long a, long long b);
+long long sym_domain_zz_rem(long long a, long long b);
+long long sym_domain_zz_exquo(long long a, long long b);
+long long sym_domain_zz_invert(long long a, long long mod);
+long long sym_domain_zz_revert(long long a);
+long long sym_domain_zz_gcd(long long a, long long b);
+long long sym_domain_zz_lcm(long long a, long long b);
+long long sym_domain_zz_sqrt(long long a);
+long long sym_domain_zz_factorial(long long n);
+long long sym_domain_zz_canonical_unit(long long a);
+int sym_domain_zz_is_unit(long long a);
+int sym_domain_zz_is_square(long long a);
+int sym_domain_zz_exsqrt(long long a, long long* out_root);
+int sym_domain_zz_is_zero(long long a);
+int sym_domain_zz_is_one(long long a);
+int sym_domain_zz_is_positive(long long a);
+int sym_domain_zz_is_negative(long long a);
+int sym_domain_zz_is_nonpositive(long long a);
+int sym_domain_zz_is_nonnegative(long long a);
+int sym_domain_zz_div(long long a, long long b, long long* out_q,
+                      long long* out_r);
+int sym_domain_zz_gcdex(long long a, long long b, long long* out_s,
+                        long long* out_t, long long* out_g);
+int sym_domain_zz_half_gcdex(long long a, long long b, long long* out_s,
+                             long long* out_h);
+int sym_domain_zz_cofactors(long long a, long long b, long long* out_g,
+                            long long* out_ca, long long* out_cb);
+/* convert_from: 1 = success, 0 = CoercionFailed, -1 = error. */
+int sym_domain_zz_convert_from_qq(const sym_poly_qq_t* value,
+                                  long long* out_value);
+
+/* QQ arithmetic.  `out_*` may not alias inputs. */
+int sym_domain_qq_make(long long numerator, long long denominator,
+                       sym_poly_qq_t* out_value);
+int sym_domain_qq_add(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_sub(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_mul(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_pow(const sym_poly_qq_t* a, long long exponent,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_neg(const sym_poly_qq_t* a, sym_poly_qq_t* out_value);
+int sym_domain_qq_abs(const sym_poly_qq_t* a, sym_poly_qq_t* out_value);
+int sym_domain_qq_quo(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_rem(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_exquo(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                        sym_poly_qq_t* out_value);
+int sym_domain_qq_div(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_q, sym_poly_qq_t* out_r);
+int sym_domain_qq_invert(const sym_poly_qq_t* a, const sym_poly_qq_t* mod,
+                         sym_poly_qq_t* out_value);
+int sym_domain_qq_revert(const sym_poly_qq_t* a, sym_poly_qq_t* out_value);
+int sym_domain_qq_is_unit(const sym_poly_qq_t* a);
+int sym_domain_qq_gcd(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_lcm(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                      sym_poly_qq_t* out_value);
+int sym_domain_qq_gcdex(const sym_poly_qq_t* a, const sym_poly_qq_t* b,
+                        sym_poly_qq_t* out_s, sym_poly_qq_t* out_t,
+                        sym_poly_qq_t* out_g);
+int sym_domain_qq_canonical_unit(const sym_poly_qq_t* a,
+                                 sym_poly_qq_t* out_value);
+int sym_domain_qq_conjugate(const sym_poly_qq_t* a,
+                            sym_poly_qq_t* out_value);
+int sym_domain_qq_is_square(const sym_poly_qq_t* a);
+int sym_domain_qq_exsqrt(const sym_poly_qq_t* a, sym_poly_qq_t* out_root);
+int sym_domain_qq_is_zero(const sym_poly_qq_t* a);
+int sym_domain_qq_is_one(const sym_poly_qq_t* a);
+int sym_domain_qq_is_positive(const sym_poly_qq_t* a);
+int sym_domain_qq_is_negative(const sym_poly_qq_t* a);
+int sym_domain_qq_is_nonpositive(const sym_poly_qq_t* a);
+int sym_domain_qq_is_nonnegative(const sym_poly_qq_t* a);
+int sym_domain_qq_convert_from_zz(long long value, sym_poly_qq_t* out_value);
+
 void sym_expr_free(sym_expr_t* expr);
 
 #ifdef __cplusplus

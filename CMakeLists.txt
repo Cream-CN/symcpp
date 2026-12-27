@@ -43,6 +43,10 @@ set(SYMCPP_SOURCES
     src/ntheory/modular.cpp
     src/ntheory/residue_ntheory.cpp
     src/ntheory/digits.cpp
+    src/polys/domains/domain.cpp
+    src/polys/domains/pythonrational.cpp
+    src/polys/domains/integerring.cpp
+    src/polys/domains/rationalfield.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -155,6 +159,16 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_ntheory_api_test tests/ntheory/ntheory_api_test.cpp)
     target_link_libraries(symcpp_ntheory_api_test PRIVATE symcpp)
     add_test(NAME ntheory_api COMMAND symcpp_ntheory_api_test)
+
+    add_executable(symcpp_domains_runner tests/golden/domains_runner.cpp)
+    target_link_libraries(symcpp_domains_runner PRIVATE symcpp)
+    target_include_directories(symcpp_domains_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME domains_golden COMMAND symcpp_domains_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_domains.tsv")
+
+    add_executable(symcpp_domains_api_test tests/polys/domains_api_test.cpp)
+    target_link_libraries(symcpp_domains_api_test PRIVATE symcpp)
+    add_test(NAME domains_api COMMAND symcpp_domains_api_test)
 
     add_executable(symcpp_latex_runner tests/golden/latex_runner.cpp)
     target_link_libraries(symcpp_latex_runner PRIVATE symcpp)

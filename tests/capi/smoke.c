@@ -761,6 +761,79 @@ int main(void) {
         }
     }
 
+    /* Polynomial domains: ZZ and QQ. */
+    {
+        const sym_domain_t* zz = sym_domain_zz();
+        const sym_domain_t* qq = sym_domain_qq();
+        long long s = 0, t = 0, g = 0, root = 0, q_val = 0;
+        sym_poly_qq_t a, b, c, d;
+        if (!zz || !qq || strcmp(sym_domain_rep(zz), "ZZ") != 0 ||
+            strcmp(sym_domain_class_name(qq), "RationalField") != 0 ||
+            sym_domain_is_ring(zz) != 1 || sym_domain_is_field(zz) != 0 ||
+            sym_domain_is_field(qq) != 1 || sym_domain_is_zz(qq) != 0 ||
+            sym_domain_is_qq(qq) != 1 ||
+            sym_domain_characteristic(zz) != 0) {
+            fprintf(stderr, "domain metadata mismatch\n");
+            return 91;
+        }
+        if (sym_domain_get_ring(qq) != zz || sym_domain_get_field(zz) != qq ||
+            sym_domain_unify(zz, qq) != qq ||
+            sym_domain_equal(zz, qq) != 0 ||
+            sym_domain_equal(qq, qq) != 1) {
+            fprintf(stderr, "domain links/unify mismatch\n");
+            return 92;
+        }
+        if (sym_domain_zz_add(2, 3) != 5 ||
+            sym_domain_zz_quo(-7, 3) != -3 ||
+            sym_domain_zz_rem(-7, 3) != 2 ||
+            sym_domain_zz_gcdex(2, 3, &s, &t, &g) != 1 ||
+            s != -1 || t != 1 || g != 1 ||
+            sym_domain_zz_invert(2, 3) != 2 ||
+            sym_domain_zz_exsqrt(9, &root) != 1 || root != 3 ||
+            sym_domain_zz_is_square(-4) != 0) {
+            fprintf(stderr, "ZZ C ABI arithmetic mismatch\n");
+            return 93;
+        }
+        if (sym_domain_zz_exquo(5, 2) != 0 ||
+            sym_last_status() != SYM_ERR_DOMAIN ||
+            sym_domain_zz_add(9223372036854775807LL, 1) != 0 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "ZZ C ABI error status mismatch\n");
+            return 94;
+        }
+        if (sym_domain_qq_make(2, 3, &a) != 1 ||
+            sym_domain_qq_make(4, 9, &b) != 1 ||
+            sym_domain_qq_add(&a, &b, &c) != 1 ||
+            c.numerator != 10 || c.denominator != 9 ||
+            sym_domain_qq_exquo(&a, &b, &c) != 1 ||
+            c.numerator != 3 || c.denominator != 2 ||
+            sym_domain_qq_gcd(&a, &b, &c) != 1 ||
+            c.numerator != 2 || c.denominator != 9 ||
+            sym_domain_qq_make(9, 4, &a) != 1 ||
+            sym_domain_qq_exsqrt(&a, &c) != 1 ||
+            c.numerator != 3 || c.denominator != 2 ||
+            sym_domain_qq_convert_from_zz(-7, &c) != 1 ||
+            c.numerator != -7 || c.denominator != 1) {
+            fprintf(stderr, "QQ C ABI arithmetic mismatch\n");
+            return 95;
+        }
+        sym_expr_t* rational32 = sym_rational(3, 2);
+        if (!rational32 ||
+            sym_domain_zz_from_expr(rational32, &q_val) != 0 ||
+            sym_domain_qq_from_expr(rational32, &d) != 1 ||
+            d.numerator != 3 || d.denominator != 2 ||
+            sym_domain_zz_convert_from_qq(&d, &q_val) != 0) {
+            fprintf(stderr, "domain expr conversion mismatch\n");
+            return 96;
+        }
+        sym_expr_free(rational32);
+        if (sym_domain_qq_make(1, 0, &c) != -1 ||
+            sym_last_status() != SYM_ERR_DOMAIN) {
+            fprintf(stderr, "QQ zero denominator status mismatch\n");
+            return 97;
+        }
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

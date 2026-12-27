@@ -41,6 +41,7 @@
 | `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
 | `sympy/parsing/sympy_parser.py`、`sympy/core/sympify.py` | `include/symcpp/parsing/sympify.hpp` | `src/parsing/sympy_parser.cpp`、`src/parsing/sympify.cpp`、`src/parsing/sympy_global_names.hpp`（生成表） | 切片完成（Python 风格 tokenizer、12 个 token 变换、`parse_expr`、`sympify` 字符串/数值/ExprPtr 重载、C ABI 解析入口） |
 | `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
+| `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -267,6 +268,49 @@
     -1（错误）；数组接口传入 `out`/`capacity`，返回总元素数并填充前
     `min(capacity, count)` 项，`capacity == 0` 可查询数量；`factorint` 使用
     prime/exponent 双数组；C ABI 的 `sym_ntheory_digits` 不暴露带最小位数的重载。
+- `polys.domains` 当前切片（`sympy.polys.domains` 基础域与错误类型）：
+  - 公共类型：`Domain`/`TypedDomain<Er>`/`Ring<Er>`/`Field<Er>`、`DomainElement`、
+    `SimpleDomain`/`CharacteristicZero`/`ConjugateDomain`/`CompositeDomain` 标记与
+    基础类、`PythonRational`、`IntegerRing`（`ZZ`）、`RationalField`（`QQ`）以及
+    `symcpp::polys::polyerrors.hpp` 中的 `BasePolynomialError`/`ExactQuotientFailed`/
+    `CoercionFailed`/`NotInvertible`/`NotReversible`/`DomainError`/
+    `UnificationFailed` 等异常；根命名空间提供 `symcpp::ZZ`/`symcpp::QQ` 别名。
+  - `ZZ` 元素是 signed 64 位 `long long`，`QQ` 元素是归一化 `PythonRational`
+    （分子分母均为 signed 64 位、分母 > 0、gcd=1）。与冻结 SymPy 一致：整数除法
+    采用 Python 向下取整 `//` 与按除数符号取余 `%`；`gcd`/`lcm` 非负；`gcdex`
+    返回 `(s, t, g)` 且满足 `a*s + b*t == g`（复刻 `sympy.external.ntheory.gcdext`
+    的零值与符号规则）；`QQ.gcd/lcm/gcdex` 复刻 Field 的清分母算法；`ZZ.sqrt` 为
+    floor isqrt，`ZZ.exsqrt`/`QQ.exsqrt` 非完全平方返回 false（对应 SymPy `None`）；
+    `canonical_unit` 负数返回 -1、其余返回 1；`ZZ.from_sympy` 接受 Integer、分母为
+    1 的 Rational 与可精确表示整数的 Float，`QQ.from_sympy` 接受 Rational（含
+    Integer）并由 Float 的 mpf 精确二进制值转有理数。
+  - 存储边界：超出 signed 64 位范围（含 `LLONG_MIN` 取负/绝对值、加减乘、`pow`
+    溢出、`lcm` 溢出、`factorial(21)`、QQ 运算/幂溢出、分子分母不匹配 64 位）抛
+    `BaseCoreError`；非精确整除抛 `ExactQuotientFailed`（文案与上游一致，如
+    `"2 does not divide 5 in ZZ"`）；零因子/不可逆元素抛相应多项式异常。与上游
+    任意精度不同，本切片不会自动升格到大整数：例如 `ZZ.gcd(LLONG_MIN, 0)` 抛
+    `BaseCoreError`；QQ `Float` 值超出 64 位分子分母范围同样抛 `BaseCoreError`。
+  - `ZZ.pow` 只接受非负指数（SymPy 对负指数会得到 Python float，不属于域元素），
+    负指数抛 `DomainError`；`QQ.sqrt` 未实现（上游同样未实现；请用 `QQ.exsqrt`），
+    抛 `DomainError`；`Float` 非有限值未接入（Infinity/NaN 尚未移植），非有限输入
+    抛 `CoercionFailed` 或 `BaseCoreError`。
+  - 明确列为后续切片的域：有限域 `GF`/`FF`、实数/复数域 `RR`/`CC`、代数数域
+    `AlgebraicField`/`CyclotomicField`、高斯域 `ZZ_I`/`QQ_I`、多项式环/分式域
+    `PolynomialRing`/`FractionField`、符号域 `EX`/`EXRAW`、`inject`/`poly_ring`/
+    `frac_field`/`old_poly_ring` 等复合构造。`Domain` 已预留对应标志位并默认 false，
+    `CompositeDomain` 仅提供基础抽象接口，`unify` 当前只支持 ZZ/QQ。
+  - `tests/golden/gen_domains.py` 与 `tests/golden/domains_runner.cpp` 覆盖 golden
+    488 条；`tests/polys/domains_api_test.cpp` 覆盖 150 条 API/异常检查。云电脑
+    普通构建 CTest 24/24、ASan/UBSan 构建同样需通过；构建缓存与 `__pycache__`
+    在提交前清理。
+  - C ABI 新增 `sym_domain_*`（84 个声明，见 `symcpp.h`）：`sym_domain_t` 为库持有
+    的 ZZ/QQ 单例句柄；元数据/标志查询返回 1/0/-1；`sym_domain_zz_*` 与
+    `sym_domain_qq_*` 覆盖算术、除法、`gcdex`、平方根、符号谓词与表达式转换；
+    QQ 使用 `sym_poly_qq_t{numerator, denominator}` 归一化对；转换接口
+    （`*_from_expr`、`*_convert_from_*`）返回 1 成功、0 CoercionFailed、-1 错误；
+    数值接口失败返回 0 并设置 `sym_last_status()`；结构体/指针参数为空返回
+    `SYM_ERR_INVALID_ARGUMENT`。
+
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
     超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
@@ -318,6 +362,7 @@ python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 
 python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
 python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden_parsing.tsv（curated + 随机差分；默认模式/隐式/全部变换）
 python tests/golden/gen_ntheory.py --random 20 --seed 20261227  # 生成 golden_ntheory.tsv（curated + 随机差分）
+python tests/golden/gen_domains.py           # 生成 golden_domains.tsv（curated ZZ/QQ/PythonRational 差分）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
