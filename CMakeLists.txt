@@ -20,6 +20,10 @@ set(SYMCPP_SOURCES
     src/core/add.cpp
     src/core/mul.cpp
     src/core/power.cpp
+    src/core/assumptions.cpp
+    src/core/assumptions_handlers.cpp
+    src/core/assumptions_rules.cpp
+    src/core/numeric_sign.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
 )
@@ -48,6 +52,12 @@ if(SYMCPP_BUILD_TESTS)
     target_compile_definitions(symcpp_golden_runner PRIVATE
         SYMCPP_GOLDEN_FILE="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden.tsv")
     add_test(NAME golden COMMAND symcpp_golden_runner)
+
+    add_executable(symcpp_assumptions_runner tests/golden/assumptions_runner.cpp)
+    target_link_libraries(symcpp_assumptions_runner PRIVATE symcpp)
+    target_include_directories(symcpp_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME assumptions COMMAND symcpp_assumptions_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_assumptions.tsv")
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)

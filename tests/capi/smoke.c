@@ -92,6 +92,23 @@ int main(void) {
         return 7;
     }
 
+    /* Assumptions: 2 is a positive even integer, x is a plain symbol. */
+    if (sym_assumption(two, "positive") != 1 || sym_assumption(two, "even") != 1 ||
+        sym_assumption(two, "integer") != 1 || sym_assumption(two, "zero") != 0) {
+        fprintf(stderr, "assumption on Integer(2) mismatch\n");
+        return 11;
+    }
+    if (sym_assumption(x, "commutative") != 1 || sym_assumption(x, "number") != 0 ||
+        sym_assumption(x, "positive") != -1 || sym_last_status() != SYM_OK) {
+        fprintf(stderr, "assumption on Symbol('x') mismatch\n");
+        return 12;
+    }
+    if (sym_assumption(two, "no_such_fact") != -1 ||
+        sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+        fprintf(stderr, "expected invalid argument for unknown fact\n");
+        return 13;
+    }
+
     sym_expr_free(two);
     sym_expr_free(one);
     sym_expr_free(x);

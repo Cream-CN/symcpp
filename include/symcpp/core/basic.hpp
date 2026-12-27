@@ -57,11 +57,20 @@ public:
     // Canonical comparison, matching sympy Basic.compare().
     int compare(const Basic& other) const;
 
+    // Per-node memo of assumption answers, the C++ stand-in for the
+    // `_assumptions` cache sympy keeps on every instance.  Expressions are
+    // immutable, so an answer stays valid for the lifetime of the node.
+    // Entries are -1 (not computed), 0 (False), 1 (True) or 2 (None).
+    // Library-internal: only core/assumptions.cpp reads or writes it.
+    static const int kAssumptionSlots = 32;
+    signed char* assumption_cache() const { return assumption_cache_; }
+
 protected:
     explicit Basic(std::vector<ExprPtr> args);
 
 private:
     std::vector<ExprPtr> args_;
+    mutable signed char assumption_cache_[kAssumptionSlots];
 };
 
 // Base class for atoms (sympy.core.basic.Atom).

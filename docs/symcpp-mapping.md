@@ -31,6 +31,7 @@
 | `sympy/printing/repr.py` | `include/symcpp/printing/repr.hpp` | `src/printing/repr.cpp` | 切片完成 |
 | `sympy/core/sorting.py` | （内部） | `src/core/expr.cpp`（`detail::sort_key_cmp`） | 切片完成（default_sort_key） |
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
+| `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -45,6 +46,21 @@
   剩余合因子会作为一个因子保留（当前 golden 与补充随机差分用例均为小整数）。
 - `add.py` / `mul.py`：仅可交换表达式；非交换部分、Order 项、求值开关未覆盖。
 - 打印器：仅上述节点；`sstr` 为 `StrPrinter` 语义，`srepr` 为 `ReprPrinter` 语义。
+- `assumptions.py`：规则表（30 个 fact / 482 条 alpha / 37 条 beta / 480 条 prereq）
+  由 `tools/gen_assumptions.py` 从 `assumptions_generated.py` 离线生成，不在运行时
+  依赖 Python。`FactKB._tell` 在遇到冲突时保留先写入的值，不抛
+  `InconsistentAssumptions`（本移植不建模三值冲突检测）。
+- `assumptions.py`：`_ask` 的 prereq 展开顺序按规则表固定遍历，SymPy 用的是集合
+  迭代顺序；两者得到的闭包相同，只是枚举次序不同。
+- 数值节点（纯 Integer/Rational 构成的 Add/Mul/Pow）的符号由
+  `src/core/numeric_sign.cpp` 的 128 位定点有理区间算术给出，而不是 SymPy 的
+  `evalf(2)` + `pure_complex`：区间跨零、|指数| > 32、根次 > 16 时返回 Unknown。
+- `pow._eval_is_extended_real` / `_eval_is_imaginary` 的 `arg(base)` 只解析本切片能
+  精确命名的辐角（实数的 0/π、`±I`、以及它们的有理幂与乘积），其余仍返回 Unknown。
+- `exprtools._monotonic_sign`（`is_monotonic` 相关事实）未移植：在无假设符号域内
+  SymPy 对这些表达式一律返回 None，与当前行为等价。
+- Symbol 仍不支持假设关键字（`Symbol("x", positive=True)`），因此带假设的符号域
+  暂不可表达。
 
 ## 构建与测试
 
@@ -59,4 +75,6 @@ ctest --test-dir build --output-on-failure
 ```sh
 python tests/golden/gen_golden.py            # 由 cases.txt 重新生成 golden.tsv
 python tests/golden/gen_golden.py --random 150  # 追加随机差分用例到 cases.txt
+python tests/golden/gen_assumptions.py       # 重新生成 golden_assumptions.tsv
+python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
@@ -193,6 +194,27 @@ char* sym_srepr(const sym_expr_t* expr) {
     } catch (...) {
         set_status(map_exception());
         return NULL;
+    }
+}
+
+int sym_assumption(const sym_expr_t* expr, const char* fact) {
+    if (!expr || !fact) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    if (!symcpp::is_known_fact(fact)) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return -1;
+    }
+    try {
+        const symcpp::Tri value = symcpp::ask(expr->expr, fact);
+        set_status(SYM_OK);
+        if (value == symcpp::Tri_True) return 1;
+        if (value == symcpp::Tri_False) return 0;
+        return -1;
+    } catch (...) {
+        set_status(map_exception());
+        return -1;
     }
 }
 

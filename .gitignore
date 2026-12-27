@@ -92,3 +92,6 @@ sample.tex
 .hypothesis
 
 sympy-env/
+
+# SymC++ local artifacts
+/sympy/_version.py

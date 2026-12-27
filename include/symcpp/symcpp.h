@@ -43,6 +43,15 @@ char* sym_str(const sym_expr_t* expr);
 char* sym_srepr(const sym_expr_t* expr);
 void sym_string_free(char* s);
 
+/*
+ * Three-valued assumption query, mirroring `expr.is_<fact>`:
+ *   1 = True, 0 = False, -1 = unknown.
+ * `fact` is one of the names accepted by SymPy (`positive`, `integer`,
+ * `commutative`, ...). An unknown name returns -1 with
+ * SYM_ERR_INVALID_ARGUMENT in sym_last_status().
+ */
+int sym_assumption(const sym_expr_t* expr, const char* fact);
+
 void sym_expr_free(sym_expr_t* expr);
 
 #ifdef __cplusplus
