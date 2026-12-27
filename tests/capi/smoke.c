@@ -74,6 +74,16 @@ int main(void) {
         fprintf(stderr, "sqrt(-4) srepr mismatch: %s\n", rrepr ? rrepr : "(null)");
         return 10;
     }
+    char* rlatex = sym_latex(root);
+    if (!rlatex || strcmp(rlatex, "2 i") != 0) {
+        fprintf(stderr, "sqrt(-4) latex mismatch: %s\n", rlatex ? rlatex : "(null)");
+        return 71;
+    }
+    sym_string_free(rlatex);
+    if (sym_latex(NULL) != NULL || sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+        fprintf(stderr, "expected invalid argument for sym_latex(NULL)\n");
+        return 72;
+    }
     sym_string_free(is);
     sym_string_free(rstr);
     sym_string_free(rrepr);

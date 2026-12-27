@@ -123,6 +123,11 @@ bool mpf_ge(const Mpf& s, const Mpf& t);
 
 // Radix conversion (base 10 only).
 std::string to_str(const Mpf& s, long long dps, bool strip_zeros = true);
+// Same conversion with mpmath's optional min_fixed / max_fixed bounds
+// (used by LatexPrinter's "min"/"max" settings).
+std::string to_str(const Mpf& s, long long dps, bool strip_zeros,
+                   bool has_min_fixed, double min_fixed,
+                   bool has_max_fixed, double max_fixed);
 
 // ---- libelefun.py -----------------------------------------------------------
 

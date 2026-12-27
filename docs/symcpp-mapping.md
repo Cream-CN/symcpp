@@ -31,6 +31,7 @@
 | `sympy/core/power.py` | `include/symcpp/core/power.hpp` | `src/core/power.cpp` | 切片完成（含 _eval_power / _eval_expand_power_base） |
 | `sympy/printing/str.py`、`precedence.py` | `include/symcpp/printing/str.hpp` | `src/printing/str.cpp` | 切片完成 |
 | `sympy/printing/repr.py` | `include/symcpp/printing/repr.hpp` | `src/printing/repr.cpp` | 切片完成 |
+| `sympy/printing/latex.py`、`precedence.py`（LaTeX 切线）、`conventions.py`（super/subscript） | `include/symcpp/printing/latex.hpp`（`LatexSettings`、`LatexPrinter`、`latex`） | `src/printing/latex.cpp` | 切片完成（当前已实现的数值/符号/Add/Mul/Pow/exp/log/阶乘组合/布尔节点；含 mode、mul_symbol、根号/分数折叠、希腊字母与修饰符、super/subscript、min/max 等设置） |
 | `sympy/core/sorting.py` | （内部） | `src/core/expr.cpp`（`detail::sort_key_cmp`） | 切片完成（default_sort_key） |
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
 | `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`；含 Exp1/Pi 种子与 exp/log 假设处理器） |
@@ -54,7 +55,8 @@
 - `mul.py` 中的 `Integer._eval_power` 因子分解使用 32768 以内试除；超出范围的
   剩余合因子会作为一个因子保留（当前 golden 与补充随机差分用例均为小整数）。
 - `add.py` / `mul.py`：仅可交换表达式；非交换部分、Order 项、求值开关未覆盖。
-- 打印器：仅上述节点；`sstr` 为 `StrPrinter` 语义，`srepr` 为 `ReprPrinter` 语义。
+- 打印器：仅上述节点；`sstr` 为 `StrPrinter` 语义，`srepr` 为 `ReprPrinter` 语义，
+  `latex` 为 `LatexPrinter` 语义（当前节点切线见 `printing.latex` 条目）。
 - `assumptions.py`：规则表（30 个 fact / 482 条 alpha / 37 条 beta / 480 条 prereq）
   由 `tools/gen_assumptions.py` 从 `assumptions_generated.py` 离线生成，不在运行时
   依赖 Python。`FactKB._tell` 在遇到冲突时保留先写入的值，不抛
@@ -116,6 +118,29 @@
     有理 `factorial` 用 Gamma 区间符号，`rf`/`ff` 用 Gamma 比值符号；复数结果返回 None。
 - C ABI 新增 `sym_zoo`、`sym_factorial`、`sym_subfactorial`、`sym_factorial2`、
   `sym_rising_factorial`、`sym_falling_factorial`、`sym_binomial`。
+- `printing.latex` 当前是核心节点切线：覆盖已实现的 Integer/Rational/Float、Symbol、
+  I/E/pi/zoo、Add/Mul/Pow、exp/log、factorial/subfactorial/factorial2/rf/ff/binomial、
+  BooleanTrue/False/And/Or/Not/Xor/Implies/Equivalent/ITE，以及上游 `LatexPrinter`
+  影响这些节点的设置（`mode`、`itex`、`fold_short_frac`、`fold_frac_powers`、
+  `root_notation`、`ln_notation`、`mul_symbol`、`imaginary_unit`、
+  `decimal_separator`、`parenthesize_super`、`full_prec`、`min`/`max`、
+  `long_frac_ratio`、`symbol_names`、`disable_split_super_sub`、`order`）。
+  切片边界：
+  - `symbol_names` 在 C++ 中用 `std::map<std::string, std::string>` 按
+    `Symbol.name()` 索引（上游是 `{Symbol: str}` 字典）；命中时直接输出原样 LaTeX。
+  - `order="old"` 的 `_compare_pretty` 仅移植了有理数值比较 + `Basic.compare`
+    排序，未完整移植上游 wildcard `p1*p2**p3` 规则；默认排序与 `order="none"`
+    已逐字节比对通过。
+  - `inv_trig_style`、`diff_operator`、`fold_func_brackets` 在设置结构中保留以保持
+    参数表一致，但三角/反三角/导数等节点尚未移植，当前节点不触发这些分支。
+  - 上游 `fraction(expr, exact=True)` 中 `Mul(..., evaluate=False)` 与
+    `Pow(..., evaluate=False)` 的打印形状在打印器内部用 `Mul::from_canonical_args`
+    / `Pow::from_canonical_args` 保留；公共表达式构造仍走规范化求值。
+  - 通用 `_print_Function` 派发（函数类 `_print_<name>` 查表、三角/双曲/逆三角风格、
+    `\operatorname` 函数名表）随三角函数等 Function 切片一起补齐；当前未识别的节点
+    走 `_print_Basic` 的 `\operatorname{类名}\left(...\right)` 回退（如 ITE）。
+  - C ABI 新增 `sym_latex(expr)`（默认 `LatexSettings`，等价于 `latex(expr)`）；
+    其余设置通过 C++ `LatexSettings` 传入。
 - `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
   `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
   `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
@@ -153,5 +178,6 @@ python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条�
 python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden_boolalg.tsv（curated + 随机差分）
 python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 golden_elementary*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
+python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```

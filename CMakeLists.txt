@@ -34,6 +34,7 @@ set(SYMCPP_SOURCES
     src/logic/boolalg.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
+    src/printing/latex.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -126,6 +127,19 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_combinatorial_api_test tests/combinatorial/combinatorial_api_test.cpp)
     target_link_libraries(symcpp_combinatorial_api_test PRIVATE symcpp)
     add_test(NAME combinatorial_api COMMAND symcpp_combinatorial_api_test)
+
+    add_executable(symcpp_latex_runner tests/golden/latex_runner.cpp)
+    target_link_libraries(symcpp_latex_runner PRIVATE symcpp)
+    target_include_directories(symcpp_latex_runner PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden)
+    add_test(NAME latex_golden COMMAND symcpp_latex_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_latex.tsv")
+    add_test(NAME latex_settings_golden COMMAND symcpp_latex_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_latex_settings.tsv")
+
+    add_executable(symcpp_latex_api_test tests/printing/latex_api_test.cpp)
+    target_link_libraries(symcpp_latex_api_test PRIVATE symcpp)
+    add_test(NAME latex_api COMMAND symcpp_latex_api_test)
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)

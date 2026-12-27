@@ -148,6 +148,7 @@ sym_expr_t* sym_bool_monomial(long long value, const sym_expr_t* const* variable
 /* Printers. Returned strings are owned by the caller: free with sym_string_free. */
 char* sym_str(const sym_expr_t* expr);
 char* sym_srepr(const sym_expr_t* expr);
+char* sym_latex(const sym_expr_t* expr);
 void sym_string_free(char* s);
 
 /*

@@ -810,6 +810,12 @@ std::string round_digits10(bool negative, const std::string& digits_in, long lon
 }  // namespace
 
 std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
+    return to_str(s, dps, strip_zeros, false, 0.0, false, 0.0);
+}
+
+std::string to_str(const Mpf& s, long long dps, bool strip_zeros,
+                   bool has_min_fixed, double min_fixed,
+                   bool has_max_fixed, double max_fixed) {
     if (s.man == 0) {
         if (mpf_eq(s, fzero())) {
             if (dps != 0) return "0.0";
@@ -820,8 +826,12 @@ std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
         if (mpf_eq(s, fnan())) return "nan";
         throw std::domain_error("invalid mpf");
     }
-    const long long min_fixed = std::min(-(dps / 3), -5LL);
-    const long long max_fixed = dps;
+    const double min_fixed_eff = has_min_fixed
+        ? min_fixed
+        : static_cast<double>(std::min(-(dps / 3), -5LL));
+    const double max_fixed_eff = has_max_fixed
+        ? max_fixed
+        : static_cast<double>(dps);
 
     char sign = '\0';
     std::string digits;
@@ -840,7 +850,8 @@ std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
     exponent += exp_add;
 
     long long split = 1;
-    if (min_fixed < exponent && exponent < max_fixed) {
+    if (min_fixed_eff < static_cast<double>(exponent) &&
+        static_cast<double>(exponent) < max_fixed_eff) {
         if (exponent < 0) {
             digits = std::string(static_cast<std::size_t>(-exponent), '0') + digits;
             split = 1;

@@ -19,6 +19,7 @@
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
+#include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
 
@@ -386,6 +387,21 @@ char* sym_srepr(const sym_expr_t* expr) {
     }
     try {
         char* out = dup_string(symcpp::printing::srepr(expr->expr));
+        set_status(out ? SYM_OK : SYM_ERR_OUT_OF_MEMORY);
+        return out;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+char* sym_latex(const sym_expr_t* expr) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        char* out = dup_string(symcpp::printing::latex(expr->expr));
         set_status(out ? SYM_OK : SYM_ERR_OUT_OF_MEMORY);
         return out;
     } catch (...) {
