@@ -12,6 +12,7 @@
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "symcpp/functions/elementary/exponential.hpp"
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
@@ -721,6 +722,17 @@ ExprPtr eval_power_add(const ExprPtr& base, const ExprPtr& expt) {
 }
 
 ExprPtr eval_power_dispatch(const ExprPtr& base, const ExprPtr& exp) {
+    if (base->is_Exp1()) {
+        return symcpp::exp::make(exp);
+    }
+    if (base->is_Exp()) {
+        const ExprPtr& inner = static_cast<const symcpp::exp&>(*base).arg();
+        if (exp->is_Integer() ||
+            detail::ask_fact(*inner, detail::fact_ids().extended_real) == Tri_True) {
+            return symcpp::exp::make(mul(std::vector<ExprPtr>{inner, exp}));
+        }
+        return ExprPtr();
+    }
     if (base->is_Float()) {
         return eval_power_float(base, exp);
     }

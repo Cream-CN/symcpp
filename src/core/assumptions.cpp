@@ -273,6 +273,34 @@ void seed_kb(FactKB& kb, const Basic& expr) {
             seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
             return;
         }
+        case NodeKind_Exp1:
+        case NodeKind_Pi: {
+            // NumberSymbol class attributes: real/positive/irrational/
+            // transcendental; the inference rules fill in the rest.
+            const Seed seeds[] = {{f.commutative, Tri_True},
+                                  {f.complex, Tri_True},
+                                  {f.real, Tri_True},
+                                  {f.extended_real, Tri_True},
+                                  {f.finite, Tri_True},
+                                  {f.positive, Tri_True},
+                                  {f.nonzero, Tri_True},
+                                  {f.zero, Tri_False},
+                                  {f.negative, Tri_False},
+                                  {f.irrational, Tri_True},
+                                  {f.transcendental, Tri_True},
+                                  {f.algebraic, Tri_False},
+                                  {f.rational, Tri_False},
+                                  {f.integer, Tri_False},
+                                  {f.noninteger, Tri_True}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
+        case NodeKind_Exp:
+        case NodeKind_Log: {
+            const Seed seeds[] = {{f.commutative, Tri_True}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
         case NodeKind_Add:
         case NodeKind_Mul:
         case NodeKind_And:
@@ -303,6 +331,137 @@ void seed_kb(FactKB& kb, const Basic& expr) {
     }
 }
 
+namespace {
+
+// True when arg is a rational multiple of pi (including pi itself) and the
+// other factors are exact numbers; matches `(arg/pi).is_rational` for the
+// shapes produced by this slice.
+bool arg_is_rational_pi(const ExprPtr& arg) {
+    if (arg->is_Pi()) return true;
+    if (!arg->is_Mul()) return false;
+    int n_pi = 0;
+    const std::vector<ExprPtr>& args = arg->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i]->is_Pi()) {
+            ++n_pi;
+        } else if (!args[i]->is_Rational()) {
+            return false;
+        }
+    }
+    return n_pi == 1;
+}
+
+// True when arg is a rational multiple of pi*I, matching
+// `(arg/(pi*I)).is_rational` in exp._eval_is_algebraic.
+bool arg_is_rational_pi_i(const ExprPtr& arg) {
+    if (!arg->is_Mul()) return false;
+    int n_pi = 0;
+    int n_i = 0;
+    const std::vector<ExprPtr>& args = arg->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i]->is_Pi()) {
+            ++n_pi;
+        } else if (args[i]->is_ImaginaryUnit()) {
+            ++n_i;
+        } else if (!args[i]->is_Rational()) {
+            return false;
+        }
+    }
+    return n_pi == 1 && n_i == 1;
+}
+
+Tri handler_exp_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& arg = expr.args()[0];
+    if (fact == f.zero) {
+        // exp class override: self.exp is S.NegativeInfinity -> False here.
+        return Tri_False;
+    }
+    if (fact == f.finite) {
+        if (ask_fact(*arg, f.finite) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_real) {
+        const Tri er = ask_fact(*arg, f.extended_real);
+        if (er == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.imaginary) == Tri_True) return Tri_False;
+        return er;
+    }
+    if (fact == f.extended_positive) {
+        if (ask_fact(*arg, f.extended_real) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.rational) {
+        const Tri z = ask_fact(*arg, f.zero);
+        if (z == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.rational) == Tri_True && z == Tri_False) return Tri_False;
+        return Tri_Unknown;
+    }
+    if (fact == f.algebraic) {
+        if (arg_is_rational_pi_i(arg)) return Tri_True;
+        if (ask_fact(*arg, f.zero) == Tri_False) {
+            if (ask_fact(*arg, f.algebraic) == Tri_True) return Tri_False;
+            if (arg_is_rational_pi(arg)) return Tri_False;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.complex) {
+        if (ask_fact(*arg, f.complex) == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.extended_negative) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+Tri handler_log_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& arg = expr.args()[0];
+    const ExprPtr shifted = Add::make(
+        std::vector<ExprPtr>{negative_one(), arg});
+    if (fact == f.rational) {
+        const Tri z = ask_fact(*shifted, f.zero);
+        if (z == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.rational) == Tri_True && z == Tri_False) return Tri_False;
+        return Tri_Unknown;
+    }
+    if (fact == f.algebraic) {
+        if (ask_fact(*shifted, f.zero) == Tri_False &&
+            ask_fact(*arg, f.algebraic) == Tri_True) {
+            return Tri_False;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_real) {
+        return ask_fact(*arg, f.extended_positive);
+    }
+    if (fact == f.complex) {
+        if (ask_fact(*arg, f.complex) == Tri_True &&
+            ask_fact(*arg, f.zero) == Tri_False) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.finite) {
+        if (ask_fact(*arg, f.finite) == Tri_True &&
+            ask_fact(*arg, f.zero) == Tri_False) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_positive) {
+        return ask_fact(*shifted, f.extended_positive);
+    }
+    if (fact == f.zero) {
+        return ask_fact(*shifted, f.zero);
+    }
+    if (fact == f.extended_nonnegative) {
+        return ask_fact(*shifted, f.extended_nonnegative);
+    }
+    return Tri_Unknown;
+}
+
+}  // namespace
+
 Tri eval_handler(const Basic& expr, int fact) {
     switch (expr.kind()) {
         case NodeKind_Integer:
@@ -321,6 +480,12 @@ Tri eval_handler(const Basic& expr, int fact) {
             return handler_mul(expr, fact);
         case NodeKind_Pow:
             return handler_pow(expr, fact);
+        case NodeKind_Exp:
+            return handler_exp_expr(expr, fact);
+        case NodeKind_Log:
+            return handler_log_expr(expr, fact);
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
         case NodeKind_BooleanTrue:
@@ -426,7 +591,11 @@ bool expr_is_number(const Basic& expr) {
         case NodeKind_Rational:
         case NodeKind_Float:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
             return true;
+        case NodeKind_Exp:
+        case NodeKind_Log:
         case NodeKind_Add:
         case NodeKind_Mul:
         case NodeKind_Pow: {

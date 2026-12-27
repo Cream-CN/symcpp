@@ -452,6 +452,53 @@ int main(void) {
             }
         }
 
+        {
+            sym_expr_t* e = sym_exp1();
+            sym_expr_t* p = sym_pi();
+            sym_expr_t* iunit = sym_imaginary_unit();
+            const sym_expr_t* pi_i_args[2];
+            sym_expr_t* pi_i;
+            sym_expr_t* ex;
+            sym_expr_t* lg;
+            sym_expr_t* eval_e;
+            char* es;
+            pi_i_args[0] = p;
+            pi_i_args[1] = iunit;
+            pi_i = sym_mul(pi_i_args, 2);
+            ex = sym_exp(pi_i);
+            lg = sym_log(e);
+            eval_e = sym_evalf(e, 15);
+            es = ex ? sym_str(ex) : NULL;
+            if (!e || !p || !pi_i || !ex || !es || strcmp(es, "-1") != 0) {
+                fprintf(stderr, "sym_exp(I*pi) mismatch: %s\n", es ? es : "(null)");
+                return 57;
+            }
+            sym_string_free(es);
+            es = lg ? sym_str(lg) : NULL;
+            if (!lg || !es || strcmp(es, "1") != 0) {
+                fprintf(stderr, "sym_log(E) mismatch: %s\n", es ? es : "(null)");
+                return 58;
+            }
+            sym_string_free(es);
+            es = eval_e ? sym_str(eval_e) : NULL;
+            if (!eval_e || !es || strcmp(es, "2.71828182845905") != 0) {
+                fprintf(stderr, "sym_evalf(E) mismatch: %s\n", es ? es : "(null)");
+                return 59;
+            }
+            sym_string_free(es);
+            if (sym_log(NULL) != NULL ||
+                sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+                fprintf(stderr, "sym_log(NULL) should be invalid\n");
+                return 60;
+            }
+            sym_expr_free(eval_e);
+            sym_expr_free(lg);
+            sym_expr_free(ex);
+            sym_expr_free(pi_i);
+            sym_expr_free(iunit);
+            sym_expr_free(p);
+            sym_expr_free(e);
+        }
         sym_expr_free(asx);
         sym_expr_free(anf_not);
         sym_expr_free(nnf_impl);

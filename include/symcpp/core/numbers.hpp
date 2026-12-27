@@ -148,11 +148,41 @@ private:
     friend ExprPtr imaginary_unit();
 };
 
-// Cached constants (Integer(0), Integer(1), Integer(-1), I).
+// Exp1 (sympy.core.numbers.Exp1), the singleton E.
+class Exp1 : public Atom {
+public:
+    NodeKind kind() const override { return NodeKind_Exp1; }
+    const char* type_name() const override { return "Exp1"; }
+
+    std::size_t hash() const override;
+    bool equals(const Basic& other) const override;
+
+private:
+    Exp1();
+    friend ExprPtr exp1();
+};
+
+// Pi (sympy.core.numbers.Pi), the singleton pi.
+class Pi : public Atom {
+public:
+    NodeKind kind() const override { return NodeKind_Pi; }
+    const char* type_name() const override { return "Pi"; }
+
+    std::size_t hash() const override;
+    bool equals(const Basic& other) const override;
+
+private:
+    Pi();
+    friend ExprPtr pi();
+};
+
+// Cached constants (Integer(0), Integer(1), Integer(-1), I, E, pi).
 ExprPtr zero();
 ExprPtr one();
 ExprPtr negative_one();
 ExprPtr imaginary_unit();
+ExprPtr exp1();
+ExprPtr pi();
 
 }  // namespace symcpp
 

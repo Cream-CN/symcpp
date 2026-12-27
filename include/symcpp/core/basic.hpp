@@ -28,7 +28,11 @@ enum NodeKind {
     NodeKind_Xor = 14,
     NodeKind_Implies = 15,
     NodeKind_Equivalent = 16,
-    NodeKind_ITE = 17
+    NodeKind_ITE = 17,
+    NodeKind_Exp1 = 18,
+    NodeKind_Pi = 19,
+    NodeKind_Exp = 20,
+    NodeKind_Log = 21
 };
 
 class Basic;
@@ -68,6 +72,10 @@ public:
     bool is_Implies() const { return kind() == NodeKind_Implies; }
     bool is_Equivalent() const { return kind() == NodeKind_Equivalent; }
     bool is_ITE() const { return kind() == NodeKind_ITE; }
+    bool is_Exp1() const { return kind() == NodeKind_Exp1; }
+    bool is_Pi() const { return kind() == NodeKind_Pi; }
+    bool is_Exp() const { return kind() == NodeKind_Exp; }
+    bool is_Log() const { return kind() == NodeKind_Log; }
 
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }

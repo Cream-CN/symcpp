@@ -19,6 +19,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
 
 namespace golden {
@@ -136,6 +137,14 @@ inline symcpp::ExprPtr eval(const Node& n) {
         if (nargs != 0) throw std::runtime_error("(I) expects no args");
         return symcpp::imaginary_unit();
     }
+    if (op == "E") {
+        if (nargs != 0) throw std::runtime_error("(E) expects no args");
+        return symcpp::exp1();
+    }
+    if (op == "pi") {
+        if (nargs != 0) throw std::runtime_error("(pi) expects no args");
+        return symcpp::pi();
+    }
     if (op == "evalf" || op == "evalf-chop" || op == "evalf-strict") {
         if (nargs < 1 || nargs > 3 || !n.kids[1].is_list)
             throw std::runtime_error("(evalf EXPR [N [MAXN]]) expects an expression");
@@ -167,6 +176,14 @@ inline symcpp::ExprPtr eval(const Node& n) {
     if (op == "sub") {
         if (args.size() != 2) throw std::runtime_error("(sub A B) expects 2 args");
         return symcpp::sub(args[0], args[1]);
+    }
+    if (op == "exp") {
+        if (args.size() != 1) throw std::runtime_error("(exp A) expects 1 arg");
+        return symcpp::exp::make(args[0]);
+    }
+    if (op == "log") {
+        if (args.size() != 1) throw std::runtime_error("(log A) expects 1 arg");
+        return symcpp::log::make(args[0]);
     }
     if (op == "true") {
         if (!args.empty()) throw std::runtime_error("(true) expects no args");

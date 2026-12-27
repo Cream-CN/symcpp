@@ -30,6 +30,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/printing/str.hpp"
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
@@ -863,6 +864,73 @@ EvalRes evalf_pow(const ExprPtr& v, long long prec, EvalOptions& options) {
                    OptMpf(), target_prec, kAccNone);
 }
 
+// evalf.py evalf_exp: the Pure-exponential shortcut of evalf_pow (identical
+// to evalf_pow(Pow(S.Exp1, arg, evaluate=False), prec, options)).
+EvalRes evalf_exp(const ExprPtr& v, long long prec, EvalOptions& options) {
+    const long long target_prec = prec;
+    const ExprPtr& arg = v->args()[0];
+    prec += 10;
+    EvalRes result = evalf_impl(arg, prec, options);
+    OptMpf yre = result.re;
+    OptMpf yim = result.im;
+    long long yim_acc = result.im_acc;
+    if (!yre.has && !yim.has) {
+        return EvalRes(some_mpf(fone()), OptMpf(), prec, kAccNone);
+    }
+    const long long ysize = fastlog(yre);
+    if (ysize > 5) {
+        prec += ysize;
+        result = evalf_impl(arg, prec, options);
+        yre = result.re;
+        yim = result.im;
+        yim_acc = result.im_acc;
+    }
+    if (yim.has && yim_acc != kAccNone && yim_acc < 2) {
+        if (as_real_imag_im_is_zero(arg)) yim = OptMpf();
+    }
+    if (!yre.has && !yim.has) {
+        return EvalRes(some_mpf(fone()), OptMpf(), target_prec, kAccNone);
+    }
+    if (yim.has) {
+        const Mpc z = detail::mpc_exp(
+            Mpc{yre.has ? yre.v : detail::fzero(), yim.v}, prec);
+        return finalize_complex(z.re, z.im, target_prec);
+    }
+    // evalf.py: mpf_exp(yre, target_prec) uses mpmath's default round_fast.
+    return EvalRes(some_mpf(detail::mpf_exp(yre.has ? yre.v : detail::fzero(),
+                                            target_prec)),
+                   OptMpf(), target_prec, kAccNone);
+}
+
+// evalf.py evalf_log (single-argument log).
+EvalRes evalf_log(const ExprPtr& v, long long prec, EvalOptions& options) {
+    const ExprPtr& arg = v->args()[0];
+    const long long workprec = prec + 10;
+    const EvalRes result = evalf_impl(arg, workprec, options);
+    OptMpf xre = result.re;
+    OptMpf xim = result.im;
+    if (xim.has) {
+        const Mpc z{xre.has ? xre.v : detail::fzero(), xim.v};
+        const Mpf mag = detail::mpc_abs(z, workprec, RoundNearest);
+        const Mpf re = detail::mpf_ln(mag, prec, RoundNearest);
+        const Mpf im = detail::mpf_atan2(xim.v, xre.has ? xre.v : detail::fzero(),
+                                         prec);
+        return EvalRes(some_mpf(re), some_mpf(im), prec, prec);
+    }
+    if (!xre.has) {
+        // log(0) would produce ComplexInfinity upstream, not modelled here.
+        throw BaseCoreError(
+            "evalf: log(0) yields ComplexInfinity, which is not supported in this slice");
+    }
+    const bool imaginary_term = detail::mpf_cmp(xre.v, detail::fzero()) < 0;
+    const Mpf re = detail::mpf_ln(detail::mpf_abs(xre.v), prec, RoundNearest);
+    if (imaginary_term) {
+        return EvalRes(some_mpf(re), some_mpf(detail::mpf_pi(prec)),
+                       prec, prec);
+    }
+    return EvalRes(some_mpf(re), OptMpf(), prec, kAccNone);
+}
+
 // ---------------------------------------------------------------------------
 // _eval_evalf chain (operations.py / mul.py / power.py / numbers.py)
 // ---------------------------------------------------------------------------
@@ -1548,6 +1616,10 @@ ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
     switch (x->kind()) {
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_Exp:
+        case NodeKind_Log:
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_And:
@@ -1658,6 +1730,22 @@ EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
             break;
         case NodeKind_Pow:
             r = evalf_pow(x, prec, options);
+            break;
+        case NodeKind_Exp1:
+            // evalf_table Exp1: (mpf_e(prec), None, prec, None)
+            r = EvalRes(some_mpf(detail::mpf_e(prec)), OptMpf(),
+                        prec, kAccNone);
+            break;
+        case NodeKind_Pi:
+            // evalf_table Pi: (mpf_pi(prec), None, prec, None)
+            r = EvalRes(some_mpf(detail::mpf_pi(prec)), OptMpf(),
+                        prec, kAccNone);
+            break;
+        case NodeKind_Exp:
+            r = evalf_exp(x, prec, options);
+            break;
+        case NodeKind_Log:
+            r = evalf_log(x, prec, options);
             break;
         case NodeKind_Symbol:
         default:

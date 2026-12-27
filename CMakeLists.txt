@@ -29,6 +29,7 @@ set(SYMCPP_SOURCES
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
     src/core/numeric_sign.cpp
+    src/functions/elementary/exponential.cpp
     src/logic/boolalg.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
@@ -80,6 +81,28 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_boolalg_api_test tests/boolalg/boolalg_api_test.cpp)
     target_link_libraries(symcpp_boolalg_api_test PRIVATE symcpp)
     add_test(NAME boolalg_api COMMAND symcpp_boolalg_api_test)
+
+    add_executable(symcpp_elementary_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_elementary_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_golden COMMAND symcpp_elementary_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary.tsv")
+
+    add_executable(symcpp_elementary_assumptions_runner tests/golden/assumptions_runner.cpp)
+    target_link_libraries(symcpp_elementary_assumptions_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_assumptions COMMAND symcpp_elementary_assumptions_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary_assumptions.tsv")
+
+    add_executable(symcpp_elementary_evalf_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_elementary_evalf_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_evalf COMMAND symcpp_elementary_evalf_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary_evalf.tsv")
+
+    add_executable(symcpp_elementary_api_test tests/elementary/elementary_api_test.cpp)
+    target_link_libraries(symcpp_elementary_api_test PRIVATE symcpp)
+    add_test(NAME elementary_api COMMAND symcpp_elementary_api_test)
 
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)

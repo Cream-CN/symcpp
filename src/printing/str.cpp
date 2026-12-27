@@ -67,6 +67,11 @@ int precedence_of(const ExprPtr& e) {
             return kPrecAtom;
         case NodeKind_ImaginaryUnit:
             return kPrecAtom;
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_Exp:
+        case NodeKind_Log:
+            return kPrecAtom;
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_ITE:
@@ -383,6 +388,14 @@ std::string sstr_impl(const ExprPtr& expr, int level) {
             return print_mul(expr, level);
         case NodeKind_Pow:
             return print_pow(expr, level);
+        case NodeKind_Exp1:
+            return "E";
+        case NodeKind_Pi:
+            return "pi";
+        case NodeKind_Exp:
+        case NodeKind_Log:
+            return std::string(expr->type_name()) + "(" +
+                   sstr_impl(expr->args()[0], level + 1) + ")";
         case NodeKind_BooleanTrue:
             return "True";
         case NodeKind_BooleanFalse:

@@ -61,12 +61,16 @@ int class_rank(const Basic& b) {
             return 9;                            // Rational
         }
         case NodeKind_Float: return 10;          // Float
+        case NodeKind_Exp1: return 11;           // Exp1
+        case NodeKind_Pi: return 12;             // Pi
         case NodeKind_ImaginaryUnit: return 13;  // ImaginaryUnit
         case NodeKind_Symbol: return 14;         // Symbol
         case NodeKind_Pow: return 30;            // Pow
         case NodeKind_Mul: return 31;            // Mul
         case NodeKind_Add: return 32;            // Add
-        // Boolean classes are absent from ordering_of_classes; rank 33 is
+        case NodeKind_Exp: return 33;            // exp
+        case NodeKind_Log: return 34;            // log
+        // Boolean classes are absent from ordering_of_classes; rank 35 is
         // the "unknown class" bucket, ties are broken by type name.
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
@@ -77,9 +81,9 @@ int class_rank(const Basic& b) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
-            return 33;
+            return 35;
     }
-    return 33;
+    return 35;
 }
 
 int cmp_int(int a, int b) { return (a > b) - (a < b); }
@@ -104,7 +108,7 @@ int Basic::compare(const Basic& other) const {
     // Boolean classes are absent from SymPy's ordering_of_classes, so when
     // both sides are unknown-rank classes compare type names lexicographically
     // (sympy.core.basic._cmp_name).
-    if (kind() != other.kind() && r1 == 33 && r2 == 33) {
+    if (kind() != other.kind() && r1 == 35 && r2 == 35) {
         const std::string n1 = type_name();
         const std::string n2 = other.type_name();
         if (n1 != n2) return n1 < n2 ? -1 : 1;
@@ -145,7 +149,13 @@ int Basic::compare(const Basic& other) const {
             return a < b ? -1 : 1;
         }
         case NodeKind_ImaginaryUnit:
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
             return 0;
+        case NodeKind_Exp:
+        case NodeKind_Log: {
+            return symcpp::compare(*args_[0], *other.args_[0]);
+        }
         case NodeKind_Pow: {
             int c = symcpp::compare(*args_[0], *other.args_[0]);
             if (c != 0) return c;

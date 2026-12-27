@@ -22,7 +22,7 @@
 | `sympy/core/basic.py` | `include/symcpp/core/basic.hpp` | `src/core/basic.cpp` | 切片完成 |
 | `sympy/core/singleton.py` | `include/symcpp/core/singleton.hpp` | `src/core/singleton.cpp` | 切片完成 |
 | `sympy/core/symbol.py` | `include/symcpp/core/symbol.hpp` | `src/core/symbol.cpp` | 切片完成（无假设关键字） |
-| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit） |
+| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit/Exp1/Pi） |
 | `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
@@ -33,14 +33,15 @@
 | `sympy/printing/repr.py` | `include/symcpp/printing/repr.hpp` | `src/printing/repr.cpp` | 切片完成 |
 | `sympy/core/sorting.py` | （内部） | `src/core/expr.cpp`（`detail::sort_key_cmp`） | 切片完成（default_sort_key） |
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
-| `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`） |
-| `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、数值 `expand()` 管线、`_eval_evalf` 链） |
+| `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`；含 Exp1/Pi 种子与 exp/log 假设处理器） |
+| `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、`evalf_exp`/`evalf_log`、Exp1/Pi 表项、数值 `expand()` 管线、`_eval_evalf` 链） |
+| `sympy/functions/elementary/exponential.py`（exp/log 切片） | `include/symcpp/functions/elementary/exponential.hpp` | `src/functions/elementary/exponential.cpp` | 切片完成（`exp`/`log` 类、`eval` 构造规则、eager expansion 的常用分支） |
 | `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
-- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float；Infinity、NaN、
-  ComplexInfinity（zoo）仍未覆盖（非有限 Float 输入不支持）。
+- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float / Exp1(E) / Pi(pi)；
+  Infinity、NaN、ComplexInfinity（zoo）仍未覆盖（非有限 Float 输入不支持）。
 - `symbol.py` 仅覆盖无假设的普通 Symbol；`Dummy`、`Wild`、假设系统未覆盖。
 - `power.py`：`0**负数`（`zoo`）按未实现处理并抛出领域错误；Float/Infinity/NaN
   指数未覆盖。已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
@@ -59,15 +60,16 @@
 - 数值节点（纯 Integer/Rational 构成的 Add/Mul/Pow）的符号由
   `src/core/numeric_sign.cpp` 的 128 位定点有理区间算术给出，而不是 SymPy 的
   `evalf(2)` + `pure_complex`：区间跨零、|指数| > 32、根次 > 16 时返回 Unknown。
+  该区间算术现已扩展到 Exp1/Pi/exp/log（使用 mpf 双向舍入生成区间）。
 - `pow._eval_is_extended_real` / `_eval_is_imaginary` 的 `arg(base)` 只解析本切片能
   精确命名的辐角（实数的 0/π、`±I`、以及它们的有理幂与乘积），其余仍返回 Unknown。
 - `exprtools._monotonic_sign`（`is_monotonic` 相关事实）未移植：在无假设符号域内
   SymPy 对这些表达式一律返回 None，与当前行为等价。
 - Symbol 仍不支持假设关键字（`Symbol("x", positive=True)`），因此带假设的符号域
   暂不可表达。
-- `evalf.py`：覆盖内置节点（Integer / Rational / Float / ImaginaryUnit / Symbol /
-  Add / Mul / Pow）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
-  `n == 1 and isinstance(self, Number)` 特例未实现；函数类（sin、exp 等）的
+- `evalf.py`：覆盖内置节点（Integer / Rational / Float / ImaginaryUnit / Exp1 / Pi /
+  Symbol / Add / Mul / Pow / exp / log）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
+  `n == 1 and isinstance(self, Number)` 特例未实现；其余函数类（sin、cos 等）的
   evalf 表项属于后续接口。
 - 非有限值（NaN / Infinity / ComplexInfinity）节点缺失处，evalf 走向需要这些值的
   分支时抛 `BaseCoreError`（如 `evalf_mul` 的 special 分支、`0**负数` / `0**复数` 等）；
@@ -80,7 +82,16 @@
   的 `Add._eval_power` 覆盖数值纯复底数 `expt == -1` 的
   `_unevaluated_Mul(r - i*I, 1/(r**2 + i**2))` 分支（`q == 2` 的勾股化简仍留给
   `evalf_pow`）。
+- `functions.elementary` 当前仅覆盖 `exp` / `log` / `Exp1` / `Pi` 切片：
+  `trigonometric.py`、`hyperbolic.py`、`piecewise.py`、`complexes.py`、
+  `miscellaneous.py`、`integers.py`、`_trigonometric_special.py` 与 `Function` /
+  `Application` 基础设施尚未移植。`log(0)` 在缺少 `zoo` 的当前核心中抛
+  `BaseCoreError`；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
+  按上游 `eval` 路径实现，其余分支保持未求值；`log` 的复数代数化仅覆盖
+  `r ± r*I`（`log(2+2*I)` 等）的 `atan_table` 特例，其他有理复数的辐角表待后续补齐。
 - C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
+- C ABI 新增 `sym_exp1`、`sym_pi`、`sym_exp`、`sym_log`，以及既有接口对
+  Exp1/Pi/exp/log 的打印、求值与假设支持。
 - `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
   `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
   `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
@@ -116,5 +127,6 @@ python tests/golden/gen_assumptions.py       # 重新生成 golden_assumptions.t
 python tests/golden/gen_evalf.py              # 重新生成 golden_evalf.tsv（curated）
 python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条随机差分
 python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden_boolalg.tsv（curated + 随机差分）
+python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 golden_elementary*.tsv（str/srepr、assumptions、evalf）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 ```

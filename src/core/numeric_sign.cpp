@@ -16,6 +16,7 @@
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "core/mpf_internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
@@ -25,6 +26,7 @@ namespace detail {
 namespace {
 
 const int kFracBits = 128;
+const long long kMpfPrec = kFracBits + 64;
 // Exponents at or beyond these bounds would need numbers that dwarf the
 // interval precision, so they are left undecided.
 const int kMaxIntExponent = 32;
@@ -77,6 +79,36 @@ Iv iv_from_parts(cpp_int p, cpp_int q) {
     out.lo = floor_div(p * scale(), q);
     out.hi = ceil_div(p * scale(), q);
     return out;
+}
+
+bool mpf_exact_parts(const Mpf& x, cpp_int& p, cpp_int& q) {
+    if (mpf_is_nan(x) || mpf_is_inf(x)) return false;
+    if (mpf_is_zero(x)) {
+        p = 0;
+        q = 1;
+        return true;
+    }
+    p = x.man;
+    if (x.sign) p = -p;
+    if (x.exp >= 0) {
+        p <<= static_cast<unsigned long>(x.exp);
+        q = 1;
+    } else {
+        q = cpp_int(1) << static_cast<unsigned long>(-x.exp);
+    }
+    return true;
+}
+
+bool iv_from_mpf_bounds(const Mpf& lo, const Mpf& hi, Iv& out) {
+    cpp_int pl, ql, ph, qh;
+    if (!mpf_exact_parts(lo, pl, ql) || !mpf_exact_parts(hi, ph, qh)) return false;
+    out.lo = floor_div(pl * scale(), ql);
+    out.hi = ceil_div(ph * scale(), qh);
+    return true;
+}
+
+Mpf mpf_from_scaled(const cpp_int& v) {
+    return from_man_exp(v, -kFracBits, 0, RoundNearest);
 }
 
 Iv iv_add(const Iv& a, const Iv& b) {
@@ -294,6 +326,72 @@ bool eval_value(const Basic& expr, Value& out) {
         }
         case NodeKind_Pow:
             return eval_pow(expr, out);
+        case NodeKind_Exp1: {
+            const Mpf lo = mpf_e(kMpfPrec, RoundFloor);
+            const Mpf hi = mpf_e(kMpfPrec, RoundCeiling);
+            out.real = true;
+            out.bounded = iv_from_mpf_bounds(lo, hi, out.interval);
+            return true;
+        }
+        case NodeKind_Pi: {
+            const Mpf lo = mpf_pi(kMpfPrec, RoundFloor);
+            const Mpf hi = mpf_pi(kMpfPrec, RoundCeiling);
+            out.real = true;
+            out.bounded = iv_from_mpf_bounds(lo, hi, out.interval);
+            return true;
+        }
+        case NodeKind_Exp: {
+            Value av;
+            if (!eval_value(*expr.args()[0], av)) return false;
+            if (!av.real) {
+                out.real = false;
+                out.bounded = true;
+                return true;
+            }
+            if (!av.bounded) {
+                out.real = true;
+                out.bounded = false;
+                return true;
+            }
+            const Mpf xlo = mpf_from_scaled(av.interval.lo);
+            const Mpf xhi = mpf_from_scaled(av.interval.hi);
+            const Mpf lo = mpf_exp(xlo, kMpfPrec, RoundFloor);
+            const Mpf hi = mpf_exp(xhi, kMpfPrec, RoundCeiling);
+            out.real = true;
+            out.bounded = iv_from_mpf_bounds(lo, hi, out.interval);
+            return true;
+        }
+        case NodeKind_Log: {
+            Value av;
+            if (!eval_value(*expr.args()[0], av)) return false;
+            if (!av.real) {
+                out.real = false;
+                out.bounded = true;
+                return true;
+            }
+            if (!av.bounded) {
+                out.real = true;
+                out.bounded = false;
+                return true;
+            }
+            if (av.interval.hi < 0) {
+                out.real = false;
+                out.bounded = true;
+                return true;
+            }
+            if (av.interval.lo <= 0) {
+                out.real = true;
+                out.bounded = false;
+                return true;
+            }
+            const Mpf xlo = mpf_from_scaled(av.interval.lo);
+            const Mpf xhi = mpf_from_scaled(av.interval.hi);
+            const Mpf lo = mpf_ln(xlo, kMpfPrec, RoundFloor);
+            const Mpf hi = mpf_ln(xhi, kMpfPrec, RoundCeiling);
+            out.real = true;
+            out.bounded = iv_from_mpf_bounds(lo, hi, out.interval);
+            return true;
+        }
         case NodeKind_Symbol:
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:

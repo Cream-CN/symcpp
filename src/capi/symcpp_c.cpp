@@ -16,6 +16,7 @@
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
@@ -136,6 +137,58 @@ sym_expr_t* sym_rational(long long p, long long q) {
 sym_expr_t* sym_imaginary_unit(void) {
     try {
         sym_expr_t* result = new sym_expr(symcpp::imaginary_unit());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_exp1(void) {
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::exp1());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_pi(void) {
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::pi());
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_exp(const sym_expr_t* arg) {
+    if (!arg) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::exp::make(arg->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_log(const sym_expr_t* arg) {
+    if (!arg) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::log::make(arg->expr));
         set_status(SYM_OK);
         return result;
     } catch (...) {
