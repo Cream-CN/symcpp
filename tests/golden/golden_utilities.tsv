@@ -1,0 +1,752 @@
+flatten1	[]	[]
+group	[]	[]
+group_counts	[]	[]
+prefixes	[]	[]
+postfixes	[]	[]
+uniq	[]	[]
+has_dups	[]	False
+has_variety	[]	False
+rotate_left|k=2	[]	[]
+rotate_left|k=-1	[]	[]
+rotate_right|k=2	[]	[]
+rotate_right|k=-1	[]	[]
+least_rotation	[]	0
+minlex	[]	[]
+minlex|directed=false	[]	[]
+rotations|dir=1	[]	[]
+rotations|dir=-1	[]	[]
+runs	[]	[]
+runs|ge=true	[]	[]
+is_palindromic|i=0,j=-1	[]	True
+is_palindromic|i=1,j=-1	[]	True
+is_palindromic|i=-2,j=0	[]	True
+is_palindromic|i=1,j=2	[]	True
+take|n=3	[]	[]
+take|n=0	[]	[]
+take|n=-1	[]	[]
+flatten1	[1]	[1]
+group	[1]	[[1]]
+group_counts	[1]	[[1, 1]]
+prefixes	[1]	[[1]]
+postfixes	[1]	[[1]]
+uniq	[1]	[1]
+has_dups	[1]	False
+has_variety	[1]	False
+rotate_left|k=2	[1]	[1]
+rotate_left|k=-1	[1]	[1]
+rotate_right|k=2	[1]	[1]
+rotate_right|k=-1	[1]	[1]
+least_rotation	[1]	0
+minlex	[1]	[1]
+minlex|directed=false	[1]	[1]
+rotations|dir=1	[1]	[[1]]
+rotations|dir=-1	[1]	[[1]]
+runs	[1]	[[1]]
+runs|ge=true	[1]	[[1]]
+is_palindromic|i=0,j=-1	[1]	True
+is_palindromic|i=1,j=-1	[1]	True
+is_palindromic|i=-2,j=0	[1]	True
+is_palindromic|i=1,j=2	[1]	True
+take|n=3	[1]	[1]
+take|n=0	[1]	[]
+take|n=-1	[1]	[]
+flatten1	[1, 2, 3]	[1, 2, 3]
+group	[1, 2, 3]	[[1], [2], [3]]
+group_counts	[1, 2, 3]	[[1, 1], [2, 1], [3, 1]]
+prefixes	[1, 2, 3]	[[1], [1, 2], [1, 2, 3]]
+postfixes	[1, 2, 3]	[[3], [2, 3], [1, 2, 3]]
+uniq	[1, 2, 3]	[1, 2, 3]
+has_dups	[1, 2, 3]	False
+has_variety	[1, 2, 3]	True
+rotate_left|k=2	[1, 2, 3]	[3, 1, 2]
+rotate_left|k=-1	[1, 2, 3]	[3, 1, 2]
+rotate_right|k=2	[1, 2, 3]	[2, 3, 1]
+rotate_right|k=-1	[1, 2, 3]	[2, 3, 1]
+least_rotation	[1, 2, 3]	0
+minlex	[1, 2, 3]	[1, 2, 3]
+minlex|directed=false	[1, 2, 3]	[1, 2, 3]
+rotations|dir=1	[1, 2, 3]	[[1, 2, 3], [2, 3, 1], [3, 1, 2]]
+rotations|dir=-1	[1, 2, 3]	[[1, 2, 3], [3, 1, 2], [2, 3, 1]]
+runs	[1, 2, 3]	[[1, 2, 3]]
+runs|ge=true	[1, 2, 3]	[[1, 2, 3]]
+is_palindromic|i=0,j=-1	[1, 2, 3]	False
+is_palindromic|i=1,j=-1	[1, 2, 3]	True
+is_palindromic|i=-2,j=0	[1, 2, 3]	True
+is_palindromic|i=1,j=2	[1, 2, 3]	True
+take|n=3	[1, 2, 3]	[1, 2, 3]
+take|n=0	[1, 2, 3]	[]
+take|n=-1	[1, 2, 3]	[]
+flatten1	[1, 1, 2, 2, 2, 3]	[1, 1, 2, 2, 2, 3]
+group	[1, 1, 2, 2, 2, 3]	[[1, 1], [2, 2, 2], [3]]
+group_counts	[1, 1, 2, 2, 2, 3]	[[1, 2], [2, 3], [3, 1]]
+prefixes	[1, 1, 2, 2, 2, 3]	[[1], [1, 1], [1, 1, 2], [1, 1, 2, 2], [1, 1, 2, 2, 2], [1, 1, 2, 2, 2, 3]]
+postfixes	[1, 1, 2, 2, 2, 3]	[[3], [2, 3], [2, 2, 3], [2, 2, 2, 3], [1, 2, 2, 2, 3], [1, 1, 2, 2, 2, 3]]
+uniq	[1, 1, 2, 2, 2, 3]	[1, 2, 3]
+has_dups	[1, 1, 2, 2, 2, 3]	True
+has_variety	[1, 1, 2, 2, 2, 3]	True
+rotate_left|k=2	[1, 1, 2, 2, 2, 3]	[2, 2, 2, 3, 1, 1]
+rotate_left|k=-1	[1, 1, 2, 2, 2, 3]	[3, 1, 1, 2, 2, 2]
+rotate_right|k=2	[1, 1, 2, 2, 2, 3]	[2, 3, 1, 1, 2, 2]
+rotate_right|k=-1	[1, 1, 2, 2, 2, 3]	[1, 2, 2, 2, 3, 1]
+least_rotation	[1, 1, 2, 2, 2, 3]	0
+minlex	[1, 1, 2, 2, 2, 3]	[1, 1, 2, 2, 2, 3]
+minlex|directed=false	[1, 1, 2, 2, 2, 3]	[1, 1, 2, 2, 2, 3]
+rotations|dir=1	[1, 1, 2, 2, 2, 3]	[[1, 1, 2, 2, 2, 3], [1, 2, 2, 2, 3, 1], [2, 2, 2, 3, 1, 1], [2, 2, 3, 1, 1, 2], [2, 3, 1, 1, 2, 2], [3, 1, 1, 2, 2, 2]]
+rotations|dir=-1	[1, 1, 2, 2, 2, 3]	[[1, 1, 2, 2, 2, 3], [3, 1, 1, 2, 2, 2], [2, 3, 1, 1, 2, 2], [2, 2, 3, 1, 1, 2], [2, 2, 2, 3, 1, 1], [1, 2, 2, 2, 3, 1]]
+runs	[1, 1, 2, 2, 2, 3]	[[1], [1, 2], [2], [2, 3]]
+runs|ge=true	[1, 1, 2, 2, 2, 3]	[[1, 1, 2, 2, 2, 3]]
+is_palindromic|i=0,j=-1	[1, 1, 2, 2, 2, 3]	False
+is_palindromic|i=1,j=-1	[1, 1, 2, 2, 2, 3]	False
+is_palindromic|i=-2,j=0	[1, 1, 2, 2, 2, 3]	True
+is_palindromic|i=1,j=2	[1, 1, 2, 2, 2, 3]	True
+take|n=3	[1, 1, 2, 2, 2, 3]	[1, 1, 2]
+take|n=0	[1, 1, 2, 2, 2, 3]	[]
+take|n=-1	[1, 1, 2, 2, 2, 3]	[]
+flatten1	[3, 1, 2, 1, 2]	[3, 1, 2, 1, 2]
+group	[3, 1, 2, 1, 2]	[[3], [1], [2], [1], [2]]
+group_counts	[3, 1, 2, 1, 2]	[[3, 1], [1, 1], [2, 1], [1, 1], [2, 1]]
+prefixes	[3, 1, 2, 1, 2]	[[3], [3, 1], [3, 1, 2], [3, 1, 2, 1], [3, 1, 2, 1, 2]]
+postfixes	[3, 1, 2, 1, 2]	[[2], [1, 2], [2, 1, 2], [1, 2, 1, 2], [3, 1, 2, 1, 2]]
+uniq	[3, 1, 2, 1, 2]	[3, 1, 2]
+has_dups	[3, 1, 2, 1, 2]	True
+has_variety	[3, 1, 2, 1, 2]	True
+rotate_left|k=2	[3, 1, 2, 1, 2]	[2, 1, 2, 3, 1]
+rotate_left|k=-1	[3, 1, 2, 1, 2]	[2, 3, 1, 2, 1]
+rotate_right|k=2	[3, 1, 2, 1, 2]	[1, 2, 3, 1, 2]
+rotate_right|k=-1	[3, 1, 2, 1, 2]	[1, 2, 1, 2, 3]
+least_rotation	[3, 1, 2, 1, 2]	1
+minlex	[3, 1, 2, 1, 2]	[1, 2, 1, 2, 3]
+minlex|directed=false	[3, 1, 2, 1, 2]	[1, 2, 1, 2, 3]
+rotations|dir=1	[3, 1, 2, 1, 2]	[[3, 1, 2, 1, 2], [1, 2, 1, 2, 3], [2, 1, 2, 3, 1], [1, 2, 3, 1, 2], [2, 3, 1, 2, 1]]
+rotations|dir=-1	[3, 1, 2, 1, 2]	[[3, 1, 2, 1, 2], [2, 3, 1, 2, 1], [1, 2, 3, 1, 2], [2, 1, 2, 3, 1], [1, 2, 1, 2, 3]]
+runs	[3, 1, 2, 1, 2]	[[3], [1, 2], [1, 2]]
+runs|ge=true	[3, 1, 2, 1, 2]	[[3], [1, 2], [1, 2]]
+is_palindromic|i=0,j=-1	[3, 1, 2, 1, 2]	False
+is_palindromic|i=1,j=-1	[3, 1, 2, 1, 2]	True
+is_palindromic|i=-2,j=0	[3, 1, 2, 1, 2]	True
+is_palindromic|i=1,j=2	[3, 1, 2, 1, 2]	True
+take|n=3	[3, 1, 2, 1, 2]	[3, 1, 2]
+take|n=0	[3, 1, 2, 1, 2]	[]
+take|n=-1	[3, 1, 2, 1, 2]	[]
+flatten1	[2, 3, 1, 1, 2]	[2, 3, 1, 1, 2]
+group	[2, 3, 1, 1, 2]	[[2], [3], [1, 1], [2]]
+group_counts	[2, 3, 1, 1, 2]	[[2, 1], [3, 1], [1, 2], [2, 1]]
+prefixes	[2, 3, 1, 1, 2]	[[2], [2, 3], [2, 3, 1], [2, 3, 1, 1], [2, 3, 1, 1, 2]]
+postfixes	[2, 3, 1, 1, 2]	[[2], [1, 2], [1, 1, 2], [3, 1, 1, 2], [2, 3, 1, 1, 2]]
+uniq	[2, 3, 1, 1, 2]	[2, 3, 1]
+has_dups	[2, 3, 1, 1, 2]	True
+has_variety	[2, 3, 1, 1, 2]	True
+rotate_left|k=2	[2, 3, 1, 1, 2]	[1, 1, 2, 2, 3]
+rotate_left|k=-1	[2, 3, 1, 1, 2]	[2, 2, 3, 1, 1]
+rotate_right|k=2	[2, 3, 1, 1, 2]	[1, 2, 2, 3, 1]
+rotate_right|k=-1	[2, 3, 1, 1, 2]	[3, 1, 1, 2, 2]
+least_rotation	[2, 3, 1, 1, 2]	2
+minlex	[2, 3, 1, 1, 2]	[1, 1, 2, 2, 3]
+minlex|directed=false	[2, 3, 1, 1, 2]	[1, 1, 2, 2, 3]
+rotations|dir=1	[2, 3, 1, 1, 2]	[[2, 3, 1, 1, 2], [3, 1, 1, 2, 2], [1, 1, 2, 2, 3], [1, 2, 2, 3, 1], [2, 2, 3, 1, 1]]
+rotations|dir=-1	[2, 3, 1, 1, 2]	[[2, 3, 1, 1, 2], [2, 2, 3, 1, 1], [1, 2, 2, 3, 1], [1, 1, 2, 2, 3], [3, 1, 1, 2, 2]]
+runs	[2, 3, 1, 1, 2]	[[2, 3], [1], [1, 2]]
+runs|ge=true	[2, 3, 1, 1, 2]	[[2, 3], [1, 1, 2]]
+is_palindromic|i=0,j=-1	[2, 3, 1, 1, 2]	False
+is_palindromic|i=1,j=-1	[2, 3, 1, 1, 2]	False
+is_palindromic|i=-2,j=0	[2, 3, 1, 1, 2]	True
+is_palindromic|i=1,j=2	[2, 3, 1, 1, 2]	True
+take|n=3	[2, 3, 1, 1, 2]	[2, 3, 1]
+take|n=0	[2, 3, 1, 1, 2]	[]
+take|n=-1	[2, 3, 1, 1, 2]	[]
+flatten1	[1, 2, 2, 3, 1]	[1, 2, 2, 3, 1]
+group	[1, 2, 2, 3, 1]	[[1], [2, 2], [3], [1]]
+group_counts	[1, 2, 2, 3, 1]	[[1, 1], [2, 2], [3, 1], [1, 1]]
+prefixes	[1, 2, 2, 3, 1]	[[1], [1, 2], [1, 2, 2], [1, 2, 2, 3], [1, 2, 2, 3, 1]]
+postfixes	[1, 2, 2, 3, 1]	[[1], [3, 1], [2, 3, 1], [2, 2, 3, 1], [1, 2, 2, 3, 1]]
+uniq	[1, 2, 2, 3, 1]	[1, 2, 3]
+has_dups	[1, 2, 2, 3, 1]	True
+has_variety	[1, 2, 2, 3, 1]	True
+rotate_left|k=2	[1, 2, 2, 3, 1]	[2, 3, 1, 1, 2]
+rotate_left|k=-1	[1, 2, 2, 3, 1]	[1, 1, 2, 2, 3]
+rotate_right|k=2	[1, 2, 2, 3, 1]	[3, 1, 1, 2, 2]
+rotate_right|k=-1	[1, 2, 2, 3, 1]	[2, 2, 3, 1, 1]
+least_rotation	[1, 2, 2, 3, 1]	4
+minlex	[1, 2, 2, 3, 1]	[1, 1, 2, 2, 3]
+minlex|directed=false	[1, 2, 2, 3, 1]	[1, 1, 2, 2, 3]
+rotations|dir=1	[1, 2, 2, 3, 1]	[[1, 2, 2, 3, 1], [2, 2, 3, 1, 1], [2, 3, 1, 1, 2], [3, 1, 1, 2, 2], [1, 1, 2, 2, 3]]
+rotations|dir=-1	[1, 2, 2, 3, 1]	[[1, 2, 2, 3, 1], [1, 1, 2, 2, 3], [3, 1, 1, 2, 2], [2, 3, 1, 1, 2], [2, 2, 3, 1, 1]]
+runs	[1, 2, 2, 3, 1]	[[1, 2], [2, 3], [1]]
+runs|ge=true	[1, 2, 2, 3, 1]	[[1, 2, 2, 3], [1]]
+is_palindromic|i=0,j=-1	[1, 2, 2, 3, 1]	False
+is_palindromic|i=1,j=-1	[1, 2, 2, 3, 1]	False
+is_palindromic|i=-2,j=0	[1, 2, 2, 3, 1]	True
+is_palindromic|i=1,j=2	[1, 2, 2, 3, 1]	True
+take|n=3	[1, 2, 2, 3, 1]	[1, 2, 2]
+take|n=0	[1, 2, 2, 3, 1]	[]
+take|n=-1	[1, 2, 2, 3, 1]	[]
+flatten1	[3, 3, 1, 2, 2, 1]	[3, 3, 1, 2, 2, 1]
+group	[3, 3, 1, 2, 2, 1]	[[3, 3], [1], [2, 2], [1]]
+group_counts	[3, 3, 1, 2, 2, 1]	[[3, 2], [1, 1], [2, 2], [1, 1]]
+prefixes	[3, 3, 1, 2, 2, 1]	[[3], [3, 3], [3, 3, 1], [3, 3, 1, 2], [3, 3, 1, 2, 2], [3, 3, 1, 2, 2, 1]]
+postfixes	[3, 3, 1, 2, 2, 1]	[[1], [2, 1], [2, 2, 1], [1, 2, 2, 1], [3, 1, 2, 2, 1], [3, 3, 1, 2, 2, 1]]
+uniq	[3, 3, 1, 2, 2, 1]	[3, 1, 2]
+has_dups	[3, 3, 1, 2, 2, 1]	True
+has_variety	[3, 3, 1, 2, 2, 1]	True
+rotate_left|k=2	[3, 3, 1, 2, 2, 1]	[1, 2, 2, 1, 3, 3]
+rotate_left|k=-1	[3, 3, 1, 2, 2, 1]	[1, 3, 3, 1, 2, 2]
+rotate_right|k=2	[3, 3, 1, 2, 2, 1]	[2, 1, 3, 3, 1, 2]
+rotate_right|k=-1	[3, 3, 1, 2, 2, 1]	[3, 1, 2, 2, 1, 3]
+least_rotation	[3, 3, 1, 2, 2, 1]	2
+minlex	[3, 3, 1, 2, 2, 1]	[1, 2, 2, 1, 3, 3]
+minlex|directed=false	[3, 3, 1, 2, 2, 1]	[1, 2, 2, 1, 3, 3]
+rotations|dir=1	[3, 3, 1, 2, 2, 1]	[[3, 3, 1, 2, 2, 1], [3, 1, 2, 2, 1, 3], [1, 2, 2, 1, 3, 3], [2, 2, 1, 3, 3, 1], [2, 1, 3, 3, 1, 2], [1, 3, 3, 1, 2, 2]]
+rotations|dir=-1	[3, 3, 1, 2, 2, 1]	[[3, 3, 1, 2, 2, 1], [1, 3, 3, 1, 2, 2], [2, 1, 3, 3, 1, 2], [2, 2, 1, 3, 3, 1], [1, 2, 2, 1, 3, 3], [3, 1, 2, 2, 1, 3]]
+runs	[3, 3, 1, 2, 2, 1]	[[3], [3], [1, 2], [2], [1]]
+runs|ge=true	[3, 3, 1, 2, 2, 1]	[[3, 3], [1, 2, 2], [1]]
+is_palindromic|i=0,j=-1	[3, 3, 1, 2, 2, 1]	False
+is_palindromic|i=1,j=-1	[3, 3, 1, 2, 2, 1]	False
+is_palindromic|i=-2,j=0	[3, 3, 1, 2, 2, 1]	True
+is_palindromic|i=1,j=2	[3, 3, 1, 2, 2, 1]	True
+take|n=3	[3, 3, 1, 2, 2, 1]	[3, 3, 1]
+take|n=0	[3, 3, 1, 2, 2, 1]	[]
+take|n=-1	[3, 3, 1, 2, 2, 1]	[]
+flatten1	[5, 4, 3, 2, 1]	[5, 4, 3, 2, 1]
+group	[5, 4, 3, 2, 1]	[[5], [4], [3], [2], [1]]
+group_counts	[5, 4, 3, 2, 1]	[[5, 1], [4, 1], [3, 1], [2, 1], [1, 1]]
+prefixes	[5, 4, 3, 2, 1]	[[5], [5, 4], [5, 4, 3], [5, 4, 3, 2], [5, 4, 3, 2, 1]]
+postfixes	[5, 4, 3, 2, 1]	[[1], [2, 1], [3, 2, 1], [4, 3, 2, 1], [5, 4, 3, 2, 1]]
+uniq	[5, 4, 3, 2, 1]	[5, 4, 3, 2, 1]
+has_dups	[5, 4, 3, 2, 1]	False
+has_variety	[5, 4, 3, 2, 1]	True
+rotate_left|k=2	[5, 4, 3, 2, 1]	[3, 2, 1, 5, 4]
+rotate_left|k=-1	[5, 4, 3, 2, 1]	[1, 5, 4, 3, 2]
+rotate_right|k=2	[5, 4, 3, 2, 1]	[2, 1, 5, 4, 3]
+rotate_right|k=-1	[5, 4, 3, 2, 1]	[4, 3, 2, 1, 5]
+least_rotation	[5, 4, 3, 2, 1]	4
+minlex	[5, 4, 3, 2, 1]	[1, 5, 4, 3, 2]
+minlex|directed=false	[5, 4, 3, 2, 1]	[1, 2, 3, 4, 5]
+rotations|dir=1	[5, 4, 3, 2, 1]	[[5, 4, 3, 2, 1], [4, 3, 2, 1, 5], [3, 2, 1, 5, 4], [2, 1, 5, 4, 3], [1, 5, 4, 3, 2]]
+rotations|dir=-1	[5, 4, 3, 2, 1]	[[5, 4, 3, 2, 1], [1, 5, 4, 3, 2], [2, 1, 5, 4, 3], [3, 2, 1, 5, 4], [4, 3, 2, 1, 5]]
+runs	[5, 4, 3, 2, 1]	[[5], [4], [3], [2], [1]]
+runs|ge=true	[5, 4, 3, 2, 1]	[[5], [4], [3], [2], [1]]
+is_palindromic|i=0,j=-1	[5, 4, 3, 2, 1]	False
+is_palindromic|i=1,j=-1	[5, 4, 3, 2, 1]	False
+is_palindromic|i=-2,j=0	[5, 4, 3, 2, 1]	True
+is_palindromic|i=1,j=2	[5, 4, 3, 2, 1]	True
+take|n=3	[5, 4, 3, 2, 1]	[5, 4, 3]
+take|n=0	[5, 4, 3, 2, 1]	[]
+take|n=-1	[5, 4, 3, 2, 1]	[]
+flatten1	[1, 3, 2, 4]	[1, 3, 2, 4]
+group	[1, 3, 2, 4]	[[1], [3], [2], [4]]
+group_counts	[1, 3, 2, 4]	[[1, 1], [3, 1], [2, 1], [4, 1]]
+prefixes	[1, 3, 2, 4]	[[1], [1, 3], [1, 3, 2], [1, 3, 2, 4]]
+postfixes	[1, 3, 2, 4]	[[4], [2, 4], [3, 2, 4], [1, 3, 2, 4]]
+uniq	[1, 3, 2, 4]	[1, 3, 2, 4]
+has_dups	[1, 3, 2, 4]	False
+has_variety	[1, 3, 2, 4]	True
+rotate_left|k=2	[1, 3, 2, 4]	[2, 4, 1, 3]
+rotate_left|k=-1	[1, 3, 2, 4]	[4, 1, 3, 2]
+rotate_right|k=2	[1, 3, 2, 4]	[2, 4, 1, 3]
+rotate_right|k=-1	[1, 3, 2, 4]	[3, 2, 4, 1]
+least_rotation	[1, 3, 2, 4]	0
+minlex	[1, 3, 2, 4]	[1, 3, 2, 4]
+minlex|directed=false	[1, 3, 2, 4]	[1, 3, 2, 4]
+rotations|dir=1	[1, 3, 2, 4]	[[1, 3, 2, 4], [3, 2, 4, 1], [2, 4, 1, 3], [4, 1, 3, 2]]
+rotations|dir=-1	[1, 3, 2, 4]	[[1, 3, 2, 4], [4, 1, 3, 2], [2, 4, 1, 3], [3, 2, 4, 1]]
+runs	[1, 3, 2, 4]	[[1, 3], [2, 4]]
+runs|ge=true	[1, 3, 2, 4]	[[1, 3], [2, 4]]
+is_palindromic|i=0,j=-1	[1, 3, 2, 4]	False
+is_palindromic|i=1,j=-1	[1, 3, 2, 4]	False
+is_palindromic|i=-2,j=0	[1, 3, 2, 4]	True
+is_palindromic|i=1,j=2	[1, 3, 2, 4]	True
+take|n=3	[1, 3, 2, 4]	[1, 3, 2]
+take|n=0	[1, 3, 2, 4]	[]
+take|n=-1	[1, 3, 2, 4]	[]
+flatten1	[-1, 0, 1, 0, -1]	[-1, 0, 1, 0, -1]
+group	[-1, 0, 1, 0, -1]	[[-1], [0], [1], [0], [-1]]
+group_counts	[-1, 0, 1, 0, -1]	[[-1, 1], [0, 1], [1, 1], [0, 1], [-1, 1]]
+prefixes	[-1, 0, 1, 0, -1]	[[-1], [-1, 0], [-1, 0, 1], [-1, 0, 1, 0], [-1, 0, 1, 0, -1]]
+postfixes	[-1, 0, 1, 0, -1]	[[-1], [0, -1], [1, 0, -1], [0, 1, 0, -1], [-1, 0, 1, 0, -1]]
+uniq	[-1, 0, 1, 0, -1]	[-1, 0, 1]
+has_dups	[-1, 0, 1, 0, -1]	True
+has_variety	[-1, 0, 1, 0, -1]	True
+rotate_left|k=2	[-1, 0, 1, 0, -1]	[1, 0, -1, -1, 0]
+rotate_left|k=-1	[-1, 0, 1, 0, -1]	[-1, -1, 0, 1, 0]
+rotate_right|k=2	[-1, 0, 1, 0, -1]	[0, -1, -1, 0, 1]
+rotate_right|k=-1	[-1, 0, 1, 0, -1]	[0, 1, 0, -1, -1]
+least_rotation	[-1, 0, 1, 0, -1]	4
+minlex	[-1, 0, 1, 0, -1]	[-1, -1, 0, 1, 0]
+minlex|directed=false	[-1, 0, 1, 0, -1]	[-1, -1, 0, 1, 0]
+rotations|dir=1	[-1, 0, 1, 0, -1]	[[-1, 0, 1, 0, -1], [0, 1, 0, -1, -1], [1, 0, -1, -1, 0], [0, -1, -1, 0, 1], [-1, -1, 0, 1, 0]]
+rotations|dir=-1	[-1, 0, 1, 0, -1]	[[-1, 0, 1, 0, -1], [-1, -1, 0, 1, 0], [0, -1, -1, 0, 1], [1, 0, -1, -1, 0], [0, 1, 0, -1, -1]]
+runs	[-1, 0, 1, 0, -1]	[[-1, 0, 1], [0], [-1]]
+runs|ge=true	[-1, 0, 1, 0, -1]	[[-1, 0, 1], [0], [-1]]
+is_palindromic|i=0,j=-1	[-1, 0, 1, 0, -1]	False
+is_palindromic|i=1,j=-1	[-1, 0, 1, 0, -1]	True
+is_palindromic|i=-2,j=0	[-1, 0, 1, 0, -1]	True
+is_palindromic|i=1,j=2	[-1, 0, 1, 0, -1]	True
+take|n=3	[-1, 0, 1, 0, -1]	[-1, 0, 1]
+take|n=0	[-1, 0, 1, 0, -1]	[]
+take|n=-1	[-1, 0, 1, 0, -1]	[]
+unflatten|n=2	[1, 1, 2, 1]	[[1, 1], [2, 1]]
+unflatten|n=2	[1, 2, 3, 4]	[[1, 2], [3, 4]]
+unflatten|n=2	[1, 2, 3, 4, 5, 6]	[[1, 2], [3, 4], [5, 6]]
+unflatten|n=3	[1, 2, 3, 4, 5, 6]	[[1, 2, 3], [4, 5, 6]]
+variations|n=0,rep=false	[1, 2, 3]	[[]]
+variations|n=0,rep=true	[1, 2, 3]	[[]]
+subsets|k=0,rep=false	[1, 2, 3]	[[]]
+subsets|k=0,rep=true	[1, 2, 3]	[[]]
+variations|n=1,rep=false	[1, 2, 3]	[[1], [2], [3]]
+variations|n=1,rep=true	[1, 2, 3]	[[1], [2], [3]]
+subsets|k=1,rep=false	[1, 2, 3]	[[1], [2], [3]]
+subsets|k=1,rep=true	[1, 2, 3]	[[1], [2], [3]]
+variations|n=2,rep=false	[1, 2, 3]	[[1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 2]]
+variations|n=2,rep=true	[1, 2, 3]	[[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]]
+subsets|k=2,rep=false	[1, 2, 3]	[[1, 2], [1, 3], [2, 3]]
+subsets|k=2,rep=true	[1, 2, 3]	[[1, 1], [1, 2], [1, 3], [2, 2], [2, 3], [3, 3]]
+variations|n=3,rep=false	[1, 2, 3]	[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+variations|n=3,rep=true	[1, 2, 3]	[[1, 1, 1], [1, 1, 2], [1, 1, 3], [1, 2, 1], [1, 2, 2], [1, 2, 3], [1, 3, 1], [1, 3, 2], [1, 3, 3], [2, 1, 1], [2, 1, 2], [2, 1, 3], [2, 2, 1], [2, 2, 2], [2, 2, 3], [2, 3, 1], [2, 3, 2], [2, 3, 3], [3, 1, 1], [3, 1, 2], [3, 1, 3], [3, 2, 1], [3, 2, 2], [3, 2, 3], [3, 3, 1], [3, 3, 2], [3, 3, 3]]
+subsets|k=3,rep=false	[1, 2, 3]	[[1, 2, 3]]
+subsets|k=3,rep=true	[1, 2, 3]	[[1, 1, 1], [1, 1, 2], [1, 1, 3], [1, 2, 2], [1, 2, 3], [1, 3, 3], [2, 2, 2], [2, 2, 3], [2, 3, 3], [3, 3, 3]]
+subsets_all|rep=false	[1, 2]	[[], [1], [2], [1, 2]]
+subsets_all|rep=true	[1, 2]	[[], [1], [2], [1, 1], [1, 2], [2, 2]]
+cartes	[[1, 2], [3, 4]]	[[1, 3], [1, 4], [2, 3], [2, 4]]
+cartes	[[1], []]	[]
+cartes	[[1, 2, 3]]	[[1], [2], [3]]
+common_prefix	[[1, 2, 3], [1, 2, 4]]	[1, 2]
+common_suffix	[[1, 2, 3], [1, 2, 4]]	[]
+common_prefix	[[1, 2], [1, 2, 3]]	[1, 2]
+common_suffix	[[1, 2], [1, 2, 3]]	[]
+common_prefix	[[1, 2, 3]]	[1, 2, 3]
+common_suffix	[[1, 2, 3]]	[1, 2, 3]
+common_prefix	[[1, 2], [1, 2]]	[1, 2]
+common_suffix	[[1, 2], [1, 2]]	[1, 2]
+common_prefix	[[1, 2], [2, 1]]	[]
+common_suffix	[[1, 2], [2, 1]]	[]
+common_prefix	[[1, 2], []]	[]
+common_suffix	[[1, 2], []]	[]
+sift|mod=2	[1, 2, 3, 4, 5]	[[1, [1, 3, 5]], [0, [2, 4]]]
+sift_binary|mod=2	[1, 2, 3, 4, 5]	[[2, 4], [1, 3, 5]]
+sift|mod=3	[1, 2, 3, 4, 5, 6]	[[1, [1, 4]], [2, [2, 5]], [0, [3, 6]]]
+sift_binary|mod=3	[1, 2, 3, 4, 5, 6]	[[3, 6], [1, 2, 4, 5]]
+sift|mod=2	[]	[]
+sift_binary|mod=2	[]	[[], []]
+sift|mod=2	[-2, -1, 0, 1, 2]	[[0, [-2, 0, 2]], [1, [-1, 1]]]
+sift_binary|mod=2	[-2, -1, 0, 1, 2]	[[-2, 0, 2], [-1, 1]]
+dict_merge	[[[1, 2]], [[2, 3], [1, 4]], [[5, 6], [2, 7]]]	[[1, 4], [2, 7], [5, 6]]
+dict_merge	[]	[]
+topological_sort	[[1, 2, 3, 4], [[1, 2], [1, 3], [2, 4], [3, 4]]]	[1, 2, 3, 4]
+topological_sort_neg	[[1, 2, 3, 4], [[1, 2], [1, 3], [2, 4], [3, 4]]]	[1, 3, 2, 4]
+topological_sort	[[1, 2, 3], []]	[1, 2, 3]
+topological_sort_neg	[[1, 2, 3], []]	[3, 2, 1]
+topological_sort	[[1, 2, 3, 4], [[1, 2], [2, 3], [4, 1]]]	[4, 1, 2, 3]
+topological_sort_neg	[[1, 2, 3, 4], [[1, 2], [2, 3], [4, 1]]]	[4, 1, 2, 3]
+topological_sort	[[4, 3, 2, 1], [[1, 2], [1, 3], [2, 4], [3, 4]]]	[1, 2, 3, 4]
+topological_sort_neg	[[4, 3, 2, 1], [[1, 2], [1, 3], [2, 4], [3, 4]]]	[1, 3, 2, 4]
+topological_sort	[[1, 2, 3, 4, 5], [[1, 2], [1, 3], [2, 5], [3, 5], [4, 5]]]	[1, 2, 3, 4, 5]
+topological_sort_neg	[[1, 2, 3, 4, 5], [[1, 2], [1, 3], [2, 5], [3, 5], [4, 5]]]	[4, 1, 3, 2, 5]
+topological_sort	[[], []]	[]
+topological_sort_neg	[[], []]	[]
+flatten2	[[1, 2], [3], []]	[1, 2, 3]
+flatten2	[[], []]	[]
+flatten3	[[[1, 2], [3]], [[4]]]	[1, 2, 3, 4]
+flatten3	[[[], []], [[1]]]	[1]
+least_rotation	[0, -1, 1]	1
+minlex	[0, -1, 1]	[-1, 1, 0]
+minlex|directed=false	[0, -1, 1]	[-1, 0, 1]
+rotations|dir=1	[0, -1, 1]	[[0, -1, 1], [-1, 1, 0], [1, 0, -1]]
+rotations|dir=-1	[0, -1, 1]	[[0, -1, 1], [1, 0, -1], [-1, 1, 0]]
+rotate_left|k=-2	[0, -1, 1]	[-1, 1, 0]
+rotate_right|k=2	[0, -1, 1]	[-1, 1, 0]
+runs	[0, -1, 1]	[[0], [-1, 1]]
+runs|ge=true	[0, -1, 1]	[[0], [-1, 1]]
+group	[0, -1, 1]	[[0], [-1], [1]]
+uniq	[0, -1, 1]	[0, -1, 1]
+has_dups	[0, -1, 1]	False
+has_variety	[0, -1, 1]	True
+is_palindromic|i=0,j=-1	[0, -1, 1]	False
+is_palindromic|i=1,j=-2	[0, -1, 1]	True
+is_palindromic|i=-2,j=-1	[0, -1, 1]	True
+least_rotation	[-2]	0
+minlex	[-2]	[-2]
+minlex|directed=false	[-2]	[-2]
+rotations|dir=1	[-2]	[[-2]]
+rotations|dir=-1	[-2]	[[-2]]
+rotate_left|k=8	[-2]	[-2]
+rotate_right|k=-8	[-2]	[-2]
+runs	[-2]	[[-2]]
+runs|ge=true	[-2]	[[-2]]
+group	[-2]	[[-2]]
+uniq	[-2]	[-2]
+has_dups	[-2]	False
+has_variety	[-2]	False
+is_palindromic|i=0,j=-1	[-2]	True
+is_palindromic|i=1,j=-2	[-2]	True
+is_palindromic|i=-2,j=-1	[-2]	True
+least_rotation	[-1, 2, -2, -2, 2, 0, 1]	2
+minlex	[-1, 2, -2, -2, 2, 0, 1]	[-2, -2, 2, 0, 1, -1, 2]
+minlex|directed=false	[-1, 2, -2, -2, 2, 0, 1]	[-2, -2, 2, -1, 1, 0, 2]
+rotations|dir=1	[-1, 2, -2, -2, 2, 0, 1]	[[-1, 2, -2, -2, 2, 0, 1], [2, -2, -2, 2, 0, 1, -1], [-2, -2, 2, 0, 1, -1, 2], [-2, 2, 0, 1, -1, 2, -2], [2, 0, 1, -1, 2, -2, -2], [0, 1, -1, 2, -2, -2, 2], [1, -1, 2, -2, -2, 2, 0]]
+rotations|dir=-1	[-1, 2, -2, -2, 2, 0, 1]	[[-1, 2, -2, -2, 2, 0, 1], [1, -1, 2, -2, -2, 2, 0], [0, 1, -1, 2, -2, -2, 2], [2, 0, 1, -1, 2, -2, -2], [-2, 2, 0, 1, -1, 2, -2], [-2, -2, 2, 0, 1, -1, 2], [2, -2, -2, 2, 0, 1, -1]]
+rotate_left|k=-3	[-1, 2, -2, -2, 2, 0, 1]	[2, 0, 1, -1, 2, -2, -2]
+rotate_right|k=3	[-1, 2, -2, -2, 2, 0, 1]	[2, 0, 1, -1, 2, -2, -2]
+runs	[-1, 2, -2, -2, 2, 0, 1]	[[-1, 2], [-2], [-2, 2], [0, 1]]
+runs|ge=true	[-1, 2, -2, -2, 2, 0, 1]	[[-1, 2], [-2, -2, 2], [0, 1]]
+group	[-1, 2, -2, -2, 2, 0, 1]	[[-1], [2], [-2, -2], [2], [0], [1]]
+uniq	[-1, 2, -2, -2, 2, 0, 1]	[-1, 2, -2, 0, 1]
+has_dups	[-1, 2, -2, -2, 2, 0, 1]	True
+has_variety	[-1, 2, -2, -2, 2, 0, 1]	True
+is_palindromic|i=0,j=-1	[-1, 2, -2, -2, 2, 0, 1]	False
+is_palindromic|i=1,j=-2	[-1, 2, -2, -2, 2, 0, 1]	True
+is_palindromic|i=-2,j=-1	[-1, 2, -2, -2, 2, 0, 1]	True
+least_rotation	[1, 0, 2, 2, -2, -2]	4
+minlex	[1, 0, 2, 2, -2, -2]	[-2, -2, 1, 0, 2, 2]
+minlex|directed=false	[1, 0, 2, 2, -2, -2]	[-2, -2, 1, 0, 2, 2]
+rotations|dir=1	[1, 0, 2, 2, -2, -2]	[[1, 0, 2, 2, -2, -2], [0, 2, 2, -2, -2, 1], [2, 2, -2, -2, 1, 0], [2, -2, -2, 1, 0, 2], [-2, -2, 1, 0, 2, 2], [-2, 1, 0, 2, 2, -2]]
+rotations|dir=-1	[1, 0, 2, 2, -2, -2]	[[1, 0, 2, 2, -2, -2], [-2, 1, 0, 2, 2, -2], [-2, -2, 1, 0, 2, 2], [2, -2, -2, 1, 0, 2], [2, 2, -2, -2, 1, 0], [0, 2, 2, -2, -2, 1]]
+rotate_left|k=3	[1, 0, 2, 2, -2, -2]	[2, -2, -2, 1, 0, 2]
+rotate_right|k=-3	[1, 0, 2, 2, -2, -2]	[2, -2, -2, 1, 0, 2]
+runs	[1, 0, 2, 2, -2, -2]	[[1], [0, 2], [2], [-2], [-2]]
+runs|ge=true	[1, 0, 2, 2, -2, -2]	[[1], [0, 2, 2], [-2, -2]]
+group	[1, 0, 2, 2, -2, -2]	[[1], [0], [2, 2], [-2, -2]]
+uniq	[1, 0, 2, 2, -2, -2]	[1, 0, 2, -2]
+has_dups	[1, 0, 2, 2, -2, -2]	True
+has_variety	[1, 0, 2, 2, -2, -2]	True
+is_palindromic|i=0,j=-1	[1, 0, 2, 2, -2, -2]	False
+is_palindromic|i=1,j=-2	[1, 0, 2, 2, -2, -2]	False
+is_palindromic|i=-2,j=-1	[1, 0, 2, 2, -2, -2]	True
+least_rotation	[1, 2, 1, -2, 2, 1, -2]	6
+minlex	[1, 2, 1, -2, 2, 1, -2]	[-2, 1, 2, 1, -2, 2, 1]
+minlex|directed=false	[1, 2, 1, -2, 2, 1, -2]	[-2, 1, 2, -2, 1, 2, 1]
+rotations|dir=1	[1, 2, 1, -2, 2, 1, -2]	[[1, 2, 1, -2, 2, 1, -2], [2, 1, -2, 2, 1, -2, 1], [1, -2, 2, 1, -2, 1, 2], [-2, 2, 1, -2, 1, 2, 1], [2, 1, -2, 1, 2, 1, -2], [1, -2, 1, 2, 1, -2, 2], [-2, 1, 2, 1, -2, 2, 1]]
+rotations|dir=-1	[1, 2, 1, -2, 2, 1, -2]	[[1, 2, 1, -2, 2, 1, -2], [-2, 1, 2, 1, -2, 2, 1], [1, -2, 1, 2, 1, -2, 2], [2, 1, -2, 1, 2, 1, -2], [-2, 2, 1, -2, 1, 2, 1], [1, -2, 2, 1, -2, 1, 2], [2, 1, -2, 2, 1, -2, 1]]
+rotate_left|k=-2	[1, 2, 1, -2, 2, 1, -2]	[1, -2, 1, 2, 1, -2, 2]
+rotate_right|k=2	[1, 2, 1, -2, 2, 1, -2]	[1, -2, 1, 2, 1, -2, 2]
+runs	[1, 2, 1, -2, 2, 1, -2]	[[1, 2], [1], [-2, 2], [1], [-2]]
+runs|ge=true	[1, 2, 1, -2, 2, 1, -2]	[[1, 2], [1], [-2, 2], [1], [-2]]
+group	[1, 2, 1, -2, 2, 1, -2]	[[1], [2], [1], [-2], [2], [1], [-2]]
+uniq	[1, 2, 1, -2, 2, 1, -2]	[1, 2, -2]
+has_dups	[1, 2, 1, -2, 2, 1, -2]	True
+has_variety	[1, 2, 1, -2, 2, 1, -2]	True
+is_palindromic|i=0,j=-1	[1, 2, 1, -2, 2, 1, -2]	False
+is_palindromic|i=1,j=-2	[1, 2, 1, -2, 2, 1, -2]	False
+is_palindromic|i=-2,j=-1	[1, 2, 1, -2, 2, 1, -2]	True
+least_rotation	[-2, 2, 1, 0]	0
+minlex	[-2, 2, 1, 0]	[-2, 2, 1, 0]
+minlex|directed=false	[-2, 2, 1, 0]	[-2, 0, 1, 2]
+rotations|dir=1	[-2, 2, 1, 0]	[[-2, 2, 1, 0], [2, 1, 0, -2], [1, 0, -2, 2], [0, -2, 2, 1]]
+rotations|dir=-1	[-2, 2, 1, 0]	[[-2, 2, 1, 0], [0, -2, 2, 1], [1, 0, -2, 2], [2, 1, 0, -2]]
+rotate_left|k=7	[-2, 2, 1, 0]	[0, -2, 2, 1]
+rotate_right|k=-7	[-2, 2, 1, 0]	[0, -2, 2, 1]
+runs	[-2, 2, 1, 0]	[[-2, 2], [1], [0]]
+runs|ge=true	[-2, 2, 1, 0]	[[-2, 2], [1], [0]]
+group	[-2, 2, 1, 0]	[[-2], [2], [1], [0]]
+uniq	[-2, 2, 1, 0]	[-2, 2, 1, 0]
+has_dups	[-2, 2, 1, 0]	False
+has_variety	[-2, 2, 1, 0]	True
+is_palindromic|i=0,j=-1	[-2, 2, 1, 0]	False
+is_palindromic|i=1,j=-2	[-2, 2, 1, 0]	True
+is_palindromic|i=-2,j=-1	[-2, 2, 1, 0]	True
+least_rotation	[-1, 1, 1, -1]	3
+minlex	[-1, 1, 1, -1]	[-1, -1, 1, 1]
+minlex|directed=false	[-1, 1, 1, -1]	[-1, -1, 1, 1]
+rotations|dir=1	[-1, 1, 1, -1]	[[-1, 1, 1, -1], [1, 1, -1, -1], [1, -1, -1, 1], [-1, -1, 1, 1]]
+rotations|dir=-1	[-1, 1, 1, -1]	[[-1, 1, 1, -1], [-1, -1, 1, 1], [1, -1, -1, 1], [1, 1, -1, -1]]
+rotate_left|k=0	[-1, 1, 1, -1]	[-1, 1, 1, -1]
+rotate_right|k=0	[-1, 1, 1, -1]	[-1, 1, 1, -1]
+runs	[-1, 1, 1, -1]	[[-1, 1], [1], [-1]]
+runs|ge=true	[-1, 1, 1, -1]	[[-1, 1, 1], [-1]]
+group	[-1, 1, 1, -1]	[[-1], [1, 1], [-1]]
+uniq	[-1, 1, 1, -1]	[-1, 1]
+has_dups	[-1, 1, 1, -1]	True
+has_variety	[-1, 1, 1, -1]	True
+is_palindromic|i=0,j=-1	[-1, 1, 1, -1]	False
+is_palindromic|i=1,j=-2	[-1, 1, 1, -1]	True
+is_palindromic|i=-2,j=-1	[-1, 1, 1, -1]	True
+least_rotation	[0]	0
+minlex	[0]	[0]
+minlex|directed=false	[0]	[0]
+rotations|dir=1	[0]	[[0]]
+rotations|dir=-1	[0]	[[0]]
+rotate_left|k=-4	[0]	[0]
+rotate_right|k=4	[0]	[0]
+runs	[0]	[[0]]
+runs|ge=true	[0]	[[0]]
+group	[0]	[[0]]
+uniq	[0]	[0]
+has_dups	[0]	False
+has_variety	[0]	False
+is_palindromic|i=0,j=-1	[0]	True
+is_palindromic|i=1,j=-2	[0]	True
+is_palindromic|i=-2,j=-1	[0]	True
+least_rotation	[2, -2, -2]	1
+minlex	[2, -2, -2]	[-2, -2, 2]
+minlex|directed=false	[2, -2, -2]	[-2, -2, 2]
+rotations|dir=1	[2, -2, -2]	[[2, -2, -2], [-2, -2, 2], [-2, 2, -2]]
+rotations|dir=-1	[2, -2, -2]	[[2, -2, -2], [-2, 2, -2], [-2, -2, 2]]
+rotate_left|k=-3	[2, -2, -2]	[2, -2, -2]
+rotate_right|k=3	[2, -2, -2]	[2, -2, -2]
+runs	[2, -2, -2]	[[2], [-2], [-2]]
+runs|ge=true	[2, -2, -2]	[[2], [-2, -2]]
+group	[2, -2, -2]	[[2], [-2, -2]]
+uniq	[2, -2, -2]	[2, -2]
+has_dups	[2, -2, -2]	True
+has_variety	[2, -2, -2]	True
+is_palindromic|i=0,j=-1	[2, -2, -2]	False
+is_palindromic|i=1,j=-2	[2, -2, -2]	True
+is_palindromic|i=-2,j=-1	[2, -2, -2]	True
+least_rotation	[2, -1, 0, 0, -1, 2, -2]	6
+minlex	[2, -1, 0, 0, -1, 2, -2]	[-2, 2, -1, 0, 0, -1, 2]
+minlex|directed=false	[2, -1, 0, 0, -1, 2, -2]	[-2, 2, -1, 0, 0, -1, 2]
+rotations|dir=1	[2, -1, 0, 0, -1, 2, -2]	[[2, -1, 0, 0, -1, 2, -2], [-1, 0, 0, -1, 2, -2, 2], [0, 0, -1, 2, -2, 2, -1], [0, -1, 2, -2, 2, -1, 0], [-1, 2, -2, 2, -1, 0, 0], [2, -2, 2, -1, 0, 0, -1], [-2, 2, -1, 0, 0, -1, 2]]
+rotations|dir=-1	[2, -1, 0, 0, -1, 2, -2]	[[2, -1, 0, 0, -1, 2, -2], [-2, 2, -1, 0, 0, -1, 2], [2, -2, 2, -1, 0, 0, -1], [-1, 2, -2, 2, -1, 0, 0], [0, -1, 2, -2, 2, -1, 0], [0, 0, -1, 2, -2, 2, -1], [-1, 0, 0, -1, 2, -2, 2]]
+rotate_left|k=1	[2, -1, 0, 0, -1, 2, -2]	[-1, 0, 0, -1, 2, -2, 2]
+rotate_right|k=-1	[2, -1, 0, 0, -1, 2, -2]	[-1, 0, 0, -1, 2, -2, 2]
+runs	[2, -1, 0, 0, -1, 2, -2]	[[2], [-1, 0], [0], [-1, 2], [-2]]
+runs|ge=true	[2, -1, 0, 0, -1, 2, -2]	[[2], [-1, 0, 0], [-1, 2], [-2]]
+group	[2, -1, 0, 0, -1, 2, -2]	[[2], [-1], [0, 0], [-1], [2], [-2]]
+uniq	[2, -1, 0, 0, -1, 2, -2]	[2, -1, 0, -2]
+has_dups	[2, -1, 0, 0, -1, 2, -2]	True
+has_variety	[2, -1, 0, 0, -1, 2, -2]	True
+is_palindromic|i=0,j=-1	[2, -1, 0, 0, -1, 2, -2]	True
+is_palindromic|i=1,j=-2	[2, -1, 0, 0, -1, 2, -2]	True
+is_palindromic|i=-2,j=-1	[2, -1, 0, 0, -1, 2, -2]	True
+least_rotation	[0, 1]	0
+minlex	[0, 1]	[0, 1]
+minlex|directed=false	[0, 1]	[0, 1]
+rotations|dir=1	[0, 1]	[[0, 1], [1, 0]]
+rotations|dir=-1	[0, 1]	[[0, 1], [1, 0]]
+rotate_left|k=5	[0, 1]	[1, 0]
+rotate_right|k=-5	[0, 1]	[1, 0]
+runs	[0, 1]	[[0, 1]]
+runs|ge=true	[0, 1]	[[0, 1]]
+group	[0, 1]	[[0], [1]]
+uniq	[0, 1]	[0, 1]
+has_dups	[0, 1]	False
+has_variety	[0, 1]	True
+is_palindromic|i=0,j=-1	[0, 1]	True
+is_palindromic|i=1,j=-2	[0, 1]	True
+is_palindromic|i=-2,j=-1	[0, 1]	True
+least_rotation	[1, 2, -2, -1, 2]	2
+minlex	[1, 2, -2, -1, 2]	[-2, -1, 2, 1, 2]
+minlex|directed=false	[1, 2, -2, -1, 2]	[-2, -1, 2, 1, 2]
+rotations|dir=1	[1, 2, -2, -1, 2]	[[1, 2, -2, -1, 2], [2, -2, -1, 2, 1], [-2, -1, 2, 1, 2], [-1, 2, 1, 2, -2], [2, 1, 2, -2, -1]]
+rotations|dir=-1	[1, 2, -2, -1, 2]	[[1, 2, -2, -1, 2], [2, 1, 2, -2, -1], [-1, 2, 1, 2, -2], [-2, -1, 2, 1, 2], [2, -2, -1, 2, 1]]
+rotate_left|k=-7	[1, 2, -2, -1, 2]	[-1, 2, 1, 2, -2]
+rotate_right|k=7	[1, 2, -2, -1, 2]	[-1, 2, 1, 2, -2]
+runs	[1, 2, -2, -1, 2]	[[1, 2], [-2, -1, 2]]
+runs|ge=true	[1, 2, -2, -1, 2]	[[1, 2], [-2, -1, 2]]
+group	[1, 2, -2, -1, 2]	[[1], [2], [-2], [-1], [2]]
+uniq	[1, 2, -2, -1, 2]	[1, 2, -2, -1]
+has_dups	[1, 2, -2, -1, 2]	True
+has_variety	[1, 2, -2, -1, 2]	True
+is_palindromic|i=0,j=-1	[1, 2, -2, -1, 2]	False
+is_palindromic|i=1,j=-2	[1, 2, -2, -1, 2]	False
+is_palindromic|i=-2,j=-1	[1, 2, -2, -1, 2]	True
+least_rotation	[-2, 2]	0
+minlex	[-2, 2]	[-2, 2]
+minlex|directed=false	[-2, 2]	[-2, 2]
+rotations|dir=1	[-2, 2]	[[-2, 2], [2, -2]]
+rotations|dir=-1	[-2, 2]	[[-2, 2], [2, -2]]
+rotate_left|k=-4	[-2, 2]	[-2, 2]
+rotate_right|k=4	[-2, 2]	[-2, 2]
+runs	[-2, 2]	[[-2, 2]]
+runs|ge=true	[-2, 2]	[[-2, 2]]
+group	[-2, 2]	[[-2], [2]]
+uniq	[-2, 2]	[-2, 2]
+has_dups	[-2, 2]	False
+has_variety	[-2, 2]	True
+is_palindromic|i=0,j=-1	[-2, 2]	True
+is_palindromic|i=1,j=-2	[-2, 2]	True
+is_palindromic|i=-2,j=-1	[-2, 2]	True
+least_rotation	[]	0
+minlex	[]	[]
+minlex|directed=false	[]	[]
+rotations|dir=1	[]	[]
+rotations|dir=-1	[]	[]
+rotate_left|k=7	[]	[]
+rotate_right|k=-7	[]	[]
+runs	[]	[]
+runs|ge=true	[]	[]
+group	[]	[]
+uniq	[]	[]
+has_dups	[]	False
+has_variety	[]	False
+is_palindromic|i=0,j=-1	[]	True
+is_palindromic|i=1,j=-2	[]	True
+is_palindromic|i=-2,j=-1	[]	True
+least_rotation	[-1, 0, -1]	2
+minlex	[-1, 0, -1]	[-1, -1, 0]
+minlex|directed=false	[-1, 0, -1]	[-1, -1, 0]
+rotations|dir=1	[-1, 0, -1]	[[-1, 0, -1], [0, -1, -1], [-1, -1, 0]]
+rotations|dir=-1	[-1, 0, -1]	[[-1, 0, -1], [-1, -1, 0], [0, -1, -1]]
+rotate_left|k=-7	[-1, 0, -1]	[-1, -1, 0]
+rotate_right|k=7	[-1, 0, -1]	[-1, -1, 0]
+runs	[-1, 0, -1]	[[-1, 0], [-1]]
+runs|ge=true	[-1, 0, -1]	[[-1, 0], [-1]]
+group	[-1, 0, -1]	[[-1], [0], [-1]]
+uniq	[-1, 0, -1]	[-1, 0]
+has_dups	[-1, 0, -1]	True
+has_variety	[-1, 0, -1]	True
+is_palindromic|i=0,j=-1	[-1, 0, -1]	False
+is_palindromic|i=1,j=-2	[-1, 0, -1]	True
+is_palindromic|i=-2,j=-1	[-1, 0, -1]	True
+least_rotation	[-2]	0
+minlex	[-2]	[-2]
+minlex|directed=false	[-2]	[-2]
+rotations|dir=1	[-2]	[[-2]]
+rotations|dir=-1	[-2]	[[-2]]
+rotate_left|k=6	[-2]	[-2]
+rotate_right|k=-6	[-2]	[-2]
+runs	[-2]	[[-2]]
+runs|ge=true	[-2]	[[-2]]
+group	[-2]	[[-2]]
+uniq	[-2]	[-2]
+has_dups	[-2]	False
+has_variety	[-2]	False
+is_palindromic|i=0,j=-1	[-2]	True
+is_palindromic|i=1,j=-2	[-2]	True
+is_palindromic|i=-2,j=-1	[-2]	True
+least_rotation	[-2, -1, 2, -2]	3
+minlex	[-2, -1, 2, -2]	[-2, -2, -1, 2]
+minlex|directed=false	[-2, -1, 2, -2]	[-2, -2, -1, 2]
+rotations|dir=1	[-2, -1, 2, -2]	[[-2, -1, 2, -2], [-1, 2, -2, -2], [2, -2, -2, -1], [-2, -2, -1, 2]]
+rotations|dir=-1	[-2, -1, 2, -2]	[[-2, -1, 2, -2], [-2, -2, -1, 2], [2, -2, -2, -1], [-1, 2, -2, -2]]
+rotate_left|k=4	[-2, -1, 2, -2]	[-2, -1, 2, -2]
+rotate_right|k=-4	[-2, -1, 2, -2]	[-2, -1, 2, -2]
+runs	[-2, -1, 2, -2]	[[-2, -1, 2], [-2]]
+runs|ge=true	[-2, -1, 2, -2]	[[-2, -1, 2], [-2]]
+group	[-2, -1, 2, -2]	[[-2], [-1], [2], [-2]]
+uniq	[-2, -1, 2, -2]	[-2, -1, 2]
+has_dups	[-2, -1, 2, -2]	True
+has_variety	[-2, -1, 2, -2]	True
+is_palindromic|i=0,j=-1	[-2, -1, 2, -2]	False
+is_palindromic|i=1,j=-2	[-2, -1, 2, -2]	True
+is_palindromic|i=-2,j=-1	[-2, -1, 2, -2]	True
+least_rotation	[-1, 0, 2, 1, -1, -1]	4
+minlex	[-1, 0, 2, 1, -1, -1]	[-1, -1, -1, 0, 2, 1]
+minlex|directed=false	[-1, 0, 2, 1, -1, -1]	[-1, -1, -1, 0, 2, 1]
+rotations|dir=1	[-1, 0, 2, 1, -1, -1]	[[-1, 0, 2, 1, -1, -1], [0, 2, 1, -1, -1, -1], [2, 1, -1, -1, -1, 0], [1, -1, -1, -1, 0, 2], [-1, -1, -1, 0, 2, 1], [-1, -1, 0, 2, 1, -1]]
+rotations|dir=-1	[-1, 0, 2, 1, -1, -1]	[[-1, 0, 2, 1, -1, -1], [-1, -1, 0, 2, 1, -1], [-1, -1, -1, 0, 2, 1], [1, -1, -1, -1, 0, 2], [2, 1, -1, -1, -1, 0], [0, 2, 1, -1, -1, -1]]
+rotate_left|k=2	[-1, 0, 2, 1, -1, -1]	[2, 1, -1, -1, -1, 0]
+rotate_right|k=-2	[-1, 0, 2, 1, -1, -1]	[2, 1, -1, -1, -1, 0]
+runs	[-1, 0, 2, 1, -1, -1]	[[-1, 0, 2], [1], [-1], [-1]]
+runs|ge=true	[-1, 0, 2, 1, -1, -1]	[[-1, 0, 2], [1], [-1, -1]]
+group	[-1, 0, 2, 1, -1, -1]	[[-1], [0], [2], [1], [-1, -1]]
+uniq	[-1, 0, 2, 1, -1, -1]	[-1, 0, 2, 1]
+has_dups	[-1, 0, 2, 1, -1, -1]	True
+has_variety	[-1, 0, 2, 1, -1, -1]	True
+is_palindromic|i=0,j=-1	[-1, 0, 2, 1, -1, -1]	False
+is_palindromic|i=1,j=-2	[-1, 0, 2, 1, -1, -1]	False
+is_palindromic|i=-2,j=-1	[-1, 0, 2, 1, -1, -1]	True
+least_rotation	[1, 1, -1, -1, 2, 0, 1]	2
+minlex	[1, 1, -1, -1, 2, 0, 1]	[-1, -1, 2, 0, 1, 1, 1]
+minlex|directed=false	[1, 1, -1, -1, 2, 0, 1]	[-1, -1, 1, 1, 1, 0, 2]
+rotations|dir=1	[1, 1, -1, -1, 2, 0, 1]	[[1, 1, -1, -1, 2, 0, 1], [1, -1, -1, 2, 0, 1, 1], [-1, -1, 2, 0, 1, 1, 1], [-1, 2, 0, 1, 1, 1, -1], [2, 0, 1, 1, 1, -1, -1], [0, 1, 1, 1, -1, -1, 2], [1, 1, 1, -1, -1, 2, 0]]
+rotations|dir=-1	[1, 1, -1, -1, 2, 0, 1]	[[1, 1, -1, -1, 2, 0, 1], [1, 1, 1, -1, -1, 2, 0], [0, 1, 1, 1, -1, -1, 2], [2, 0, 1, 1, 1, -1, -1], [-1, 2, 0, 1, 1, 1, -1], [-1, -1, 2, 0, 1, 1, 1], [1, -1, -1, 2, 0, 1, 1]]
+rotate_left|k=-7	[1, 1, -1, -1, 2, 0, 1]	[1, 1, -1, -1, 2, 0, 1]
+rotate_right|k=7	[1, 1, -1, -1, 2, 0, 1]	[1, 1, -1, -1, 2, 0, 1]
+runs	[1, 1, -1, -1, 2, 0, 1]	[[1], [1], [-1], [-1, 2], [0, 1]]
+runs|ge=true	[1, 1, -1, -1, 2, 0, 1]	[[1, 1], [-1, -1, 2], [0, 1]]
+group	[1, 1, -1, -1, 2, 0, 1]	[[1, 1], [-1, -1], [2], [0], [1]]
+uniq	[1, 1, -1, -1, 2, 0, 1]	[1, -1, 2, 0]
+has_dups	[1, 1, -1, -1, 2, 0, 1]	True
+has_variety	[1, 1, -1, -1, 2, 0, 1]	True
+is_palindromic|i=0,j=-1	[1, 1, -1, -1, 2, 0, 1]	False
+is_palindromic|i=1,j=-2	[1, 1, -1, -1, 2, 0, 1]	False
+is_palindromic|i=-2,j=-1	[1, 1, -1, -1, 2, 0, 1]	True
+least_rotation	[]	0
+minlex	[]	[]
+minlex|directed=false	[]	[]
+rotations|dir=1	[]	[]
+rotations|dir=-1	[]	[]
+rotate_left|k=-3	[]	[]
+rotate_right|k=3	[]	[]
+runs	[]	[]
+runs|ge=true	[]	[]
+group	[]	[]
+uniq	[]	[]
+has_dups	[]	False
+has_variety	[]	False
+is_palindromic|i=0,j=-1	[]	True
+is_palindromic|i=1,j=-2	[]	True
+is_palindromic|i=-2,j=-1	[]	True
+least_rotation	[0]	0
+minlex	[0]	[0]
+minlex|directed=false	[0]	[0]
+rotations|dir=1	[0]	[[0]]
+rotations|dir=-1	[0]	[[0]]
+rotate_left|k=8	[0]	[0]
+rotate_right|k=-8	[0]	[0]
+runs	[0]	[[0]]
+runs|ge=true	[0]	[[0]]
+group	[0]	[[0]]
+uniq	[0]	[0]
+has_dups	[0]	False
+has_variety	[0]	False
+is_palindromic|i=0,j=-1	[0]	True
+is_palindromic|i=1,j=-2	[0]	True
+is_palindromic|i=-2,j=-1	[0]	True
+least_rotation	[]	0
+minlex	[]	[]
+minlex|directed=false	[]	[]
+rotations|dir=1	[]	[]
+rotations|dir=-1	[]	[]
+rotate_left|k=-4	[]	[]
+rotate_right|k=4	[]	[]
+runs	[]	[]
+runs|ge=true	[]	[]
+group	[]	[]
+uniq	[]	[]
+has_dups	[]	False
+has_variety	[]	False
+is_palindromic|i=0,j=-1	[]	True
+is_palindromic|i=1,j=-2	[]	True
+is_palindromic|i=-2,j=-1	[]	True
+least_rotation	[0, 1, 1, 1, -2, -1, -2]	4
+minlex	[0, 1, 1, 1, -2, -1, -2]	[-2, -1, -2, 0, 1, 1, 1]
+minlex|directed=false	[0, 1, 1, 1, -2, -1, -2]	[-2, -1, -2, 0, 1, 1, 1]
+rotations|dir=1	[0, 1, 1, 1, -2, -1, -2]	[[0, 1, 1, 1, -2, -1, -2], [1, 1, 1, -2, -1, -2, 0], [1, 1, -2, -1, -2, 0, 1], [1, -2, -1, -2, 0, 1, 1], [-2, -1, -2, 0, 1, 1, 1], [-1, -2, 0, 1, 1, 1, -2], [-2, 0, 1, 1, 1, -2, -1]]
+rotations|dir=-1	[0, 1, 1, 1, -2, -1, -2]	[[0, 1, 1, 1, -2, -1, -2], [-2, 0, 1, 1, 1, -2, -1], [-1, -2, 0, 1, 1, 1, -2], [-2, -1, -2, 0, 1, 1, 1], [1, -2, -1, -2, 0, 1, 1], [1, 1, -2, -1, -2, 0, 1], [1, 1, 1, -2, -1, -2, 0]]
+rotate_left|k=-3	[0, 1, 1, 1, -2, -1, -2]	[-2, -1, -2, 0, 1, 1, 1]
+rotate_right|k=3	[0, 1, 1, 1, -2, -1, -2]	[-2, -1, -2, 0, 1, 1, 1]
+runs	[0, 1, 1, 1, -2, -1, -2]	[[0, 1], [1], [1], [-2, -1], [-2]]
+runs|ge=true	[0, 1, 1, 1, -2, -1, -2]	[[0, 1, 1, 1], [-2, -1], [-2]]
+group	[0, 1, 1, 1, -2, -1, -2]	[[0], [1, 1, 1], [-2], [-1], [-2]]
+uniq	[0, 1, 1, 1, -2, -1, -2]	[0, 1, -2, -1]
+has_dups	[0, 1, 1, 1, -2, -1, -2]	True
+has_variety	[0, 1, 1, 1, -2, -1, -2]	True
+is_palindromic|i=0,j=-1	[0, 1, 1, 1, -2, -1, -2]	False
+is_palindromic|i=1,j=-2	[0, 1, 1, 1, -2, -1, -2]	False
+is_palindromic|i=-2,j=-1	[0, 1, 1, 1, -2, -1, -2]	True
+least_rotation	[1, 2, 0]	2
+minlex	[1, 2, 0]	[0, 1, 2]
+minlex|directed=false	[1, 2, 0]	[0, 1, 2]
+rotations|dir=1	[1, 2, 0]	[[1, 2, 0], [2, 0, 1], [0, 1, 2]]
+rotations|dir=-1	[1, 2, 0]	[[1, 2, 0], [0, 1, 2], [2, 0, 1]]
+rotate_left|k=4	[1, 2, 0]	[2, 0, 1]
+rotate_right|k=-4	[1, 2, 0]	[2, 0, 1]
+runs	[1, 2, 0]	[[1, 2], [0]]
+runs|ge=true	[1, 2, 0]	[[1, 2], [0]]
+group	[1, 2, 0]	[[1], [2], [0]]
+uniq	[1, 2, 0]	[1, 2, 0]
+has_dups	[1, 2, 0]	False
+has_variety	[1, 2, 0]	True
+is_palindromic|i=0,j=-1	[1, 2, 0]	False
+is_palindromic|i=1,j=-2	[1, 2, 0]	True
+is_palindromic|i=-2,j=-1	[1, 2, 0]	True
+time_scale	0.0	1e+09|ns
+time_scale	1e-12	1e+09|ns
+time_scale	1e-09	1e+09|ns
+time_scale	1e-07	1e+09|ns
+time_scale	1e-06	1e+06|μs
+time_scale	1e-05	1e+06|μs
+time_scale	0.0001	1e+06|μs
+time_scale	0.001	1000|ms
+time_scale	0.01	1000|ms
+time_scale	0.1	1000|ms
+time_scale	0.2	1000|ms
+time_scale	1.0	1|s
+time_scale	2.5	1|s
+time_scale	60.0	1|s
+time_scale	999.0	1|s
+time_scale	1500.0	1e+09|ns
+recurrence_factorial	6	[1, 1, 2, 6, 24, 120, 720]
+recurrence_other	7	[1, 2, 5, 10, 19, 34, 59, 100]
+assoc_binomial	4	[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]

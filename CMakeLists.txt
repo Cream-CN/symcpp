@@ -49,6 +49,7 @@ set(SYMCPP_SOURCES
     src/polys/domains/integerring.cpp
     src/polys/domains/rationalfield.cpp
     src/polys/polytools.cpp
+    src/utilities/timeutils.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -208,6 +209,15 @@ if(SYMCPP_BUILD_TESTS)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
     target_link_libraries(symcpp_c_smoke PRIVATE symcpp_c)
     add_test(NAME capi_smoke COMMAND symcpp_c_smoke)
+
+    add_executable(symcpp_utilities_runner tests/golden/utilities_runner.cpp)
+    target_link_libraries(symcpp_utilities_runner PRIVATE symcpp)
+    add_test(NAME utilities_golden COMMAND symcpp_utilities_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_utilities.tsv")
+
+    add_executable(symcpp_utilities_api_test tests/utilities/utilities_api_test.cpp)
+    target_link_libraries(symcpp_utilities_api_test PRIVATE symcpp)
+    add_test(NAME utilities_api COMMAND symcpp_utilities_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)

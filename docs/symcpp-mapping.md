@@ -43,6 +43,7 @@
 | `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
 | `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
+| `sympy/utilities/{iterables,memoization,timeutils}.py`（首切片） | `include/symcpp/utilities/{iterables,memoization,timeutils,exceptions,utilities}.hpp` | `src/utilities/timeutils.cpp`（其余为 C++14 模板头） | 切片完成（`iterables` 确定性序列工具、`recurrence_memo`/`assoc_recurrence_memo`、`timed` 及时间单位标度；无 Boost） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -448,6 +449,36 @@
     `sym_expand`/`sym_expand_with_options`/六个 `sym_expand_*` 包装器与
     `sym_expand_options_t`，`tests/capi/smoke.c` 追加烟测。云电脑普通 CTest 与
     ASan/UBSan 构建需通过；构建缓存与冻结 SymPy `__pycache__` 提交前清理。
+
+- `utilities` 当前切片（`sympy/utilities/{iterables,memoization,timeutils}.py`）：
+  - `include/symcpp/utilities/iterables.hpp`：移植 `is_palindromic`（含负切片索引）、
+    `flatten`（同构嵌套 `std::vector` 无限层级）、`unflatten`、`group`/
+    `group_counts`、`variations`（无重复排列与可重复笛卡尔积）、`subsets`（含
+    `k=None` 全尺寸与可重复组合）、`cartes`、`prefixes`/`postfixes`、
+    `common_prefix`/`common_suffix`、`take`、`uniq`、`has_dups`/`has_variety`、
+    `rotate_left`/`rotate_right`、`least_rotation`（KMP failure 算法）、`minlex`
+    （支持 `directed=false`）、`runs`（默认严格递增，可传比较器）、`rotations`、
+    `sift`/`sift_binary`、`dict_merge`（保持首次插入顺序、覆盖原位）、
+    `topological_sort`（含自定义 key；有环抛 `UtilitiesError("cycle detected")`）。
+    错误统一抛 `UtilitiesError`（对应上游 `ValueError`）。
+  - `include/symcpp/utilities/memoization.hpp`：`recurrence_memo(initial, f)` 与
+    `assoc_recurrence_memo(base, f)` 对应上游装饰器；提供 `cache_length()`、
+    `fetch_item()`、`fetch_range()`（递归缓存）及 `fetch_row()`（关联缓存），
+    越界抛 `std::out_of_range`，下标为非负 `std::size_t`。
+  - `include/symcpp/utilities/timeutils.hpp` + `src/utilities/timeutils.cpp`：
+    `time_scale_for(time)` 复刻单位阶数公式（含 <=0 取 ns 与 >1000s 的 Python
+    负索引行为）；`timed` 使用 `steady_clock` 按上游 repeat=3、自适应 number
+    （最多 9 轮增长，`limit < 0` 表示 None）；`timed_with_clock` 用于注入时钟的
+    确定性测试。
+  - 当前边界：Python 异构嵌套列表、生成器/无限序列（`numbered_symbols`）、
+    `reshape` 模板、`capture`、图连通分量/`partitions` 等 iterables 其余函数未纳入；
+    `flatten` 不支持 `levels`/`cls` 参数；`timeutils.timethis` 运行时栈打印未移植；
+    utility 模板接口暂未扩展 C ABI（C ABI 继续只服务表达式接口）。
+  - `tests/golden/gen_utilities.py` 与 `tests/golden/utilities_runner.cpp` 覆盖
+    golden 752 条（固定列表/嵌套列表/图/字典/递归缓存/时间标度 + 24 组确定性小字母
+    表随机差分，覆盖旋转、minlex、runs、分组与回文切片等并列边界）；
+    `tests/utilities/utilities_api_test.cpp` 覆盖 77 条 API/异常/时钟注入检查。
+    普通 Debug CTest 30/30 通过，ASan/UBSan 下 utilities golden/API 均通过。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
