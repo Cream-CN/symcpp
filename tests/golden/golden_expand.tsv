@@ -1,0 +1,442 @@
+expand	x	x
+expand	x + y	x + y
+expand	(x + y)**2	x**2 + 2*x*y + y**2
+expand	(x + y)**3	x**3 + 3*x**2*y + 3*x*y**2 + y**3
+expand	(x + y)**(1/2)	sqrt(x + y)
+expand	(x + y)**(3/2)	x*sqrt(x + y) + y*sqrt(x + y)
+expand	(x + y)**(-2)	1/(x**2 + 2*x*y + y**2)
+expand	(x/2 + 1)**2	x**2/4 + x + 1
+expand	(x/3 + y/2)**3	x**3/27 + x**2*y/6 + x*y**2/4 + y**3/8
+expand	(x + y)*(x - z)	x**2 + x*y - x*z - y*z
+expand	x*(x + 1)**2	x**3 + 2*x**2 + x
+expand	1/(x + 1)**2	1/(x**2 + 2*x + 1)
+expand	(x + y)/z	x/z + y/z
+expand	(x + y)*(z + 1)/w	x*z/w + x/w + y*z/w + y/w
+expand	(x + y)**2/(z + 1)	x**2/(z + 1) + 2*x*y/(z + 1) + y**2/(z + 1)
+expand	exp(x)	exp(x)
+expand	exp(x + y)	exp(x)*exp(y)
+expand	exp(x + y)*(x + y)	x*exp(x)*exp(y) + y*exp(x)*exp(y)
+expand	exp(x + 2)	exp(2)*exp(x)
+expand	exp(2*x + y)	exp(2*x)*exp(y)
+expand	exp(x*y)	exp(x*y)
+expand	2**(x + y)	2**x*2**y
+expand	2**x*2**y	2**x*2**y
+expand	2**x*3**x	6**x
+expand	3**(x + 2*y)	3**x*3**(2*y)
+expand	(1 + I)**3	-2 + 2*I
+expand	(1 + I)**5	-4 - 4*I
+expand	(1/2 + I/3)**5	-199/2592 + 61*I/3888
+expand	(x + I)**2	x**2 + 2*I*x - 1
+expand	(x + I)*(x - I)	x**2 + 1
+expand	log(8)	3*log(2)
+expand	log(1/8)	-3*log(2)
+expand	log(12)	log(12)
+expand	log(2/3)	log(2) - log(3)
+expand	log(8*x)	3*log(2) + log(x)
+expand	log(x*y**2)	log(x*y**2)
+expand	log(exp(x + y))	log(exp(x)*exp(y))
+expand	log(2**x)	log(2**x)
+expand	log((x + 1)**2)	log(x**2 + 2*x + 1)
+expand	log(x)/log(2)	log(x)/log(2)
+expand	binomial(x, 3)	binomial(x, 3)
+expand	binomial(x, 4)	binomial(x, 4)
+expand	binomial(x + y, 3)	binomial(x + y, 3)
+expand	(x + exp(x + 1))**2	x**2 + 2*E*x*exp(x) + exp(2)*exp(2*x)
+expand	(x + y + 1)**4	x**4 + 4*x**3*y + 4*x**3 + 6*x**2*y**2 + 12*x**2*y + 6*x**2 + 4*x*y**3 + 12*x*y**2 + 12*x*y + 4*x + y**4 + 4*y**3 + 6*y**2 + 4*y + 1
+expand	(x + 2*y + 3*z)**3	x**3 + 6*x**2*y + 9*x**2*z + 12*x*y**2 + 36*x*y*z + 27*x*z**2 + 8*y**3 + 36*y**2*z + 54*y*z**2 + 27*z**3
+expand	x*(x + y)*(x - y)	x**3 - x*y**2
+expand	(a + b)*(c + d)*(e + f)	a*c*e + a*c*f + a*d*e + a*d*f + b*c*e + b*c*f + b*d*e + b*d*f
+expand	(x + y)**2*(x - y)**2	x**4 - 2*x**2*y**2 + y**4
+expand	((x + 1)**2)**3	x**6 + 6*x**5 + 15*x**4 + 20*x**3 + 15*x**2 + 6*x + 1
+expand	(x**2*y)**3	x**6*y**3
+expand	(2*x)**3	8*x**3
+expand	(2*x)**y	2**y*x**y
+expand	(x**2*y)**z	(x**2*y)**z
+expand	(x*y)**z	(x*y)**z
+expand	exp(x)**2	exp(2*x)
+expand	log(exp(x)*exp(y))	log(exp(x)*exp(y))
+expand	(x + y)**0	1
+expand	(x + y)**1	x + y
+expand	(x + 1)**(-1)	1/(x + 1)
+expand|mul=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|multinomial=false	(x + y)**2	(x + y)**2
+expand|power_exp=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|power_base=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|log=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|basic=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|deep=false	(x + y)**2	x**2 + 2*x*y + y**2
+expand|mul=false	exp(x + y)	exp(x)*exp(y)
+expand|multinomial=false	exp(x + y)	exp(x)*exp(y)
+expand|power_exp=false	exp(x + y)	exp(x + y)
+expand|power_base=false	exp(x + y)	exp(x)*exp(y)
+expand|log=false	exp(x + y)	exp(x)*exp(y)
+expand|basic=false	exp(x + y)	exp(x)*exp(y)
+expand|deep=false	exp(x + y)	exp(x)*exp(y)
+expand|mul=false	log(x*y**2)	log(x*y**2)
+expand|multinomial=false	log(x*y**2)	log(x*y**2)
+expand|power_exp=false	log(x*y**2)	log(x*y**2)
+expand|power_base=false	log(x*y**2)	log(x*y**2)
+expand|log=false	log(x*y**2)	log(x*y**2)
+expand|basic=false	log(x*y**2)	log(x*y**2)
+expand|deep=false	log(x*y**2)	log(x*y**2)
+expand|force=true	2**(x + y)	2**x*2**y
+expand|force=true	exp(x + y)	exp(x)*exp(y)
+expand|force=true	(x + y)**2	x**2 + 2*x*y + y**2
+expand_log	log(8)	3*log(2)
+expand_log|force=true	log(8)	3*log(2)
+expand_log|factor=true	log(8)	3*log(2)
+expand_log|factor=true,force=true	log(8)	3*log(2)
+expand_log|deep=false,force=true	log(8)	3*log(2)
+expand_log	log(12)	log(12)
+expand_log|force=true	log(12)	log(12)
+expand_log|factor=true	log(12)	2*log(2) + log(3)
+expand_log|factor=true,force=true	log(12)	2*log(2) + log(3)
+expand_log|deep=false,force=true	log(12)	log(12)
+expand_log	log(36)	2*log(6)
+expand_log|force=true	log(36)	2*log(6)
+expand_log|factor=true	log(36)	2*log(2) + 2*log(3)
+expand_log|factor=true,force=true	log(36)	2*log(2) + 2*log(3)
+expand_log|deep=false,force=true	log(36)	2*log(6)
+expand_log	log(2/3)	log(2) - log(3)
+expand_log|force=true	log(2/3)	log(2) - log(3)
+expand_log|factor=true	log(2/3)	log(2) - log(3)
+expand_log|factor=true,force=true	log(2/3)	log(2) - log(3)
+expand_log|deep=false,force=true	log(2/3)	log(2) - log(3)
+expand_log	log(x*y**2)	log(x*y**2)
+expand_log|force=true	log(x*y**2)	log(x) + 2*log(y)
+expand_log|factor=true	log(x*y**2)	log(x*y**2)
+expand_log|factor=true,force=true	log(x*y**2)	log(x) + 2*log(y)
+expand_log|deep=false,force=true	log(x*y**2)	log(x) + 2*log(y)
+expand_log	log(exp(x + y))	log(exp(x + y))
+expand_log|force=true	log(exp(x + y))	x + y
+expand_log|factor=true	log(exp(x + y))	log(exp(x + y))
+expand_log|factor=true,force=true	log(exp(x + y))	x + y
+expand_log|deep=false,force=true	log(exp(x + y))	x + y
+expand_log	log(2**x)	log(2**x)
+expand_log|force=true	log(2**x)	x*log(2)
+expand_log|factor=true	log(2**x)	log(2**x)
+expand_log|factor=true,force=true	log(2**x)	x*log(2)
+expand_log|deep=false,force=true	log(2**x)	x*log(2)
+expand_log	(x + y)*log(12)	(x + y)*log(12)
+expand_log|force=true	(x + y)*log(12)	(x + y)*log(12)
+expand_log|factor=true	(x + y)*log(12)	(x + y)*(2*log(2) + log(3))
+expand_log|factor=true,force=true	(x + y)*log(12)	(x + y)*(2*log(2) + log(3))
+expand_log|deep=false,force=true	(x + y)*log(12)	(x + y)*log(12)
+expand_mul	(2*x)**y	(2*x)**y
+expand_multinomial	(2*x)**y	(2*x)**y
+expand_power_exp	(2*x)**y	(2*x)**y
+expand_mul	2**(x + y)	2**(x + y)
+expand_multinomial	2**(x + y)	2**(x + y)
+expand_power_exp	2**(x + y)	2**x*2**y
+expand_mul	exp(x + y)	exp(x + y)
+expand_multinomial	exp(x + y)	exp(x + y)
+expand_power_exp	exp(x + y)	exp(x)*exp(y)
+expand_mul	(x + y)**2	(x + y)**2
+expand_multinomial	(x + y)**2	x**2 + 2*x*y + y**2
+expand_power_exp	(x + y)**2	(x + y)**2
+expand_mul	log(x*y**2)	log(x*y**2)
+expand_multinomial	log(x*y**2)	log(x*y**2)
+expand_power_exp	log(x*y**2)	log(x*y**2)
+expand_power_base	(x*y)**z	(x*y)**z
+expand_power_base|force=true	(x*y)**z	x**z*y**z
+expand_power_base|deep=false,force=true	(x*y)**z	x**z*y**z
+expand_power_base	(2*x)**y	2**y*x**y
+expand_power_base|force=true	(2*x)**y	2**y*x**y
+expand_power_base|deep=false,force=true	(2*x)**y	2**y*x**y
+expand_power_base	(x**2*y)**z	(x**2*y)**z
+expand_power_base|force=true	(x**2*y)**z	y**z*(x**2)**z
+expand_power_base|deep=false,force=true	(x**2*y)**z	y**z*(x**2)**z
+expand_power_base	(x*y)**(1/2)	sqrt(x*y)
+expand_power_base|force=true	(x*y)**(1/2)	sqrt(x)*sqrt(y)
+expand_power_base|deep=false,force=true	(x*y)**(1/2)	sqrt(x)*sqrt(y)
+expand_power_base	((x + 1)*y)**2	y**2*(x + 1)**2
+expand_power_base|force=true	((x + 1)*y)**2	y**2*(x + 1)**2
+expand_power_base|deep=false,force=true	((x + 1)*y)**2	y**2*(x + 1)**2
+expand_func	binomial(x, 3)	x*(x - 2)*(x - 1)/6
+expand_func|deep=false	binomial(x, 3)	x*(x - 2)*(x - 1)/6
+expand|func=true	binomial(x, 3)	x**3/6 - x**2/2 + x/3
+expand_func	binomial(x, 4)	x*(x - 3)*(x - 2)*(x - 1)/24
+expand_func|deep=false	binomial(x, 4)	x*(x - 3)*(x - 2)*(x - 1)/24
+expand|func=true	binomial(x, 4)	x**4/24 - x**3/4 + 11*x**2/24 - x/4
+expand_func	binomial(x + y, 3)	(x + y)*(x + y - 2)*(x + y - 1)/6
+expand_func|deep=false	binomial(x + y, 3)	(x + y)*(x + y - 2)*(x + y - 1)/6
+expand|func=true	binomial(x + y, 3)	x**3/6 + x**2*y/2 - x**2/2 + x*y**2/2 - x*y + x/3 + y**3/6 - y**2/2 + y/3
+expand_func	(x + 1)*binomial(x, 3)	x*(x - 2)*(x - 1)*(x + 1)/6
+expand_func|deep=false	(x + 1)*binomial(x, 3)	(x + 1)*binomial(x, 3)
+expand|func=true	(x + 1)*binomial(x, 3)	x**4/6 - x**3/3 - x**2/6 + x/3
+expand|modulus=5	(3*x + 1)**2	4*x**2 + x + 1
+expand|modulus=7,multinomial=true	(3*x + 1)**2	2*x**2 + 6*x + 1
+expand|modulus=5	(x + y)**3	x**3 + 3*x**2*y + 3*x*y**2 + y**3
+expand|modulus=7,multinomial=true	(x + y)**3	x**3 + 3*x**2*y + 3*x*y**2 + y**3
+expand|modulus=5	x*(x + 1)**2 + 7	x**3 + 2*x**2 + x + 2
+expand|modulus=7,multinomial=true	x*(x + 1)**2 + 7	x**3 + 2*x**2 + x
+expand|modulus=5	4*x**2 + 3*x + 1	4*x**2 + 3*x + 1
+expand|modulus=7,multinomial=true	4*x**2 + 3*x + 1	4*x**2 + 3*x + 1
+expand|frac=true	(x + y)*y/x/(x + 1)	(x*y + y**2)/(x**2 + x)
+expand|numer=true	(x + y)*y/x/(x + 1)	(x*y + y**2)/(x*(x + 1))
+expand|denom=true	(x + y)*y/x/(x + 1)	y*(x + y)/(x**2 + x)
+expand|exact=true,frac=true	(x + y)*y/x/(x + 1)	(x*y + y**2)/(x**2 + x)
+expand|frac=true	(x + 1)/(x + 2)	(x + 1)/(x + 2)
+expand|numer=true	(x + 1)/(x + 2)	(x + 1)/(x + 2)
+expand|denom=true	(x + 1)/(x + 2)	(x + 1)/(x + 2)
+expand|exact=true,frac=true	(x + 1)/(x + 2)	(x + 1)/(x + 2)
+expand|frac=true	exp(x + y)/(x + y)	exp(x)*exp(y)/(x + y)
+expand|numer=true	exp(x + y)/(x + y)	exp(x)*exp(y)/(x + y)
+expand|denom=true	exp(x + y)/(x + y)	exp(x + y)/(x + y)
+expand|exact=true,frac=true	exp(x + y)/(x + y)	exp(x)*exp(y)/(x + y)
+expand|deep=false,multinomial=true	(x + y)**2 + (x - y)**2	(x - y)**2 + (x + y)**2
+expand|deep=true,multinomial=true	(x + y)**2 + (x - y)**2	2*x**2 + 2*y**2
+expand|deep=false,multinomial=true	x*(x + 1)*(x + 2)	x**3 + 3*x**2 + 2*x
+expand|deep=true,multinomial=true	x*(x + 1)*(x + 2)	x**3 + 3*x**2 + 2*x
+expand	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_log|force=true	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_mul	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_multinomial	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_power_base	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_power_exp	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_func	binomial(x + 1, 3)	x*(x - 1)*(x + 1)/6
+expand	(3 + 1)**2	16
+expand_log|force=true	(3 + 1)**2	16
+expand_mul	(3 + 1)**2	16
+expand_multinomial	(3 + 1)**2	16
+expand_power_base	(3 + 1)**2	16
+expand_power_exp	(3 + 1)**2	16
+expand_func	(3 + 1)**2	16
+expand	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_log|force=true	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_mul	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_multinomial	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_power_base	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_power_exp	binomial(x + 1, 2)	binomial(x + 1, 2)
+expand_func	binomial(x + 1, 2)	x*(x + 1)/2
+expand	(y)**x	y**x
+expand_log|force=true	(y)**x	y**x
+expand_mul	(y)**x	y**x
+expand_multinomial	(y)**x	y**x
+expand_power_base	(y)**x	y**x
+expand_power_exp	(y)**x	y**x
+expand_func	(y)**x	y**x
+expand	(x)**z	x**z
+expand_log|force=true	(x)**z	x**z
+expand_mul	(x)**z	x**z
+expand_multinomial	(x)**z	x**z
+expand_power_base	(x)**z	x**z
+expand_power_exp	(x)**z	x**z
+expand_func	(x)**z	x**z
+expand	(2 + z)*(3 - 2)	z + 2
+expand_log|force=true	(2 + z)*(3 - 2)	z + 2
+expand_mul	(2 + z)*(3 - 2)	z + 2
+expand_multinomial	(2 + z)*(3 - 2)	z + 2
+expand_power_base	(2 + z)*(3 - 2)	z + 2
+expand_power_exp	(2 + z)*(3 - 2)	z + 2
+expand_func	(2 + z)*(3 - 2)	z + 2
+expand	log(3*2*x)	log(6) + log(x)
+expand_log|force=true	log(3*2*x)	log(6) + log(x)
+expand_mul	log(3*2*x)	log(6*x)
+expand_multinomial	log(3*2*x)	log(6*x)
+expand_power_base	log(3*2*x)	log(6*x)
+expand_power_exp	log(3*2*x)	log(6*x)
+expand_func	log(3*2*x)	log(6*x)
+expand	log(4*x)	2*log(2) + log(x)
+expand_log|force=true	log(4*x)	2*log(2) + log(x)
+expand_mul	log(4*x)	log(4*x)
+expand_multinomial	log(4*x)	log(4*x)
+expand_power_base	log(4*x)	log(4*x)
+expand_power_exp	log(4*x)	log(4*x)
+expand_func	log(4*x)	log(4*x)
+expand	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_log|force=true	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_mul	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_multinomial	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_power_base	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_power_exp	binomial(x + 1, 3)	binomial(x + 1, 3)
+expand_func	binomial(x + 1, 3)	x*(x - 1)*(x + 1)/6
+expand	(y)**y	y**y
+expand_log|force=true	(y)**y	y**y
+expand_mul	(y)**y	y**y
+expand_multinomial	(y)**y	y**y
+expand_power_base	(y)**y	y**y
+expand_power_exp	(y)**y	y**y
+expand_func	(y)**y	y**y
+expand	(y)**x	y**x
+expand_log|force=true	(y)**x	y**x
+expand_mul	(y)**x	y**x
+expand_multinomial	(y)**x	y**x
+expand_power_base	(y)**x	y**x
+expand_power_exp	(y)**x	y**x
+expand_func	(y)**x	y**x
+expand	(y)**x	y**x
+expand_log|force=true	(y)**x	y**x
+expand_mul	(y)**x	y**x
+expand_multinomial	(y)**x	y**x
+expand_power_base	(y)**x	y**x
+expand_power_exp	(y)**x	y**x
+expand_func	(y)**x	y**x
+expand	(2 + 3)**4	625
+expand_log|force=true	(2 + 3)**4	625
+expand_mul	(2 + 3)**4	625
+expand_multinomial	(2 + 3)**4	625
+expand_power_base	(2 + 3)**4	625
+expand_power_exp	(2 + 3)**4	625
+expand_func	(2 + 3)**4	625
+expand	exp(x + 3)*(x + 3)	x*exp(3)*exp(x) + 3*exp(3)*exp(x)
+expand_log|force=true	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_mul	exp(x + 3)*(x + 3)	x*exp(x + 3) + 3*exp(x + 3)
+expand_multinomial	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_power_base	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_power_exp	exp(x + 3)*(x + 3)	(x + 3)*exp(3)*exp(x)
+expand_func	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand	(2*x)**y	2**y*x**y
+expand_log|force=true	(2*x)**y	(2*x)**y
+expand_mul	(2*x)**y	(2*x)**y
+expand_multinomial	(2*x)**y	(2*x)**y
+expand_power_base	(2*x)**y	2**y*x**y
+expand_power_exp	(2*x)**y	(2*x)**y
+expand_func	(2*x)**y	(2*x)**y
+expand	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_log|force=true	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_mul	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_multinomial	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_power_base	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_power_exp	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand_func	exp(2 + 1)*(2 + 1)	3*exp(3)
+expand	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_log|force=true	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_mul	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_multinomial	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_power_base	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_power_exp	binomial(y + 1, 2)	binomial(y + 1, 2)
+expand_func	binomial(y + 1, 2)	y*(y + 1)/2
+expand	log(8*y)	3*log(2) + log(y)
+expand_log|force=true	log(8*y)	3*log(2) + log(y)
+expand_mul	log(8*y)	log(8*y)
+expand_multinomial	log(8*y)	log(8*y)
+expand_power_base	log(8*y)	log(8*y)
+expand_power_exp	log(8*y)	log(8*y)
+expand_func	log(8*y)	log(8*y)
+expand	exp(x + 3)*(x + 3)	x*exp(3)*exp(x) + 3*exp(3)*exp(x)
+expand_log|force=true	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_mul	exp(x + 3)*(x + 3)	x*exp(x + 3) + 3*exp(x + 3)
+expand_multinomial	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_power_base	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand_power_exp	exp(x + 3)*(x + 3)	(x + 3)*exp(3)*exp(x)
+expand_func	exp(x + 3)*(x + 3)	(x + 3)*exp(x + 3)
+expand	exp(y + 3)*(y + 3)	y*exp(3)*exp(y) + 3*exp(3)*exp(y)
+expand_log|force=true	exp(y + 3)*(y + 3)	(y + 3)*exp(y + 3)
+expand_mul	exp(y + 3)*(y + 3)	y*exp(y + 3) + 3*exp(y + 3)
+expand_multinomial	exp(y + 3)*(y + 3)	(y + 3)*exp(y + 3)
+expand_power_base	exp(y + 3)*(y + 3)	(y + 3)*exp(y + 3)
+expand_power_exp	exp(y + 3)*(y + 3)	(y + 3)*exp(3)*exp(y)
+expand_func	exp(y + 3)*(y + 3)	(y + 3)*exp(y + 3)
+expand	(2 + 3)**2	25
+expand_log|force=true	(2 + 3)**2	25
+expand_mul	(2 + 3)**2	25
+expand_multinomial	(2 + 3)**2	25
+expand_power_base	(2 + 3)**2	25
+expand_power_exp	(2 + 3)**2	25
+expand_func	(2 + 3)**2	25
+expand	(y + 2)*(2 - y)	4 - y**2
+expand_log|force=true	(y + 2)*(2 - y)	(2 - y)*(y + 2)
+expand_mul	(y + 2)*(2 - y)	4 - y**2
+expand_multinomial	(y + 2)*(2 - y)	(2 - y)*(y + 2)
+expand_power_base	(y + 2)*(2 - y)	(2 - y)*(y + 2)
+expand_power_exp	(y + 2)*(2 - y)	(2 - y)*(y + 2)
+expand_func	(y + 2)*(2 - y)	(2 - y)*(y + 2)
+expand	log(12*y)	log(12) + log(y)
+expand_log|force=true	log(12*y)	log(12) + log(y)
+expand_mul	log(12*y)	log(12*y)
+expand_multinomial	log(12*y)	log(12*y)
+expand_power_base	log(12*y)	log(12*y)
+expand_power_exp	log(12*y)	log(12*y)
+expand_func	log(12*y)	log(12*y)
+expand	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_log|force=true	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_mul	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_multinomial	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_power_base	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_power_exp	binomial(y + 1, 3)	binomial(y + 1, 3)
+expand_func	binomial(y + 1, 3)	y*(y - 1)*(y + 1)/6
+expand	(2 + x)**3	x**3 + 6*x**2 + 12*x + 8
+expand_log|force=true	(2 + x)**3	(x + 2)**3
+expand_mul	(2 + x)**3	(x + 2)**3
+expand_multinomial	(2 + x)**3	x**3 + 6*x**2 + 12*x + 8
+expand_power_base	(2 + x)**3	(x + 2)**3
+expand_power_exp	(2 + x)**3	(x + 2)**3
+expand_func	(2 + x)**3	(x + 2)**3
+expand	(z + 1)**4	z**4 + 4*z**3 + 6*z**2 + 4*z + 1
+expand_log|force=true	(z + 1)**4	(z + 1)**4
+expand_mul	(z + 1)**4	(z + 1)**4
+expand_multinomial	(z + 1)**4	z**4 + 4*z**3 + 6*z**2 + 4*z + 1
+expand_power_base	(z + 1)**4	(z + 1)**4
+expand_power_exp	(z + 1)**4	(z + 1)**4
+expand_func	(z + 1)**4	(z + 1)**4
+expand	log(4*2*x)	3*log(2) + log(x)
+expand_log|force=true	log(4*2*x)	3*log(2) + log(x)
+expand_mul	log(4*2*x)	log(8*x)
+expand_multinomial	log(4*2*x)	log(8*x)
+expand_power_base	log(4*2*x)	log(8*x)
+expand_power_exp	log(4*2*x)	log(8*x)
+expand_func	log(4*2*x)	log(8*x)
+expand	(x)**z	x**z
+expand_log|force=true	(x)**z	x**z
+expand_mul	(x)**z	x**z
+expand_multinomial	(x)**z	x**z
+expand_power_base	(x)**z	x**z
+expand_power_exp	(x)**z	x**z
+expand_func	(x)**z	x**z
+expand	(2 + x)**4	x**4 + 8*x**3 + 24*x**2 + 32*x + 16
+expand_log|force=true	(2 + x)**4	(x + 2)**4
+expand_mul	(2 + x)**4	(x + 2)**4
+expand_multinomial	(2 + x)**4	x**4 + 8*x**3 + 24*x**2 + 32*x + 16
+expand_power_base	(2 + x)**4	(x + 2)**4
+expand_power_exp	(2 + x)**4	(x + 2)**4
+expand_func	(2 + x)**4	(x + 2)**4
+expand	(x + 3)**4	x**4 + 12*x**3 + 54*x**2 + 108*x + 81
+expand_log|force=true	(x + 3)**4	(x + 3)**4
+expand_mul	(x + 3)**4	(x + 3)**4
+expand_multinomial	(x + 3)**4	x**4 + 12*x**3 + 54*x**2 + 108*x + 81
+expand_power_base	(x + 3)**4	(x + 3)**4
+expand_power_exp	(x + 3)**4	(x + 3)**4
+expand_func	(x + 3)**4	(x + 3)**4
+expand	(3 + x)**3	x**3 + 9*x**2 + 27*x + 27
+expand_log|force=true	(3 + x)**3	(x + 3)**3
+expand_mul	(3 + x)**3	(x + 3)**3
+expand_multinomial	(3 + x)**3	x**3 + 9*x**2 + 27*x + 27
+expand_power_base	(3 + x)**3	(x + 3)**3
+expand_power_exp	(3 + x)**3	(x + 3)**3
+expand_func	(3 + x)**3	(x + 3)**3
+expand	(y + 3)**3	y**3 + 9*y**2 + 27*y + 27
+expand_log|force=true	(y + 3)**3	(y + 3)**3
+expand_mul	(y + 3)**3	(y + 3)**3
+expand_multinomial	(y + 3)**3	y**3 + 9*y**2 + 27*y + 27
+expand_power_base	(y + 3)**3	(y + 3)**3
+expand_power_exp	(y + 3)**3	(y + 3)**3
+expand_func	(y + 3)**3	(y + 3)**3
+expand	(x + 3)**2	x**2 + 6*x + 9
+expand_log|force=true	(x + 3)**2	(x + 3)**2
+expand_mul	(x + 3)**2	(x + 3)**2
+expand_multinomial	(x + 3)**2	x**2 + 6*x + 9
+expand_power_base	(x + 3)**2	(x + 3)**2
+expand_power_exp	(x + 3)**2	(x + 3)**2
+expand_func	(x + 3)**2	(x + 3)**2
+expand	(3 + 1)*(3 - 3)	0
+expand_log|force=true	(3 + 1)*(3 - 3)	0
+expand_mul	(3 + 1)*(3 - 3)	0
+expand_multinomial	(3 + 1)*(3 - 3)	0
+expand_power_base	(3 + 1)*(3 - 3)	0
+expand_power_exp	(3 + 1)*(3 - 3)	0
+expand_func	(3 + 1)*(3 - 3)	0
+expand	exp(x + y)*(x + y)	x*exp(x)*exp(y) + y*exp(x)*exp(y)
+expand_log|force=true	exp(x + y)*(x + y)	(x + y)*exp(x + y)
+expand_mul	exp(x + y)*(x + y)	x*exp(x + y) + y*exp(x + y)
+expand_multinomial	exp(x + y)*(x + y)	(x + y)*exp(x + y)
+expand_power_base	exp(x + y)*(x + y)	(x + y)*exp(x + y)
+expand_power_exp	exp(x + y)*(x + y)	(x + y)*exp(x)*exp(y)
+expand_func	exp(x + y)*(x + y)	(x + y)*exp(x + y)
+expand	(x)**z	x**z
+expand_log|force=true	(x)**z	x**z
+expand_mul	(x)**z	x**z
+expand_multinomial	(x)**z	x**z
+expand_power_base	(x)**z	x**z
+expand_power_exp	(x)**z	x**z
+expand_func	(x)**z	x**z

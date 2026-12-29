@@ -1065,6 +1065,10 @@ int main(void) {
         pe = NULL;
         phr = NULL;
 
+        sym_poly_free(pa);
+        pa = NULL;
+        sym_poly_free(pb);
+        pb = NULL;
         pexpr = sym_parse_expr("x**2 - 1");
         pa = sym_poly_from_expr(pexpr, gens1, 1, NULL);
         sym_expr_free(pexpr);
@@ -1262,6 +1266,91 @@ int main(void) {
         }
         sym_poly_free(p);
         p = NULL;
+    }
+
+    {
+        sym_expr_t* in = sym_parse_expr("(x + y)**2");
+        sym_expr_t* out = sym_expand(in);
+        char* text = out ? sym_str(out) : NULL;
+        if (!in || !out || !text ||
+            strcmp(text, "x**2 + 2*x*y + y**2") != 0) {
+            fprintf(stderr, "expand square mismatch\n");
+            return 110;
+        }
+        sym_string_free(text);
+        sym_expr_free(out);
+        sym_expr_free(in);
+
+        in = sym_parse_expr("2**(x + y)");
+        out = sym_expand(in);
+        text = out ? sym_str(out) : NULL;
+        if (!in || !out || !text || strcmp(text, "2**x*2**y") != 0) {
+            fprintf(stderr, "expand power_exp mismatch\n");
+            return 110;
+        }
+        sym_string_free(text);
+        sym_expr_free(out);
+        sym_expr_free(in);
+
+        in = sym_parse_expr("binomial(x, 3)");
+        out = sym_expand_func(in, 1);
+        text = out ? sym_str(out) : NULL;
+        if (!in || !out || !text ||
+            strcmp(text, "x*(x - 2)*(x - 1)/6") != 0) {
+            fprintf(stderr, "expand_func binomial mismatch\n");
+            return 111;
+        }
+        sym_string_free(text);
+        sym_expr_free(out);
+        sym_expr_free(in);
+
+        in = sym_parse_expr("(3*x + 1)**2");
+        {
+            sym_expand_options_t opts;
+            memset(&opts, 0, sizeof(opts));
+            opts.deep = 1;
+            opts.power_base = 1;
+            opts.power_exp = 1;
+            opts.mul = 1;
+            opts.log = 1;
+            opts.multinomial = 1;
+            opts.basic = 1;
+            opts.has_modulus = 1;
+            opts.modulus = 5;
+            out = sym_expand_with_options(in, &opts);
+        }
+        text = out ? sym_str(out) : NULL;
+        if (!in || !out || !text ||
+            strcmp(text, "4*x**2 + x + 1") != 0) {
+            fprintf(stderr, "expand modulus mismatch\n");
+            return 112;
+        }
+        sym_string_free(text);
+        sym_expr_free(out);
+        sym_expr_free(in);
+
+        if (sym_expand(NULL) != NULL ||
+            sym_last_status() != SYM_ERR_INVALID_ARGUMENT) {
+            fprintf(stderr, "expand null validation mismatch\n");
+            return 113;
+        }
+        in = sym_parse_expr("x");
+        {
+            sym_expand_options_t opts;
+            memset(&opts, 0, sizeof(opts));
+            opts.deep = 1;
+            opts.multinomial = 1;
+            opts.mul = 1;
+            opts.has_modulus = 1;
+            opts.modulus = 0;
+            if (sym_expand_with_options(in, &opts) != NULL ||
+                sym_last_status() != SYM_ERR_DOMAIN) {
+                fprintf(stderr, "expand modulus error mismatch\n");
+                sym_expr_free(in);
+                return 113;
+            }
+        }
+        sym_expr_free(in);
     }
 
     sym_expr_free(two);

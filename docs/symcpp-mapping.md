@@ -410,6 +410,45 @@
     `lcm`、`monic`/`diff`/`homogenize`/`sqf_part`/`resultant`/`discriminant`
     返回新句柄或 `NULL`；空指针参数统一映射为 `SYM_ERR_INVALID_ARGUMENT`。
 
+- `core.expand` 当前切片（`sympy/core/expr.py::Expr.expand`、`sympy/core/function.py`
+  包装器、`Mul._eval_expand_mul`、`Pow._eval_expand_*`、`exp`/`log` 的展开钩子、
+  `binomial._eval_expand_func`、`radsimp.fraction`）：
+  - 公开头 `include/symcpp/core/expand.hpp`：`ExpandOptions` 对应
+    `deep/power_base/power_exp/mul/log/multinomial/basic/func/force/factor/exact/frac/numer/denom/modulus`；
+    `expand(expr, options)`、`expand(expr)` 及 `expand_mul/expand_multinomial/
+    expand_log/expand_power_base/expand_power_exp/expand_func`。`modulus <= 0`
+    或空表达式抛 `BaseCoreError`；`modulus` 对 `Float` 系数抛明确域错误（当前切片
+    不移除 Float 系数取模）。`complex`/`trig`/`subproduct` hints 因对应函数类未
+    移植未暴露；`basic` 为签名兼容空操作。
+  - 主循环复刻 `Expr.expand`：先按排序后的 hint 执行一次（`mul` 排在 `multinomial`
+    后），再做 `multinomial -> mul -> log` 直到不动点；`frac`/`numer`/`denom`
+    预处理走 `fraction(expr, exact)`；`modulus` 后处理对所有项（含独立常数项）
+    的数值系数按 `coeff % modulus` 归约并丢弃零项。
+  - `expand_mul`：整数/有理/符号 Mul 展开、`frac` 分子分母拆解、幂与加法乘积
+    分发；`expand_multinomial`：纯有理复数 `(a+bi)**n` 快速路径与一般多项式/加法
+    二项式展开（用阶乘/二项式系数实现 multinomial）；`expand_power_base` 按
+    `Pow._eval_expand_power_base` 处理 `force` 与正性假设；`expand_power_exp`
+    对 `Power(Add)` 的 `Exp`/数字底/一般底拆分；`expand_log` 支持
+    `force/factor` 及整数 perfect_power/factorint 展开；`expand_func` 支持
+    `binomial(x, k)` 展开为下降阶乘/分母。
+  - 修复 `src/core/mul.cpp` 以对齐上游 `Mul.flatten`：数值底非有理指数走
+    `num_exp`（同指数合并如 `2**x*3**x -> 6**x`，不同指数保持 `2**x*2**y` 乘积），
+    符号幂按 `_gather_if_needed` / `_gather` 按“指数系数 × 指数项”分组，不再把
+    同底任意指数无条件相加（如 `x**y*x**z` 保持分离）。该修复是
+    `expand(2**(x+y)) -> 2**x*2**y` 与 `expand_power_exp` 等价的前提，既有 26 项
+    CTest 回归与新增 2 项 expand 测试全部通过。
+  - 明确未纳入本切片的边界：`expand_log(factor=False)` 对“整系数 log 的乘除比值”
+    的上游 `_handleMul` 特殊替换未实现（普通 `factor=False` 保持不分解，`factor=True`
+    可分解）；`modulus` 的 Float 系数、超出 64 位范围的 `factorint`（`factor=True`
+    时仅有 perfect_power 根搜索兜底）未覆盖；`complex`/`trig`/`subproduct` hints
+    未暴露。
+  - `tests/golden/gen_expand.py` 与 `tests/golden/expand_runner.cpp` 覆盖 golden
+    442 条（默认展开、选项矩阵、包装器、modulus/frac/numer/denom、随机差分）；
+    `tests/core/expand_api_test.cpp` 覆盖 43 条 API/异常检查；C ABI 新增
+    `sym_expand`/`sym_expand_with_options`/六个 `sym_expand_*` 包装器与
+    `sym_expand_options_t`，`tests/capi/smoke.c` 追加烟测。云电脑普通 CTest 与
+    ASan/UBSan 构建需通过；构建缓存与冻结 SymPy `__pycache__` 提交前清理。
+
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
     超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
@@ -463,6 +502,7 @@ python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden
 python tests/golden/gen_ntheory.py --random 20 --seed 20261227  # 生成 golden_ntheory.tsv（curated + 随机差分）
 python tests/golden/gen_domains.py           # 生成 golden_domains.tsv（curated ZZ/QQ/PythonRational 差分）
 python tests/golden/gen_polytools.py        # 生成 golden_polytools.tsv（curated Poly 首切片差分）
+python tests/golden/gen_expand.py           # 生成 golden_expand.tsv（curated + 随机 expand 差分）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

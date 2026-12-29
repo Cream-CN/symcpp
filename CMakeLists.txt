@@ -25,6 +25,7 @@ set(SYMCPP_SOURCES
     src/core/mul.cpp
     src/core/power.cpp
     src/core/evalf.cpp
+    src/core/expand.cpp
     src/core/assumptions.cpp
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
@@ -180,6 +181,15 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_polytools_api_test tests/polys/polytools_api_test.cpp)
     target_link_libraries(symcpp_polytools_api_test PRIVATE symcpp)
     add_test(NAME polytools_api COMMAND symcpp_polytools_api_test)
+
+    add_executable(symcpp_expand_runner tests/golden/expand_runner.cpp)
+    target_link_libraries(symcpp_expand_runner PRIVATE symcpp)
+    add_test(NAME expand_golden COMMAND symcpp_expand_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_expand.tsv")
+
+    add_executable(symcpp_expand_api_test tests/core/expand_api_test.cpp)
+    target_link_libraries(symcpp_expand_api_test PRIVATE symcpp)
+    add_test(NAME expand_api COMMAND symcpp_expand_api_test)
 
     add_executable(symcpp_latex_runner tests/golden/latex_runner.cpp)
     target_link_libraries(symcpp_latex_runner PRIVATE symcpp)

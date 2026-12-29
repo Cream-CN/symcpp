@@ -15,6 +15,7 @@
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/evalf.hpp"
+#include "symcpp/core/expand.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -593,6 +594,150 @@ sym_expr_t* sym_evalf(const sym_expr_t* expr, int n) {
     }
     try {
         sym_expr_t* result = new sym_expr(symcpp::evalf(expr->expr, n));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand(const sym_expr_t* expr) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::expand(expr->expr));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_with_options(const sym_expr_t* expr,
+                                    const sym_expand_options_t* options) {
+    if (!expr || !options) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        symcpp::ExpandOptions o;
+        o.deep = options->deep != 0;
+        o.power_base = options->power_base != 0;
+        o.power_exp = options->power_exp != 0;
+        o.mul = options->mul != 0;
+        o.log = options->log != 0;
+        o.multinomial = options->multinomial != 0;
+        o.basic = options->basic != 0;
+        o.func = options->func != 0;
+        o.force = options->force != 0;
+        o.factor = options->factor != 0;
+        o.exact = options->exact != 0;
+        o.frac = options->frac != 0;
+        o.numer = options->numer != 0;
+        o.denom = options->denom != 0;
+        o.has_modulus = options->has_modulus != 0;
+        o.modulus = options->modulus;
+        sym_expr_t* result = new sym_expr(symcpp::expand(expr->expr, o));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_mul(const sym_expr_t* expr, int deep) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(symcpp::expand_mul(expr->expr, deep != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_multinomial(const sym_expr_t* expr, int deep) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::expand_multinomial(expr->expr, deep != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_log(const sym_expr_t* expr, int deep, int force,
+                           int factor) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::expand_log(expr->expr, deep != 0, force != 0, factor != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_power_base(const sym_expr_t* expr, int deep, int force) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result = new sym_expr(
+            symcpp::expand_power_base(expr->expr, deep != 0, force != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_power_exp(const sym_expr_t* expr, int deep) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::expand_power_exp(expr->expr, deep != 0));
+        set_status(SYM_OK);
+        return result;
+    } catch (...) {
+        set_status(map_exception());
+        return NULL;
+    }
+}
+
+sym_expr_t* sym_expand_func(const sym_expr_t* expr, int deep) {
+    if (!expr) {
+        set_status(SYM_ERR_INVALID_ARGUMENT);
+        return NULL;
+    }
+    try {
+        sym_expr_t* result =
+            new sym_expr(symcpp::expand_func(expr->expr, deep != 0));
         set_status(SYM_OK);
         return result;
     } catch (...) {

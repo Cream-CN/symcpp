@@ -57,6 +57,44 @@ sym_expr_t* sym_pow(const sym_expr_t* base, const sym_expr_t* exp);
 sym_expr_t* sym_evalf(const sym_expr_t* expr, int n);
 
 /*
+ * Expression expansion (core.expand slice: Expr.expand and the expand_*
+ * wrappers).  Zero-valued flags mean false; non-zero mean true.
+ * sym_expand() uses SymPy's default options (all hints except func/force/
+ * factor/exact/frac/numer/denom enabled).  sym_expand_with_options() reads a
+ * full option struct; modulus is only applied when has_modulus is non-zero.
+ * Failures return NULL with sym_last_status() != SYM_OK.
+ */
+typedef struct sym_expand_options {
+    int deep;
+    int power_base;
+    int power_exp;
+    int mul;
+    int log;
+    int multinomial;
+    int basic;
+    int func;
+    int force;
+    int factor;
+    int exact;
+    int frac;
+    int numer;
+    int denom;
+    int has_modulus;
+    long long modulus;
+} sym_expand_options_t;
+
+sym_expr_t* sym_expand(const sym_expr_t* expr);
+sym_expr_t* sym_expand_with_options(const sym_expr_t* expr,
+                                    const sym_expand_options_t* options);
+sym_expr_t* sym_expand_mul(const sym_expr_t* expr, int deep);
+sym_expr_t* sym_expand_multinomial(const sym_expr_t* expr, int deep);
+sym_expr_t* sym_expand_log(const sym_expr_t* expr, int deep, int force,
+                           int factor);
+sym_expr_t* sym_expand_power_base(const sym_expr_t* expr, int deep, int force);
+sym_expr_t* sym_expand_power_exp(const sym_expr_t* expr, int deep);
+sym_expr_t* sym_expand_func(const sym_expr_t* expr, int deep);
+
+/*
  * Propositional logic (sympy.logic.boolalg slice).
  * All functions report failures through NULL / -1 and sym_last_status().
  */
