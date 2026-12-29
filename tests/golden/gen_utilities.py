@@ -29,6 +29,11 @@ from sympy.utilities.iterables import (  # noqa: E402
     postfixes, common_prefix, common_suffix, take, uniq, has_dups,
     has_variety, is_palindromic, rotate_left, rotate_right, least_rotation,
     minlex, rotations, runs, sift, dict_merge, topological_sort,
+    strongly_connected_components, connected_components, multiset,
+    roundrobin, sequence_partitions, sequence_partitions_empty, partitions,
+    ordered_partitions, binary_partitions, multiset_combinations,
+    multiset_permutations, permute_signs, signed_permutations, reshape,
+    numbered_symbols,
 )
 from sympy.utilities.memoization import (  # noqa: E402
     recurrence_memo, assoc_recurrence_memo,
@@ -244,6 +249,171 @@ rows = []
 for i in range(5):
     rows.append([binomial_row(i, j) for j in range(i + 1)])
 add("assoc_binomial", "4", rows)
+
+# --- boundary-completion golden rows -------------------------------------
+
+def add_raw(op, input_text, want_text):
+    if "\t" in input_text or "\n" in input_text or "\t" in want_text or "\n" in want_text:
+        raise ValueError("unsupported character in raw row")
+    ROWS.append((op, input_text, want_text))
+
+# flatten(levels=...), exercised through C++ compile-time flatten_levels<L>.
+FLATTEN_DEPTH_CASES = [
+    ([1, 2, 3], [[1, 2], [3], []]),
+    ([[1, 2], [3]], [[[1, 2], [3]], [[4]]]),
+]
+for _, case in FLATTEN_DEPTH_CASES:
+    for levels in (0, 1, 2, 3):
+        try:
+            want = flatten(case, levels=levels)
+        except ValueError:
+            continue
+        add("flatten_levels" + opts(levels=levels), fmt(case), want)
+
+# reshape: template and sequence share one input pair [how, seq], want keeps
+# Python tuple/list syntax exactly as repr() emits it.
+RESHAPE_CASES = [
+    ([4], list(range(1, 9))),
+    ((4,), list(range(1, 9))),
+    ((2, 2), list(range(1, 9))),
+    ((2, [2]), list(range(1, 9))),
+    (((2,), [2]), list(range(1, 9))),
+    ((1, [2], 1), list(range(1, 9))),
+    (([[1], 1, (2,)],), list(range(1, 9))),
+    (([1], 1, (2,)), list(range(1, 9))),
+    ((0, 4), list(range(1, 9))),
+    (([0], 4), list(range(1, 5))),
+    (((0,), 4), list(range(1, 5))),
+    (([0], (0,), 4), list(range(1, 5))),
+    (([], (), 4), list(range(1, 5))),
+    (([[1], [2]],), [1]),
+]
+for how, seq in RESHAPE_CASES:
+    try:
+        result = reshape(seq, how)
+        add_raw("reshape", repr([how, seq]), repr(result))
+    except Exception:
+        pass
+
+# numbered_symbols: prefix|start|comma-excluded-names|count
+for prefix, start, excluded, count in (
+    ("x", 0, [], 5),
+    ("x", 3, [], 3),
+    ("x", 1, ["x1", "x3"], 4),
+    ("y_", -1, [], 3),
+    ("z", 0, ["z0", "z1", "z2"], 2),
+):
+    gen = numbered_symbols(prefix, start=start,
+                           exclude=[sp.Symbol(name) for name in excluded])
+    names = [next(gen).name for _ in range(count)]
+    add_raw("numbered_symbols",
+            "%s|%d|%s|%d" % (prefix, start, ",".join(excluded), count),
+            ",".join(names))
+
+# graph components
+GRAPH_CASES = [
+    ([1, 2, 3, 4], [[1, 2], [2, 1], [2, 3], [3, 4]]),
+    ([1, 2, 3, 4], [[1, 2], [2, 3]]),
+    ([1, 2, 3, 4], [[1, 2], [1, 3], [2, 4], [3, 4]]),
+    ([1, 2, 3], [[1, 2]]),
+    ([1, 2, 3], []),
+    ([], []),
+    ([1, 2, 3, 4, 5, 6],
+     [[1, 2], [2, 1], [3, 4], [4, 3], [4, 5], [5, 4], [6, 6]]),
+    ([1, 2, 3], [[1, 2], [2, 3], [3, 1], [1, 3]]),
+]
+for verts, edges in GRAPH_CASES:
+    text = fmt([verts, edges])
+    graph = (verts, [tuple(e) for e in edges])
+    add("strongly_connected_components", text,
+        strongly_connected_components(graph))
+    add("connected_components", text, connected_components(graph))
+
+# multiset / roundrobin / sequence partitions
+for seq in ([], [1], [2, 1, 2, 3, 1], [1, 1, 1], [3, 2, 1]):
+    add("multiset", fmt(seq), multiset(seq))
+for seqs in ([[1, 2], [3], [4, 5, 6]], [[], [1]], [[1, 2, 3]],
+             [[1], [2], [3]], []):
+    add("roundrobin", fmt(seqs), list(roundrobin(*seqs)))
+for seq, n in (([1, 2, 3], 2), ([1, 2, 3, 4], 2), ([1, 2, 3], 1),
+               ([1, 2, 3], 3), ([1, 2], 3), ([1, 2, 3], 0),
+               ([], 2), ([], 1)):
+    text = fmt(seq)
+    add("sequence_partitions" + opts(n=n), text,
+        list(sequence_partitions(seq, n)))
+    add("sequence_partitions_empty" + opts(n=n), text,
+        list(sequence_partitions_empty(seq, n)))
+
+# integer partitions: normalize dict to sorted [key, count] pairs.
+def norm_partition_map(mp):
+    return [[k, mp[k]] for k in sorted(mp)]
+
+for n in (0, 1, 2, 3, 4, 5, 6):
+    add("partitions", str(n), [norm_partition_map(p) for p in partitions(n)])
+    add("partitions_with_size", str(n),
+        [[cnt, norm_partition_map(p)] for cnt, p in partitions(n, size=True)])
+for n, m, k in ((6, 2, 3), (6, 3, 2), (5, 2, 0), (5, 0, 2),
+                (5, 1, 5), (5, 5, 1), (7, 3, 4), (4, -2, 2)):
+    ps = partitions(n, m, k)
+    add("partitions" + opts(m=m, k=k), str(n),
+        [norm_partition_map(p) for p in ps])
+
+def snapshot_partitions(iterable):
+    # upstream yields the same mutable list reference in the m-branch;
+    # snapshot copies represent the intended independent sequence values.
+    return [list(p) for p in iterable]
+
+for n in (0, 1, 2, 3, 4, 5, 6):
+    add("ordered_partitions", str(n), snapshot_partitions(ordered_partitions(n)))
+    for m in (1, 2, 3):
+        add("ordered_partitions" + opts(m=m), str(n),
+            snapshot_partitions(ordered_partitions(n, m)))
+        add("ordered_partitions" + opts(m=m, sort="false"), str(n),
+            snapshot_partitions(ordered_partitions(n, m, sort=False)))
+for n in (0, 1, -1, -3):
+    add("ordered_partitions", str(n), snapshot_partitions(ordered_partitions(n)))
+
+for n in range(1, 17):
+    # snapshot each yield because upstream yields one mutable list reference
+    snaps = [list(p) for p in binary_partitions(n)]
+    add("binary_partitions", str(n), snaps)
+
+# multiset combinations / permutations and signs
+MULTI_CASES = [
+    ([1, 1, 2, 2, 3], 2),
+    ([1, 1, 1], 2),
+    ([1, 2, 3], 2),
+    ([1, 2, 2, 3], 3),
+    ([1, 2], 0),
+    ([], 0),
+    ([1, 2], 3),
+]
+for seq, k in MULTI_CASES:
+    add("multiset_combinations" + opts(n=k), fmt(seq),
+        list(multiset_combinations(seq, k)))
+
+MULTI_PERM_CASES = [
+    ([1, 1, 2], None),
+    ([1, 1, 2], 2),
+    ([1, 1, 2], 1),
+    ([1, 1, 2], 0),
+    ([1, 1, 2], 4),
+    ([], None),
+    ([], 2),
+    ([1, 2, 3], None),
+    ([], 0),
+]
+for seq, size in MULTI_PERM_CASES:
+    text = fmt(seq)
+    if size is None:
+        add("multiset_permutations", text, list(multiset_permutations(seq)))
+    else:
+        add("multiset_permutations" + opts(size=size), text,
+            list(multiset_permutations(seq, size)))
+
+for seq in ([0, 1, 2], [1, 2], [], [0, 0], [1, 2, 3], [-2, 0, 1]):
+    add("permute_signs", fmt(seq), list(permute_signs(seq)))
+    add("signed_permutations", fmt(seq), list(signed_permutations(seq)))
 
 out = HERE / "golden_utilities.tsv"
 lines = ["\t".join(row) for row in ROWS]

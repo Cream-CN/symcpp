@@ -3,20 +3,27 @@
 // sympy/utilities/iterables.py in the frozen upstream checkout
 // (0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
-// Slice scope: is_palindromic, flatten (unlimited levels, homogeneous nested
-// std::vector), unflatten, group/group_counts, variations, subsets, cartes,
-// prefixes, postfixes, common_prefix, common_suffix, take, uniq, has_dups,
-// has_variety, rotate_left, rotate_right, least_rotation, minlex, runs, sift,
-// sift_binary, dict_merge and topological_sort.  Python's heterogeneous
-// nested lists, generators, reshape templates, capture, numbered_symbols and
-// graph component helpers remain for later slices.
+// Implemented slice: is_palindromic, flatten (unlimited levels and
+// compile-time flatten_levels<Levels>), unflatten, reshape (ReshapeTemplate /
+// ReshapedValue preserving LIST/TUPLE/SET nodes), group/group_counts,
+// variations, subsets, cartes, prefixes, postfixes, common_prefix,
+// common_suffix, take, uniq, has_dups, has_variety, rotate_left,
+// rotate_right, least_rotation, minlex, runs, sift, sift_binary, dict_merge,
+// topological_sort, strongly_connected_components, connected_components,
+// multiset, roundrobin and sequence_partitions[_empty].  capture is declared
+// here and implemented in src/utilities/iterables.cpp.  Remaining structural
+// boundaries: heterogeneous Python containers and Basic `cls` flattening,
+// infinite generators other than numbered_symbols, remaining combinatorial
+// iterator families and C ABI exposure of utility templates.
 #ifndef SYMCPP_UTILITIES_ITERABLES_HPP
 #define SYMCPP_UTILITIES_ITERABLES_HPP
 
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <initializer_list>
 #include <limits>
+#include <map>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -26,6 +33,18 @@
 
 namespace symcpp {
 namespace utilities {
+
+namespace detail {
+
+const int kMaxRecursionDepth = 512;
+
+inline void check_rec_depth(int depth) {
+    if (depth > kMaxRecursionDepth) {
+        throw UtilitiesError("maximum recursion depth exceeded");
+    }
+}
+
+}  // namespace detail
 
 // ---------------------------------------------------------------------------
 // flatten
@@ -47,25 +66,268 @@ struct flatten_value<std::vector<T, Alloc> > {
     typedef typename flatten_value<T>::type type;
 };
 
+namespace detail {
+
 template <typename T>
 typename std::enable_if<!is_std_vector<T>::value, std::vector<T> >::type
-flatten(const std::vector<T>& seq) {
+flatten_impl(const std::vector<T>& seq, int depth) {
+    check_rec_depth(depth);
     return seq;
 }
 
 template <typename T>
 typename std::enable_if<is_std_vector<T>::value,
                         std::vector<typename flatten_value<T>::type> >::type
-flatten(const std::vector<T>& seq) {
+flatten_impl(const std::vector<T>& seq, int depth) {
+    check_rec_depth(depth);
     typedef typename flatten_value<T>::type Leaf;
     std::vector<Leaf> out;
     for (typename std::vector<T>::const_iterator it = seq.begin();
          it != seq.end(); ++it) {
-        std::vector<Leaf> part = flatten(*it);
+        std::vector<Leaf> part = flatten_impl(*it, depth + 1);
         out.insert(out.end(), part.begin(), part.end());
     }
     return out;
 }
+
+template <int Levels, typename Seq, bool IsVec = is_std_vector<Seq>::value>
+struct flatten_level_result;
+
+template <int Levels, typename Seq>
+struct flatten_level_result<Levels, Seq, false> {
+    typedef std::vector<Seq> type;
+};
+
+template <typename T>
+struct flatten_level_result<0, std::vector<T>, true> {
+    typedef std::vector<T> type;
+};
+
+template <int Levels, typename T, bool IsVec = is_std_vector<T>::value>
+struct flatten_level_next;
+
+template <int Levels, typename T>
+struct flatten_level_next<Levels, T, false> {
+    typedef std::vector<T> type;
+};
+
+template <int Levels, typename T>
+struct flatten_level_next<Levels, T, true> {
+    typedef typename flatten_level_result<Levels - 1, T, true>::type type;
+};
+
+template <int Levels, typename T>
+struct flatten_level_result<Levels, std::vector<T>, true>
+    : flatten_level_next<Levels, T> {};
+
+template <int Levels, typename T>
+typename std::enable_if<
+    !is_std_vector<T>::value,
+    typename flatten_level_result<Levels, std::vector<T> >::type>::type
+flatten_levels_impl(const std::vector<T>& seq, int depth) {
+    check_rec_depth(depth);
+    return seq;
+}
+
+template <int Levels, typename T>
+typename std::enable_if<
+    is_std_vector<T>::value && Levels == 0,
+    typename flatten_level_result<Levels, std::vector<T> >::type>::type
+flatten_levels_impl(const std::vector<T>& seq, int depth) {
+    check_rec_depth(depth);
+    return seq;
+}
+
+template <int Levels, typename T>
+typename std::enable_if<
+    is_std_vector<T>::value && (Levels > 0),
+    typename flatten_level_result<Levels, std::vector<T> >::type>::type
+flatten_levels_impl(const std::vector<T>& seq, int depth) {
+    check_rec_depth(depth);
+    typedef typename flatten_level_result<Levels, std::vector<T> >::type Out;
+    Out out;
+    for (typename std::vector<T>::const_iterator it = seq.begin();
+         it != seq.end(); ++it) {
+        Out part = flatten_levels_impl<Levels - 1>(*it, depth + 1);
+        out.insert(out.end(), part.begin(), part.end());
+    }
+    return out;
+}
+
+}  // namespace detail
+
+template <typename T>
+typename std::enable_if<!is_std_vector<T>::value, std::vector<T> >::type
+flatten(const std::vector<T>& seq) {
+    return detail::flatten_impl(seq, 0);
+}
+
+template <typename T>
+typename std::enable_if<is_std_vector<T>::value,
+                        std::vector<typename flatten_value<T>::type> >::type
+flatten(const std::vector<T>& seq) {
+    return detail::flatten_impl(seq, 0);
+}
+
+// Compile-time counterpart of flatten(iterable, levels=N) for homogeneous
+// nested std::vector values.  Levels must be >= 0; levels 0 returns the
+// original sequence, levels beyond the nesting depth fully flatten it.
+template <int Levels, typename T>
+typename detail::flatten_level_result<Levels, std::vector<T> >::type
+flatten_levels(const std::vector<T>& seq) {
+    static_assert(Levels >= 0, "expected non-negative number of levels");
+    return detail::flatten_levels_impl<Levels>(seq, 0);
+}
+
+// ---------------------------------------------------------------------------
+// reshape (ReshapeTemplate mirrors nested Python list/tuple/set templates)
+// ---------------------------------------------------------------------------
+
+struct ReshapeTemplate {
+    enum Kind { LIST, TUPLE, SET, COUNT };
+    Kind kind;
+    int count;
+    std::vector<ReshapeTemplate> children;
+
+    ReshapeTemplate() : kind(COUNT), count(0) {}
+    ReshapeTemplate(int n) : kind(COUNT), count(n) {}
+
+    static ReshapeTemplate count_of(int n) { return ReshapeTemplate(n); }
+
+    static ReshapeTemplate list_of(
+        std::initializer_list<ReshapeTemplate> items) {
+        return container(LIST, std::vector<ReshapeTemplate>(items));
+    }
+    static ReshapeTemplate tuple_of(
+        std::initializer_list<ReshapeTemplate> items) {
+        return container(TUPLE, std::vector<ReshapeTemplate>(items));
+    }
+    static ReshapeTemplate set_of(
+        std::initializer_list<ReshapeTemplate> items) {
+        return container(SET, std::vector<ReshapeTemplate>(items));
+    }
+    static ReshapeTemplate list_of(std::vector<ReshapeTemplate> items) {
+        return container(LIST, std::move(items));
+    }
+    static ReshapeTemplate tuple_of(std::vector<ReshapeTemplate> items) {
+        return container(TUPLE, std::move(items));
+    }
+    static ReshapeTemplate set_of(std::vector<ReshapeTemplate> items) {
+        return container(SET, std::move(items));
+    }
+
+private:
+    static ReshapeTemplate container(Kind k, std::vector<ReshapeTemplate> ch) {
+        ReshapeTemplate t;
+        t.kind = k;
+        t.count = 0;
+        t.children = std::move(ch);
+        return t;
+    }
+};
+
+template <typename T>
+struct ReshapedValue {
+    enum Kind { LIST, TUPLE, SET, LEAF };
+    Kind kind;
+    std::vector<T> leaf_values;  // 0 or 1 element; avoids T default ctor
+    std::vector<ReshapedValue> children;
+
+    ReshapedValue() : kind(LIST) {}
+
+    static ReshapedValue leaf(const T& value) {
+        ReshapedValue node;
+        node.kind = LEAF;
+        node.leaf_values.push_back(value);
+        return node;
+    }
+    static ReshapedValue container(Kind k,
+                                   std::vector<ReshapedValue> kids) {
+        ReshapedValue node;
+        node.kind = k;
+        node.children = std::move(kids);
+        return node;
+    }
+    bool is_leaf() const { return kind == LEAF; }
+    const T& value() const {
+        if (kind != LEAF || leaf_values.empty()) {
+            throw UtilitiesError("reshape node is not a leaf");
+        }
+        return leaf_values.front();
+    }
+};
+
+namespace detail {
+
+inline void reshape_validate(const ReshapeTemplate& t, long long& total,
+                             bool& negative, int depth) {
+    check_rec_depth(depth);
+    if (t.kind == ReshapeTemplate::COUNT) {
+        if (t.count < 0) negative = true;
+        total += static_cast<long long>(t.count);
+        return;
+    }
+    for (std::size_t i = 0; i < t.children.size(); ++i) {
+        reshape_validate(t.children[i], total, negative, depth + 1);
+    }
+}
+
+template <typename T>
+ReshapedValue<T> reshape_make_group(const ReshapeTemplate& t,
+                                    const std::vector<T>& seq,
+                                    std::size_t& pos, int depth) {
+    check_rec_depth(depth);
+    if (t.kind == ReshapeTemplate::COUNT) {
+        throw UtilitiesError("reshape template root must be a sequence");
+    }
+    typename ReshapedValue<T>::Kind kind = ReshapedValue<T>::LIST;
+    if (t.kind == ReshapeTemplate::TUPLE) kind = ReshapedValue<T>::TUPLE;
+    if (t.kind == ReshapeTemplate::SET) kind = ReshapedValue<T>::SET;
+    std::vector<ReshapedValue<T> > kids;
+    for (std::size_t i = 0; i < t.children.size(); ++i) {
+        const ReshapeTemplate& item = t.children[i];
+        if (item.kind == ReshapeTemplate::COUNT) {
+            for (int k = 0; k < item.count; ++k) {
+                kids.push_back(ReshapedValue<T>::leaf(seq[pos++]));
+            }
+        } else {
+            kids.push_back(reshape_make_group(item, seq, pos, depth + 1));
+        }
+    }
+    return ReshapedValue<T>::container(kind, std::move(kids));
+}
+
+}  // namespace detail
+
+template <typename T>
+std::vector<ReshapedValue<T> > reshape(const std::vector<T>& seq,
+                                       const ReshapeTemplate& how) {
+    if (how.kind == ReshapeTemplate::COUNT) {
+        throw UtilitiesError(
+            "template must contain nonnegative counts with a positive sum "
+            "that divides the sequence length");
+    }
+    long long total = 0;
+    bool negative = false;
+    detail::reshape_validate(how, total, negative, 0);
+    if (negative || total <= 0 ||
+        seq.size() % static_cast<std::size_t>(total) != 0) {
+        throw UtilitiesError(
+            "template must contain nonnegative counts with a positive sum "
+            "that divides the sequence length");
+    }
+    std::vector<ReshapedValue<T> > out;
+    const std::size_t groups =
+        seq.size() / static_cast<std::size_t>(total);
+    std::size_t pos = 0;
+    for (std::size_t g = 0; g < groups; ++g) {
+        out.push_back(detail::reshape_make_group(how, seq, pos, 0));
+    }
+    return out;
+}
+
+// capture: return text written to std::cout by func().
+std::string capture(const std::function<void()>& func);
 
 // ---------------------------------------------------------------------------
 // small predicates and grouping
@@ -178,7 +440,8 @@ namespace detail {
 template <typename T>
 void combinations_rec(const std::vector<T>& seq, std::size_t start,
                       long long need, std::vector<T>& cur,
-                      std::vector<std::vector<T> >& out) {
+                      std::vector<std::vector<T> >& out, int depth = 0) {
+    check_rec_depth(depth);
     if (need == 0) {
         out.push_back(cur);
         return;
@@ -189,7 +452,7 @@ void combinations_rec(const std::vector<T>& seq, std::size_t start,
     if (static_cast<std::size_t>(need) > n - start) return;
     for (std::size_t i = start; i + static_cast<std::size_t>(need) <= n; ++i) {
         cur.push_back(seq[i]);
-        combinations_rec(seq, i + 1, need - 1, cur, out);
+        combinations_rec(seq, i + 1, need - 1, cur, out, depth + 1);
         cur.pop_back();
     }
 }
@@ -198,7 +461,9 @@ template <typename T>
 void combinations_with_replacement_rec(const std::vector<T>& seq,
                                        std::size_t start, long long need,
                                        std::vector<T>& cur,
-                                       std::vector<std::vector<T> >& out) {
+                                       std::vector<std::vector<T> >& out,
+                                       int depth = 0) {
+    check_rec_depth(depth);
     if (need == 0) {
         out.push_back(cur);
         return;
@@ -207,7 +472,8 @@ void combinations_with_replacement_rec(const std::vector<T>& seq,
     const std::size_t n = seq.size();
     for (std::size_t i = start; i < n; ++i) {
         cur.push_back(seq[i]);
-        combinations_with_replacement_rec(seq, i, need - 1, cur, out);
+        combinations_with_replacement_rec(seq, i, need - 1, cur, out,
+                                          depth + 1);
         cur.pop_back();
     }
 }
@@ -215,7 +481,8 @@ void combinations_with_replacement_rec(const std::vector<T>& seq,
 template <typename T>
 void permutations_rec(const std::vector<T>& seq, std::size_t need,
                       std::vector<bool>& used, std::vector<T>& cur,
-                      std::vector<std::vector<T> >& out) {
+                      std::vector<std::vector<T> >& out, int depth = 0) {
+    check_rec_depth(depth);
     if (cur.size() == need) {
         out.push_back(cur);
         return;
@@ -224,7 +491,7 @@ void permutations_rec(const std::vector<T>& seq, std::size_t need,
         if (used[i]) continue;
         used[i] = true;
         cur.push_back(seq[i]);
-        permutations_rec(seq, need, used, cur, out);
+        permutations_rec(seq, need, used, cur, out, depth + 1);
         cur.pop_back();
         used[i] = false;
     }
@@ -232,28 +499,32 @@ void permutations_rec(const std::vector<T>& seq, std::size_t need,
 
 template <typename T>
 void product_rec(const std::vector<T>& seq, std::size_t need,
-                 std::vector<T>& cur, std::vector<std::vector<T> >& out) {
+                 std::vector<T>& cur, std::vector<std::vector<T> >& out,
+                 int depth = 0) {
+    check_rec_depth(depth);
     if (cur.size() == need) {
         out.push_back(cur);
         return;
     }
     for (std::size_t i = 0; i < seq.size(); ++i) {
         cur.push_back(seq[i]);
-        product_rec(seq, need, cur, out);
+        product_rec(seq, need, cur, out, depth + 1);
         cur.pop_back();
     }
 }
 
 template <typename T>
 void cartesian_rec(const std::vector<std::vector<T> >& seqs, std::size_t idx,
-                   std::vector<T>& cur, std::vector<std::vector<T> >& out) {
+                   std::vector<T>& cur, std::vector<std::vector<T> >& out,
+                   int depth = 0) {
+    check_rec_depth(depth);
     if (idx == seqs.size()) {
         out.push_back(cur);
         return;
     }
     for (std::size_t i = 0; i < seqs[idx].size(); ++i) {
         cur.push_back(seqs[idx][i]);
-        cartesian_rec(seqs, idx + 1, cur, out);
+        cartesian_rec(seqs, idx + 1, cur, out, depth + 1);
         cur.pop_back();
     }
 }
@@ -647,6 +918,727 @@ template <typename T>
 std::vector<T> topological_sort(const std::vector<T>& vertices,
                                 const std::vector<std::pair<T, T> >& edges) {
     return topological_sort(vertices, edges, IdentityKey<T>());
+}
+
+
+// ---------------------------------------------------------------------------
+// graph components (iterables.py strongly_connected_components /
+// connected_components, iterative Tarjan in the same order as upstream)
+// ---------------------------------------------------------------------------
+
+namespace detail {
+
+template <typename T>
+std::size_t graph_vertex_index(const std::vector<T>& verts, const T& v) {
+    for (std::size_t i = 0; i < verts.size(); ++i) {
+        if (verts[i] == v) return i;
+    }
+    return verts.size();
+}
+
+}  // namespace detail
+
+template <typename T>
+std::vector<std::vector<T> > strongly_connected_components(
+    const std::vector<T>& vertices,
+    const std::vector<std::pair<T, T> >& edges) {
+    std::vector<T> uniq;
+    for (std::size_t i = 0; i < vertices.size(); ++i) {
+        if (detail::graph_vertex_index(uniq, vertices[i]) == uniq.size()) {
+            uniq.push_back(vertices[i]);
+        }
+    }
+    const std::size_t U = uniq.size();
+    std::vector<std::vector<std::size_t> > adj(U);
+    for (std::size_t e = 0; e < edges.size(); ++e) {
+        const std::size_t u =
+            detail::graph_vertex_index(uniq, edges[e].first);
+        const std::size_t w =
+            detail::graph_vertex_index(uniq, edges[e].second);
+        if (u == U || w == U) {
+            throw UtilitiesError("edge endpoint not in vertex set");
+        }
+        adj[u].push_back(w);
+    }
+
+    std::vector<long long> indices(U, -1);
+    std::vector<long long> lowlink(U, -1);
+    std::vector<char> in_stack(U, 0);
+    std::vector<std::size_t> stack;
+    struct Frame {
+        std::size_t v;
+        std::size_t next;
+    };
+    std::vector<Frame> callstack;
+    std::vector<std::vector<T> > components;
+
+    for (std::size_t root = 0; root < U; ++root) {
+        if (indices[root] != -1) continue;
+        indices[root] = lowlink[root] = static_cast<long long>(stack.size());
+        stack.push_back(root);
+        in_stack[root] = 1;
+        callstack.push_back(Frame{root, 0});
+
+        while (!callstack.empty()) {
+            const std::size_t v1 = callstack.back().v;
+            bool advanced = false;
+            if (callstack.back().next < adj[v1].size()) {
+                const std::size_t v2 = adj[v1][callstack.back().next++];
+                advanced = true;
+                if (indices[v2] == -1) {
+                    indices[v2] = lowlink[v2] =
+                        static_cast<long long>(stack.size());
+                    stack.push_back(v2);
+                    in_stack[v2] = 1;
+                    callstack.push_back(Frame{v2, 0});
+                } else if (in_stack[v2]) {
+                    lowlink[v1] = std::min(lowlink[v1], indices[v2]);
+                }
+            }
+            if (!advanced) {
+                if (lowlink[v1] == indices[v1]) {
+                    std::vector<T> component;
+                    while (true) {
+                        if (stack.empty()) {
+                            throw UtilitiesError("invalid Tarjan stack state");
+                        }
+                        const std::size_t x = stack.back();
+                        stack.pop_back();
+                        in_stack[x] = 0;
+                        component.push_back(uniq[x]);
+                        if (x == v1) break;
+                    }
+                    std::reverse(component.begin(), component.end());
+                    components.push_back(component);
+                }
+                callstack.pop_back();
+                if (!callstack.empty()) {
+                    const std::size_t parent = callstack.back().v;
+                    lowlink[parent] =
+                        std::min(lowlink[parent], lowlink[v1]);
+                }
+            }
+        }
+    }
+    return components;
+}
+
+template <typename T>
+std::vector<std::vector<T> > connected_components(
+    const std::vector<T>& vertices,
+    const std::vector<std::pair<T, T> >& edges) {
+    std::vector<std::pair<T, T> > undirected;
+    undirected.reserve(edges.size() * 2);
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        undirected.push_back(edges[i]);
+        undirected.push_back(std::make_pair(edges[i].second, edges[i].first));
+    }
+    return strongly_connected_components(vertices, undirected);
+}
+
+// ---------------------------------------------------------------------------
+// multiset / roundrobin / sequence_partitions
+// ---------------------------------------------------------------------------
+
+template <typename T>
+std::vector<std::pair<T, std::size_t> > multiset(const std::vector<T>& seq) {
+    std::vector<std::pair<T, std::size_t> > out;
+    for (std::size_t i = 0; i < seq.size(); ++i) {
+        bool found = false;
+        for (std::size_t j = 0; j < out.size(); ++j) {
+            if (out[j].first == seq[i]) {
+                ++out[j].second;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            out.push_back(std::make_pair(seq[i], std::size_t(1)));
+        }
+    }
+    return out;
+}
+
+template <typename T>
+std::vector<T> roundrobin(const std::vector<std::vector<T> >& seqs) {
+    std::vector<T> out;
+    std::size_t max_len = 0;
+    for (std::size_t i = 0; i < seqs.size(); ++i) {
+        max_len = std::max(max_len, seqs[i].size());
+    }
+    for (std::size_t col = 0; col < max_len; ++col) {
+        for (std::size_t i = 0; i < seqs.size(); ++i) {
+            if (col < seqs[i].size()) out.push_back(seqs[i][col]);
+        }
+    }
+    return out;
+}
+
+namespace detail {
+
+template <typename T>
+std::vector<std::vector<std::vector<T> > > sequence_partitions_impl(
+    const std::vector<T>& l, int n, bool allow_empty, int depth) {
+    check_rec_depth(depth);
+    std::vector<std::vector<std::vector<T> > > out;
+    if (n < 1) return out;
+    // Without empty bins every bin consumes at least one element; pruning
+    // here also prevents exponential backtracking on infeasible n > len(l).
+    if (!allow_empty &&
+        (l.empty() || static_cast<std::size_t>(n) > l.size())) {
+        return out;
+    }
+    if (n == 1) {
+        if (!l.empty() || allow_empty) {
+            out.push_back(std::vector<std::vector<T> >(1, l));
+        }
+        return out;
+    }
+    const std::size_t start = allow_empty ? 0 : 1;
+    for (std::size_t i = start; i <= l.size(); ++i) {
+        if (!allow_empty && i == l.size()) break;
+        std::vector<T> head(l.begin(), l.begin() +
+                                         static_cast<std::ptrdiff_t>(i));
+        std::vector<T> tail(l.begin() + static_cast<std::ptrdiff_t>(i),
+                            l.end());
+        std::vector<std::vector<std::vector<T> > > sub =
+            sequence_partitions_impl(tail, n - 1, allow_empty, depth + 1);
+        for (std::size_t k = 0; k < sub.size(); ++k) {
+            std::vector<std::vector<T> > part;
+            part.reserve(sub[k].size() + 1);
+            part.push_back(head);
+            part.insert(part.end(), sub[k].begin(), sub[k].end());
+            out.push_back(part);
+        }
+    }
+    return out;
+}
+
+}  // namespace detail
+
+template <typename T>
+std::vector<std::vector<std::vector<T> > > sequence_partitions(
+    const std::vector<T>& l, int n) {
+    return detail::sequence_partitions_impl(l, n, false, 0);
+}
+
+template <typename T>
+std::vector<std::vector<std::vector<T> > > sequence_partitions_empty(
+    const std::vector<T>& l, int n) {
+    return detail::sequence_partitions_impl(l, n, true, 0);
+}
+
+// ---------------------------------------------------------------------------
+// integer partitions (iterables.py partitions / ordered_partitions)
+// ---------------------------------------------------------------------------
+
+struct PartitionInfo {
+    std::size_t count;
+    std::map<int, std::size_t> parts;
+};
+
+namespace detail {
+
+inline std::vector<PartitionInfo> partitions_core(int n, bool has_m, int m_in,
+                                                  bool has_k, int k_in) {
+    std::vector<PartitionInfo> out;
+    if (n <= 0 || (has_m && m_in < 1) || (has_k && k_in < 1) ||
+        (has_m && has_k &&
+         static_cast<long long>(m_in) * static_cast<long long>(k_in) < n)) {
+        PartitionInfo empty_info;
+        empty_info.count = 0;
+        out.push_back(empty_info);
+        return out;
+    }
+    int m = has_m ? std::min(m_in, n) : n;
+    int k = std::min(has_k ? k_in : n, n);
+    int q = n / k;
+    int r = n % k;
+    std::map<int, std::size_t> ms;
+    ms[k] = static_cast<std::size_t>(q);
+    std::vector<int> keys(1, k);
+    if (r) {
+        ms[r] = 1;
+        keys.push_back(r);
+    }
+    int room = m - q - (r ? 1 : 0);
+
+    auto emit = [&]() {
+        PartitionInfo info;
+        info.count = 0;
+        for (std::map<int, std::size_t>::const_iterator it = ms.begin();
+             it != ms.end(); ++it) {
+            info.count += it->second;
+        }
+        info.parts = ms;
+        out.push_back(info);
+    };
+    emit();
+
+    while (!(keys.size() == 1 && keys[0] == 1)) {
+        int reuse = 0;
+        if (!keys.empty() && keys.back() == 1) {
+            keys.pop_back();
+            std::map<int, std::size_t>::iterator it = ms.find(1);
+            if (it != ms.end()) {
+                reuse = static_cast<int>(it->second);
+                ms.erase(it);
+            }
+            room += reuse;
+        }
+        int need = 0;
+        while (true) {
+            if (keys.empty()) return out;
+            const int i_orig = keys.back();
+            std::map<int, std::size_t>::iterator it = ms.find(i_orig);
+            if (it == ms.end()) {
+                throw UtilitiesError("invalid partition state");
+            }
+            const int newcount = static_cast<int>(it->second) - 1;
+            it->second = static_cast<std::size_t>(newcount);
+            reuse += i_orig;
+            if (newcount == 0) {
+                keys.pop_back();
+                ms.erase(i_orig);
+            }
+            room += 1;
+            const int i = i_orig - 1;
+            if (i <= 0) return out;
+            const int qq = reuse / i;
+            const int rr = reuse % i;
+            need = qq + (rr ? 1 : 0);
+            if (need > room) {
+                if (keys.empty()) return out;
+                continue;
+            }
+            ms[i] = static_cast<std::size_t>(qq);
+            keys.push_back(i);
+            if (rr) {
+                ms[rr] = 1;
+                keys.push_back(rr);
+            }
+            break;
+        }
+        room -= need;
+        emit();
+    }
+    return out;
+}
+
+}  // namespace detail
+
+inline std::vector<std::map<int, std::size_t> > partitions(int n) {
+    std::vector<PartitionInfo> infos =
+        detail::partitions_core(n, false, 0, false, 0);
+    std::vector<std::map<int, std::size_t> > out;
+    for (std::size_t i = 0; i < infos.size(); ++i) {
+        out.push_back(infos[i].parts);
+    }
+    return out;
+}
+
+inline std::vector<std::map<int, std::size_t> > partitions(int n, int m) {
+    std::vector<PartitionInfo> infos =
+        detail::partitions_core(n, true, m, false, 0);
+    std::vector<std::map<int, std::size_t> > out;
+    for (std::size_t i = 0; i < infos.size(); ++i) {
+        out.push_back(infos[i].parts);
+    }
+    return out;
+}
+
+inline std::vector<std::map<int, std::size_t> > partitions(int n, int m,
+                                                           int k) {
+    std::vector<PartitionInfo> infos =
+        detail::partitions_core(n, true, m, true, k);
+    std::vector<std::map<int, std::size_t> > out;
+    for (std::size_t i = 0; i < infos.size(); ++i) {
+        out.push_back(infos[i].parts);
+    }
+    return out;
+}
+
+inline std::vector<PartitionInfo> partitions_with_size(int n) {
+    return detail::partitions_core(n, false, 0, false, 0);
+}
+
+inline std::vector<PartitionInfo> partitions_with_size(int n, int m) {
+    return detail::partitions_core(n, true, m, false, 0);
+}
+
+inline std::vector<PartitionInfo> partitions_with_size(int n, int m, int k) {
+    return detail::partitions_core(n, true, m, true, k);
+}
+
+// ordered_partitions mirrors iterables.py::ordered_partitions.
+inline std::vector<std::vector<int> > ordered_partitions(int n, int m = -1,
+                                                         bool sort = true) {
+    std::vector<std::vector<int> > out;
+    if (n < 1 || (m != -1 && m < 1)) {
+        out.push_back(std::vector<int>());
+        return out;
+    }
+    if (m == -1) {
+        std::vector<int> a(static_cast<std::size_t>(n), 1);
+        int y = -1;
+        int v = n;
+        while (v > 0) {
+            --v;
+            int x = a[static_cast<std::size_t>(v)] + 1;
+            while (y >= 2 * x) {
+                a[static_cast<std::size_t>(v)] = x;
+                y -= x;
+                ++v;
+            }
+            const int w = v + 1;
+            while (x <= y) {
+                a[static_cast<std::size_t>(v)] = x;
+                if (w < static_cast<int>(a.size())) {
+                    a[static_cast<std::size_t>(w)] = y;
+                } else {
+                    throw UtilitiesError("ordered_partitions index out of range");
+                }
+                out.push_back(std::vector<int>(
+                    a.begin(),
+                    a.begin() + static_cast<std::ptrdiff_t>(w + 1)));
+                ++x;
+                --y;
+            }
+            a[static_cast<std::size_t>(v)] = x + y;
+            y = a[static_cast<std::size_t>(v)] - 1;
+            out.push_back(std::vector<int>(
+                a.begin(), a.begin() + static_cast<std::ptrdiff_t>(w)));
+        }
+        return out;
+    }
+    if (m == 1) {
+        out.push_back(std::vector<int>(1, n));
+        return out;
+    }
+    if (n == m) {
+        out.push_back(std::vector<int>(static_cast<std::size_t>(n), 1));
+        return out;
+    }
+    for (int b = 1; b <= n / m; ++b) {
+        std::vector<int> a(static_cast<std::size_t>(m), b);
+        const int x = n - b * m;
+        if (x == 0) {
+            if (sort) out.push_back(a);
+        } else if (!sort && x <= m) {
+            std::vector<std::vector<int> > axs =
+                ordered_partitions(x, -1, false);
+            for (std::size_t q = 0; q < axs.size(); ++q) {
+                const std::vector<int>& ax = axs[q];
+                const std::size_t mi = ax.size();
+                if (mi > a.size()) {
+                    throw UtilitiesError("ordered_partitions slice mismatch");
+                }
+                const std::size_t start = a.size() - mi;
+                a.resize(start);
+                for (std::size_t i = 0; i < ax.size(); ++i) {
+                    a.push_back(ax[i] + b);
+                }
+                out.push_back(a);
+                a.resize(start);
+                a.insert(a.end(), mi, b);
+            }
+        } else {
+            for (int mi = 1; mi < m; ++mi) {
+                std::vector<std::vector<int> > axs =
+                    ordered_partitions(x, mi, true);
+                for (std::size_t q = 0; q < axs.size(); ++q) {
+                    const std::vector<int>& ax = axs[q];
+                    if (ax.size() > a.size()) {
+                        throw UtilitiesError(
+                            "ordered_partitions slice mismatch");
+                    }
+                    const std::size_t start = a.size() - ax.size();
+                    a.resize(start);
+                    for (std::size_t i = 0; i < ax.size(); ++i) {
+                        a.push_back(ax[i] + b);
+                    }
+                    out.push_back(a);
+                    a.resize(start);
+                    a.insert(a.end(), static_cast<std::size_t>(mi),
+                             b);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+// binary_partitions generates one vector copy per yielded state.  Upstream
+// yields the same mutable list reference; materializing it without copying
+// aliases later mutations, which is why the C++ API returns independent values.
+inline std::vector<std::vector<int> > binary_partitions(int n) {
+    std::vector<std::vector<int> > out;
+    if (n < 1) return out;
+    int power = 1;
+    while (power < n) {
+        if (power > std::numeric_limits<int>::max() / 2) {
+            throw UtilitiesError("binary_partitions input too large");
+        }
+        power <<= 1;
+    }
+    int acc = 0;
+    std::vector<int> partition;
+    while (power > 0) {
+        if (acc + power <= n) {
+            partition.push_back(power);
+            acc += power;
+        }
+        power >>= 1;
+    }
+    int last_num = static_cast<int>(partition.size()) - 1 - (n & 1);
+    while (last_num >= 0) {
+        out.push_back(partition);
+        if (partition[static_cast<std::size_t>(last_num)] == 2) {
+            partition[static_cast<std::size_t>(last_num)] = 1;
+            partition.push_back(1);
+            --last_num;
+            continue;
+        }
+        partition.push_back(1);
+        partition[static_cast<std::size_t>(last_num)] >>= 1;
+        const int x_init = partition[static_cast<std::size_t>(last_num)];
+        partition[static_cast<std::size_t>(last_num + 1)] = x_init;
+        const int x0 = x_init;
+        ++last_num;
+        int x = x0;
+        while (x > 1) {
+            const int tail = static_cast<int>(partition.size()) - last_num - 1;
+            if (x <= tail) {
+                const std::size_t drop = static_cast<std::size_t>(x - 1);
+                if (drop >= partition.size()) {
+                    partition.clear();
+                } else {
+                    partition.resize(partition.size() - drop);
+                }
+                ++last_num;
+                if (last_num >= static_cast<int>(partition.size())) {
+                    partition.resize(static_cast<std::size_t>(last_num + 1));
+                }
+                partition[static_cast<std::size_t>(last_num)] = x;
+            } else {
+                x >>= 1;
+            }
+        }
+    }
+    out.push_back(std::vector<int>(static_cast<std::size_t>(n), 1));
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// multiset combinations / permutations, signs
+// ---------------------------------------------------------------------------
+
+namespace detail {
+
+template <typename T>
+void multiset_combinations_rec(
+    const std::vector<std::pair<T, int> >& g, int n,
+    std::vector<std::vector<T> >& out, int depth) {
+    check_rec_depth(depth);
+    if (n < 0) throw UtilitiesError("n cannot be negative");
+    long long N = 0;
+    for (std::size_t i = 0; i < g.size(); ++i) N += g[i].second;
+    if (n == 0) {
+        out.push_back(std::vector<T>());
+        return;
+    }
+    if (n > N) return;
+    for (std::size_t i = 0; i < g.size(); ++i) {
+        const T& k = g[i].first;
+        int v = g[i].second;
+        if (v >= n) {
+            out.push_back(std::vector<T>(static_cast<std::size_t>(n), k));
+            v = n - 1;
+        }
+        const int top = std::min(n, v);
+        for (int vv = top; vv >= 1; --vv) {
+            std::vector<std::pair<T, int> > suffix(g.begin() +
+                                                       static_cast<std::ptrdiff_t>(i + 1),
+                                                   g.end());
+            std::vector<std::vector<T> > tail;
+            multiset_combinations_rec(suffix, n - vv, tail, depth + 1);
+            for (std::size_t j = 0; j < tail.size(); ++j) {
+                std::vector<T> rv(static_cast<std::size_t>(vv), k);
+                rv.insert(rv.end(), tail[j].begin(), tail[j].end());
+                if (static_cast<int>(rv.size()) == n) out.push_back(rv);
+            }
+        }
+    }
+}
+
+template <typename T>
+std::vector<std::pair<T, int> > sorted_multiset_groups(
+    const std::vector<T>& m) {
+    std::vector<T> vals = m;
+    std::sort(vals.begin(), vals.end());
+    std::vector<std::pair<T, int> > g;
+    for (std::size_t i = 0; i < vals.size(); ++i) {
+        if (g.empty() || !(g.back().first == vals[i])) {
+            g.push_back(std::make_pair(vals[i], 1));
+        } else {
+            ++g.back().second;
+        }
+    }
+    return g;
+}
+
+template <typename T>
+void multiset_permutations_core(
+    std::vector<std::pair<T, int> >& do_groups, int size, bool has_size,
+    std::vector<std::vector<T> >& out, int depth) {
+    check_rec_depth(depth);
+    long long SUM = 0;
+    std::vector<std::size_t> active;
+    for (std::size_t i = 0; i < do_groups.size(); ++i) {
+        if (do_groups[i].second > 0) {
+            active.push_back(i);
+            SUM += do_groups[i].second;
+        }
+    }
+    if (active.empty() || (has_size && (size > SUM || size < 1))) {
+        if ((active.empty() && !has_size) || (has_size && size == 0)) {
+            out.push_back(std::vector<T>());
+        }
+        return;
+    }
+    if (has_size && size == 1) {
+        for (std::size_t a = 0; a < active.size(); ++a) {
+            out.push_back(std::vector<T>(
+                1, do_groups[active[a]].first));
+        }
+        return;
+    }
+    if (active.size() == 1) {
+        const std::size_t idx = active[0];
+        int v = do_groups[idx].second;
+        if (has_size) {
+            v = (size <= v) ? size : 0;
+        }
+        if (v > 0) {
+            out.push_back(std::vector<T>(static_cast<std::size_t>(v),
+                                         do_groups[idx].first));
+        }
+        return;
+    }
+    bool all_one = true;
+    for (std::size_t a = 0; a < active.size(); ++a) {
+        if (do_groups[active[a]].second != 1) {
+            all_one = false;
+            break;
+        }
+    }
+    if (all_one) {
+        std::vector<T> keys;
+        for (std::size_t a = 0; a < active.size(); ++a) {
+            keys.push_back(do_groups[active[a]].first);
+        }
+        const int r = has_size ? size : static_cast<int>(keys.size());
+        std::vector<std::vector<T> > perms = variations(keys, r, false);
+        out.insert(out.end(), perms.begin(), perms.end());
+        return;
+    }
+    const int target = has_size ? size : static_cast<int>(SUM);
+    for (std::size_t a = 0; a < active.size(); ++a) {
+        const std::size_t idx = active[a];
+        const T k = do_groups[idx].first;
+        --do_groups[idx].second;
+        std::vector<std::vector<T> > sub;
+        multiset_permutations_core(do_groups, target - 1, true, sub,
+                                   depth + 1);
+        for (std::size_t j = 0; j < sub.size(); ++j) {
+            if (!sub[j].empty()) {
+                std::vector<T> rv;
+                rv.reserve(sub[j].size() + 1);
+                rv.push_back(k);
+                rv.insert(rv.end(), sub[j].begin(), sub[j].end());
+                out.push_back(rv);
+            }
+        }
+        ++do_groups[idx].second;
+    }
+}
+
+}  // namespace detail
+
+template <typename T>
+std::vector<std::vector<T> > multiset_combinations(const std::vector<T>& m,
+                                                   int n) {
+    if (n < 0) throw UtilitiesError("n cannot be negative");
+    std::vector<std::vector<T> > out;
+    if (n > static_cast<int>(m.size())) return out;
+    std::vector<std::pair<T, int> > g = detail::sorted_multiset_groups(m);
+    detail::multiset_combinations_rec(g, n, out, 0);
+    return out;
+}
+
+template <typename T>
+std::vector<std::vector<T> > multiset_permutations(const std::vector<T>& m) {
+    std::vector<std::pair<T, int> > g = detail::sorted_multiset_groups(m);
+    std::vector<std::vector<T> > out;
+    detail::multiset_permutations_core(g, 0, false, out, 0);
+    return out;
+}
+
+template <typename T>
+std::vector<std::vector<T> > multiset_permutations(const std::vector<T>& m,
+                                                   int size) {
+    std::vector<std::pair<T, int> > g = detail::sorted_multiset_groups(m);
+    std::vector<std::vector<T> > out;
+    detail::multiset_permutations_core(g, size, true, out, 0);
+    return out;
+}
+
+namespace detail {
+
+template <typename T>
+void permute_signs_rec(const std::vector<T>& t,
+                       const std::vector<std::size_t>& nonzero,
+                       long long pos, std::vector<T>& cur,
+                       std::vector<std::vector<T> >& out, int depth) {
+    check_rec_depth(depth);
+    if (pos < 0) {
+        out.push_back(cur);
+        return;
+    }
+    const std::size_t idx = nonzero[static_cast<std::size_t>(pos)];
+    const T orig = t[idx];
+    cur[idx] = orig;
+    permute_signs_rec(t, nonzero, pos - 1, cur, out, depth + 1);
+    cur[idx] = -orig;
+    permute_signs_rec(t, nonzero, pos - 1, cur, out, depth + 1);
+    cur[idx] = orig;
+}
+
+}  // namespace detail
+
+template <typename T>
+std::vector<std::vector<T> > permute_signs(const std::vector<T>& t) {
+    std::vector<std::size_t> nonzero;
+    for (std::size_t i = 0; i < t.size(); ++i) {
+        if (!(t[i] == T(0))) nonzero.push_back(i);
+    }
+    std::vector<std::vector<T> > out;
+    std::vector<T> cur = t;
+    detail::permute_signs_rec(t, nonzero,
+                              static_cast<long long>(nonzero.size()) - 1,
+                              cur, out, 0);
+    return out;
+}
+
+template <typename T>
+std::vector<std::vector<T> > signed_permutations(const std::vector<T>& t) {
+    std::vector<std::vector<T> > perms = multiset_permutations(t);
+    std::vector<std::vector<T> > out;
+    for (std::size_t i = 0; i < perms.size(); ++i) {
+        std::vector<std::vector<T> > signed_part = permute_signs(perms[i]);
+        out.insert(out.end(), signed_part.begin(), signed_part.end());
+    }
+    return out;
 }
 
 }  // namespace utilities

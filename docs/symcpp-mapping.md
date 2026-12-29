@@ -43,7 +43,7 @@
 | `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
 | `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
-| `sympy/utilities/{iterables,memoization,timeutils}.py`（首切片） | `include/symcpp/utilities/{iterables,memoization,timeutils,exceptions,utilities}.hpp` | `src/utilities/timeutils.cpp`（其余为 C++14 模板头） | 切片完成（`iterables` 确定性序列工具、`recurrence_memo`/`assoc_recurrence_memo`、`timed` 及时间单位标度；无 Boost） |
+| `sympy/utilities/{iterables,memoization,timeutils}.py`（边界补齐） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities}.hpp` | `src/utilities/{timeutils,iterables}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed` 与 `timethis`；无 Boost） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -450,35 +450,81 @@
     `sym_expand_options_t`，`tests/capi/smoke.c` 追加烟测。云电脑普通 CTest 与
     ASan/UBSan 构建需通过；构建缓存与冻结 SymPy `__pycache__` 提交前清理。
 
-- `utilities` 当前切片（`sympy/utilities/{iterables,memoization,timeutils}.py`）：
-  - `include/symcpp/utilities/iterables.hpp`：移植 `is_palindromic`（含负切片索引）、
-    `flatten`（同构嵌套 `std::vector` 无限层级）、`unflatten`、`group`/
-    `group_counts`、`variations`（无重复排列与可重复笛卡尔积）、`subsets`（含
-    `k=None` 全尺寸与可重复组合）、`cartes`、`prefixes`/`postfixes`、
-    `common_prefix`/`common_suffix`、`take`、`uniq`、`has_dups`/`has_variety`、
-    `rotate_left`/`rotate_right`、`least_rotation`（KMP failure 算法）、`minlex`
-    （支持 `directed=false`）、`runs`（默认严格递增，可传比较器）、`rotations`、
-    `sift`/`sift_binary`、`dict_merge`（保持首次插入顺序、覆盖原位）、
-    `topological_sort`（含自定义 key；有环抛 `UtilitiesError("cycle detected")`）。
-    错误统一抛 `UtilitiesError`（对应上游 `ValueError`）。
+- `utilities` 当前切片（`sympy/utilities/{iterables,memoization,timeutils}.py`，边界补齐后）：
+  - `include/symcpp/utilities/iterables.hpp` + `src/utilities/iterables.cpp`：
+    - 基础序列：`is_palindromic`（含负切片索引）、`flatten`（同构嵌套
+      `std::vector` 无限层级，递归深度上限 512）、`flatten_levels<Levels>`（编译期
+      层级推导，`Levels=0` 返回原序列，负数 `static_assert`）、`unflatten`、
+      `reshape(seq, ReshapeTemplate)`（`ReshapeTemplate` 支持 `COUNT/LIST/TUPLE/SET`
+      节点与嵌套模板；`ReshapedValue<T>` 保留 `LIST/TUPLE/SET/LEAF` 类型；错误文案与
+      上游一致，零计数/负计数/不整除/根为 COUNT/递归深度超限抛 `UtilitiesError`）、
+      `group`/`group_counts`、`variations`、`subsets`、`cartes`、`prefixes`/
+      `postfixes`、`common_prefix`/`common_suffix`、`take`、`uniq`、`has_dups`/
+      `has_variety`、`rotate_left`/`rotate_right`、`least_rotation`、`minlex`、
+      `runs`、`rotations`、`sift`/`sift_binary`、`dict_merge`、`topological_sort`；
+      组合递归函数（`combinations_rec`、`combinations_with_replacement_rec`、
+      `permutations_rec`、`product_rec`、`cartesian_rec`）统一带递归深度守卫
+      （上限 512），对抗性深递归抛 `UtilitiesError("maximum recursion depth exceeded")`。
+    - 图与多重集：迭代式 Tarjan `strongly_connected_components(vertices, edges)` 与
+      `connected_components(vertices, edges)`（保持上游分量顺序；未知边端点抛
+      `UtilitiesError("edge endpoint not in vertex set")`，长链图不依赖 C++ 调用栈）；
+      `multiset(seq)`（首次出现顺序）、`roundrobin(seqs)`、`sequence_partitions(l,n)`
+      与 `sequence_partitions_empty(l,n)`（非空分区在 `n > len(l)` 时提前剪枝，避免
+      不可行分支的指数回溯；递归深度上限 512）。
+    - 整数分区与多重集排列：`PartitionInfo{count, parts}`、`partitions(n[,m[,k]])`、
+      `partitions_with_size(...)`（map 按 key 升序，非法参数返回单个空 map/count 0）、
+      `ordered_partitions(n,m=-1,sort=true)`、`binary_partitions(n)`（每个结果独立
+      拷贝，溢出防护）；`multiset_combinations(m,n)`、`multiset_permutations(m[,size])`、
+      `permute_signs(t)`（符号按上游 `pop()` 顺序，首非零元素变化最快）、
+      `signed_permutations(t)`；负数 n 抛 `UtilitiesError("n cannot be negative")`。
+    - 输出捕获：`capture(func)` 用 `std::cout.rdbuf` 捕获写入 `std::cout` 的文本，
+      返回 `std::string`；`func` 抛异常时恢复原缓冲区并原样重抛。仅捕获 C++
+      `std::cout`（不重定向 C stdio/文件描述符；全局流缓冲非线程安全）。
+    - 语义记录：上游 `binary_partitions` 与 `ordered_partitions` 的 m 分支会 yield
+      同一个可变 list 引用（直接 `list(...)` 收集得到引用别名，全部指向最终状态）；
+      C++ 返回独立值，与上游逐项快照 `[p[:] for p in ...]` 一致；golden 生成器按
+      快照记录。`sequence_partitions` 增加了对不可行 `n > len(l)` 的前置剪枝（输出
+      集合与上游一致，但避免上游同款的组合爆炸）。
+  - `include/symcpp/utilities/numbering.hpp`：`NumberedSymbols(prefix, start, exclude)`
+    与 `numbered_symbols(...)`；`next()`、`take(n)`、`prefix()`、`next_index()`、
+    `overflowed()`；使用 `Symbol::make` 与结构相等 `eq` 跳过 `exclude`，`start` 可为
+    负数，`long long` 索引递增到 `LLONG_MAX` 后下一次调用抛
+    `UtilitiesError("numbered_symbols index overflow")`（排除最大索引时同样抛错）。
   - `include/symcpp/utilities/memoization.hpp`：`recurrence_memo(initial, f)` 与
     `assoc_recurrence_memo(base, f)` 对应上游装饰器；提供 `cache_length()`、
     `fetch_item()`、`fetch_range()`（递归缓存）及 `fetch_row()`（关联缓存），
     越界抛 `std::out_of_range`，下标为非负 `std::size_t`。
   - `include/symcpp/utilities/timeutils.hpp` + `src/utilities/timeutils.cpp`：
     `time_scale_for(time)` 复刻单位阶数公式（含 <=0 取 ns 与 >1000s 的 Python
-    负索引行为）；`timed` 使用 `steady_clock` 按上游 repeat=3、自适应 number
-    （最多 9 轮增长，`limit < 0` 表示 None）；`timed_with_clock` 用于注入时钟的
-    确定性测试。
-  - 当前边界：Python 异构嵌套列表、生成器/无限序列（`numbered_symbols`）、
-    `reshape` 模板、`capture`、图连通分量/`partitions` 等 iterables 其余函数未纳入；
-    `flatten` 不支持 `levels`/`cls` 参数；`timeutils.timethis` 运行时栈打印未移植；
-    utility 模板接口暂未扩展 C ABI（C ABI 继续只服务表达式接口）。
+    负索引行为）；`timed`/`timed_with_clock` 使用上游 repeat=3、自适应 number
+    （最多 9 轮增长，`limit < 0` 表示 None）；`timethis(name, func)` 作为
+    `@timethis(name)` 的 C++ 类比：按逗号切分并 trim `SYMPY_TIMINGS`，未启用时直接
+    调用 `func`，启用时用线程局部 `TimingScope` 构造嵌套计时树，最外层结束时按
+    `- 0.00 name` / 子级 `-- 0.00 name` 格式打印到 `std::cout` 并恢复流格式；支持
+    void 与返回值两种可调用对象，异常由 RAII 恢复计时栈并原样传播。与上游差异：
+    环境变量在每次调用时读取（上游在 import 时快照）、不记录参数元组、无 Python
+    `func.func_name` 的旧式属性缺陷。
+  - 剩余边界：Python 异构嵌套容器（`std::vector` 要求同构；`reshape` 外层容器固定
+    为 vector，嵌套模板的 LIST/TUPLE/SET 类型保留；`flatten(..., cls=...)` 对
+    `Basic` 子类的扁平化不支持）；`iterables.py` 其余函数未纳入：`iproduct`/`ibin`、
+    `filter_symbols`、`multiset_partitions`、`kbins`、`generate_bell`/
+    `generate_involutions`/`generate_derangements`/`multiset_derangements`/
+    `random_derangement`、`necklaces`/`bracelets`/`generate_oriented_forest`、
+    `iterable`/`is_sequence`/`postorder_traversal`/`interactive_traversal`/
+    `default_sort_key`/`ordered`；`numbered_symbols` 仅支持普通 Symbol（无 `cls` 和
+    assumptions 参数）；`timethis` 无参数元组；utility 模板接口暂未扩展 C ABI
+    （C ABI 继续只服务表达式接口）。
   - `tests/golden/gen_utilities.py` 与 `tests/golden/utilities_runner.cpp` 覆盖
-    golden 752 条（固定列表/嵌套列表/图/字典/递归缓存/时间标度 + 24 组确定性小字母
-    表随机差分，覆盖旋转、minlex、runs、分组与回文切片等并列边界）；
-    `tests/utilities/utilities_api_test.cpp` 覆盖 77 条 API/异常/时钟注入检查。
-    普通 Debug CTest 30/30 通过，ASan/UBSan 下 utilities golden/API 均通过。
+    golden 939 条（在首切片 752 条基础上新增 `flatten_levels`、`reshape`、
+    `numbered_symbols`、图分量、`multiset`/`roundrobin`/`sequence_partitions[_empty]`、
+    `partitions[_with_size]`、`ordered_partitions`、`binary_partitions`、
+    `multiset_combinations`/`multiset_permutations`、`permute_signs`/
+    `signed_permutations` 等用例）；`tests/utilities/utilities_api_test.cpp` 覆盖
+    165 条 API/异常/边界/时钟注入/`timethis` 捕获检查（含 `capture` 异常恢复缓冲、
+    `numbered_symbols` 溢出、非法图端点、长链迭代 Tarjan、递归深度上限、组合不可行
+    剪枝、`reshape` 错误路径、`timethis` 嵌套与异常路径）。普通 Debug CTest 30/30
+    通过，utilities golden 939/939、API 165/165 通过；ASan/UBSan 构建下 utilities
+    golden 939/939、API 165/165 均通过。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；

@@ -1,6 +1,7 @@
 // Replay tests/golden/golden_utilities.tsv against symcpp/utilities.
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <climits>
 #include <cstdlib>
 #include <fstream>
@@ -21,7 +22,7 @@ using namespace symcpp::utilities;
 namespace {
 
 struct Val {
-    enum Kind { INT, BOOL, LIST } kind;
+    enum Kind { INT, BOOL, LIST, TUPLE, SET } kind;
     long long i;
     bool b;
     std::vector<Val> items;
@@ -47,34 +48,44 @@ private:
         }
     }
 
+    Val parse_sequence(char open_ch, char close_ch, Val::Kind kind) {
+        ++p_;  // consume opener
+        Val v;
+        v.kind = kind;
+        skip();
+        if (p_ < s_.size() && s_[p_] == close_ch) {
+            ++p_;
+            return v;
+        }
+        while (true) {
+            v.items.push_back(parse_value());
+            skip();
+            if (p_ >= s_.size()) throw std::runtime_error("missing close");
+            if (s_[p_] == ',') {
+                ++p_;
+                skip();
+                if (p_ < s_.size() && s_[p_] == close_ch) {
+                    ++p_;  // allow Python singleton tuple repr (x,)
+                    break;
+                }
+                continue;
+            }
+            if (s_[p_] == close_ch) {
+                ++p_;
+                break;
+            }
+            throw std::runtime_error("bad separator");
+        }
+        (void)open_ch;
+        return v;
+    }
+
     Val parse_value() {
         skip();
         if (p_ >= s_.size()) throw std::runtime_error("unexpected end");
-        if (s_[p_] == '[') {
-            ++p_;
-            Val v;
-            v.kind = Val::LIST;
-            skip();
-            if (p_ < s_.size() && s_[p_] == ']') {
-                ++p_;
-                return v;
-            }
-            while (true) {
-                v.items.push_back(parse_value());
-                skip();
-                if (p_ >= s_.size()) throw std::runtime_error("missing ]");
-                if (s_[p_] == ',') {
-                    ++p_;
-                    continue;
-                }
-                if (s_[p_] == ']') {
-                    ++p_;
-                    break;
-                }
-                throw std::runtime_error("bad list separator");
-            }
-            return v;
-        }
+        if (s_[p_] == '[') return parse_sequence('[', ']', Val::LIST);
+        if (s_[p_] == '(') return parse_sequence('(', ')', Val::TUPLE);
+        if (s_[p_] == '{') return parse_sequence('{', '}', Val::SET);
         if (s_.compare(p_, 4, "True") == 0) {
             p_ += 4;
             Val v;
@@ -230,6 +241,118 @@ std::string fmt_binary_pair(const std::pair<std::vector<int>,
     return "[" + fmt_vec(v.first) + ", " + fmt_vec(v.second) + "]";
 }
 
+std::string fmt_vec3(const std::vector<std::vector<std::vector<int> > >& v) {
+    std::string s = "[";
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        if (i) s += ", ";
+        s += fmt_vec2(v[i]);
+    }
+    s += "]";
+    return s;
+}
+
+inline std::string fmt_nested_value(int v) { return std::to_string(v); }
+
+template <typename T>
+std::string fmt_nested_value(const std::vector<T>& v) {
+    std::string s = "[";
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        if (i) s += ", ";
+        s += fmt_nested_value(v[i]);
+    }
+    s += "]";
+    return s;
+}
+
+std::string fmt_map_parts(const std::map<int, std::size_t>& mp) {
+    std::string s = "[";
+    bool first = true;
+    for (std::map<int, std::size_t>::const_iterator it = mp.begin();
+         it != mp.end(); ++it) {
+        if (!first) s += ", ";
+        first = false;
+        s += "[" + std::to_string(it->first) + ", " +
+             std::to_string(it->second) + "]";
+    }
+    s += "]";
+    return s;
+}
+
+std::string fmt_partition_list(
+    const std::vector<std::map<int, std::size_t> >& parts) {
+    std::string s = "[";
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (i) s += ", ";
+        s += fmt_map_parts(parts[i]);
+    }
+    s += "]";
+    return s;
+}
+
+std::string fmt_partition_info_list(
+    const std::vector<PartitionInfo>& infos) {
+    std::string s = "[";
+    for (std::size_t i = 0; i < infos.size(); ++i) {
+        if (i) s += ", ";
+        s += "[" + std::to_string(infos[i].count) + ", " +
+             fmt_map_parts(infos[i].parts) + "]";
+    }
+    s += "]";
+    return s;
+}
+
+ReshapeTemplate to_reshape_template(const Val& v) {
+    if (v.kind == Val::INT) {
+        return ReshapeTemplate::count_of(static_cast<int>(v.i));
+    }
+    std::vector<ReshapeTemplate> kids;
+    for (std::size_t i = 0; i < v.items.size(); ++i) {
+        kids.push_back(to_reshape_template(v.items[i]));
+    }
+    if (v.kind == Val::LIST) return ReshapeTemplate::list_of(kids);
+    if (v.kind == Val::TUPLE) return ReshapeTemplate::tuple_of(kids);
+    if (v.kind == Val::SET) return ReshapeTemplate::set_of(kids);
+    throw std::runtime_error("bad reshape template node");
+}
+
+std::string fmt_reshape_node(const ReshapedValue<int>& node) {
+    if (node.kind == ReshapedValue<int>::LEAF) {
+        return std::to_string(node.value());
+    }
+    char open = '[';
+    char close = ']';
+    if (node.kind == ReshapedValue<int>::TUPLE) {
+        open = '(';
+        close = ')';
+    } else if (node.kind == ReshapedValue<int>::SET) {
+        open = '{';
+        close = '}';
+    }
+    std::string s;
+    s += open;
+    for (std::size_t i = 0; i < node.children.size(); ++i) {
+        if (i) s += ", ";
+        s += fmt_reshape_node(node.children[i]);
+    }
+    if (node.kind == ReshapedValue<int>::TUPLE &&
+        node.children.size() == 1) {
+        s += ",";
+    }
+    s += close;
+    return s;
+}
+
+std::string fmt_reshape_output(
+    const std::vector<ReshapedValue<int> >& out) {
+    std::string s = "[";
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (i) s += ", ";
+        s += fmt_reshape_node(out[i]);
+    }
+    s += "]";
+    return s;
+}
+
 std::string fmt_g(double x) {
     std::ostringstream oss;
     oss << std::setprecision(6) << x;
@@ -273,6 +396,30 @@ long long py_mod(long long a, long long m) {
     long long r = a % m;
     if (r != 0 && ((r < 0) != (m < 0))) r += m;
     return r;
+}
+
+int val_nested_depth(const Val& v) {
+    if (v.kind == Val::INT) return 0;
+    if (v.kind != Val::LIST) throw std::runtime_error("expected list nesting");
+    int mx = 0;
+    for (std::size_t i = 0; i < v.items.size(); ++i) {
+        mx = std::max(mx, val_nested_depth(v.items[i]));
+    }
+    return mx + 1;
+}
+
+template <int Levels>
+std::string eval_flatten_levels(const Val& root, int depth) {
+    if (depth <= 1) {
+        return fmt_nested_value(flatten_levels<Levels>(as_int_list(root)));
+    }
+    if (depth == 2) {
+        return fmt_nested_value(flatten_levels<Levels>(as_matrix(root)));
+    }
+    if (depth == 3) {
+        return fmt_nested_value(flatten_levels<Levels>(as_3d(root)));
+    }
+    throw std::runtime_error("unsupported flatten_levels depth");
 }
 
 std::string eval_op(const std::string& op_full, const std::string& input) {
@@ -354,8 +501,69 @@ std::string eval_op(const std::string& op_full, const std::string& input) {
         return fmt_vec2_ll(rows);
     }
 
+    if (op == "numbered_symbols") {
+        std::vector<std::string> parts;
+        std::size_t start = 0;
+        while (true) {
+            std::size_t bar = input.find('|', start);
+            if (bar == std::string::npos) {
+                parts.push_back(input.substr(start));
+                break;
+            }
+            parts.push_back(input.substr(start, bar - start));
+            start = bar + 1;
+        }
+        if (parts.size() != 4) throw std::runtime_error("bad numbered_symbols input");
+        const std::string prefix = parts[0];
+        const long long start_idx = std::strtoll(parts[1].c_str(), NULL, 10);
+        std::vector<symcpp::ExprPtr> exclude;
+        if (!parts[2].empty()) {
+            std::size_t st = 0;
+            while (true) {
+                std::size_t comma = parts[2].find(',', st);
+                const std::string name = parts[2].substr(
+                    st, comma == std::string::npos ? std::string::npos
+                                                   : comma - st);
+                exclude.push_back(symcpp::symbol(name));
+                if (comma == std::string::npos) break;
+                st = comma + 1;
+            }
+        }
+        const long long count = std::strtoll(parts[3].c_str(), NULL, 10);
+        NumberedSymbols gen(prefix, start_idx, exclude);
+        std::string out;
+        for (long long k = 0; k < count; ++k) {
+            symcpp::ExprPtr sym = gen.next();
+            const symcpp::Symbol* sp =
+                dynamic_cast<const symcpp::Symbol*>(sym.get());
+            if (!sp) throw std::runtime_error("non-symbol generated");
+            if (k) out += ",";
+            out += sp->name();
+        }
+        return out;
+    }
+
     Val root = Parser(input).parse();
 
+    if (op == "flatten_levels") {
+        const int levels = static_cast<int>(opt_int(opts, "levels", 0));
+        const int depth = val_nested_depth(root);
+        switch (levels) {
+            case 0: return eval_flatten_levels<0>(root, depth);
+            case 1: return eval_flatten_levels<1>(root, depth);
+            case 2: return eval_flatten_levels<2>(root, depth);
+            case 3: return eval_flatten_levels<3>(root, depth);
+            default: throw std::runtime_error("unsupported levels");
+        }
+    }
+    if (op == "reshape") {
+        if (root.kind != Val::LIST || root.items.size() != 2) {
+            throw std::runtime_error("reshape expects [how, seq]");
+        }
+        ReshapeTemplate how = to_reshape_template(root.items[0]);
+        std::vector<int> seq = as_int_list(root.items[1]);
+        return fmt_reshape_output(reshape(seq, how));
+    }
     if (op == "flatten1") {
         return fmt_vec(flatten(as_int_list(root)));
     }
@@ -460,6 +668,79 @@ std::string eval_op(const std::string& op_full, const std::string& input) {
         return fmt_binary_pair(sift_binary(seq, [mod](int v) -> bool {
             return py_mod(v, mod) == 0;
         }));
+    }
+    if (op == "strongly_connected_components" ||
+        op == "connected_components") {
+        if (root.kind != Val::LIST || root.items.size() != 2) {
+            throw std::runtime_error("expected graph [V,E]");
+        }
+        std::vector<int> verts = as_int_list(root.items[0]);
+        std::vector<std::pair<int, int> > edges = as_pairs(root.items[1]);
+        if (op == "strongly_connected_components") {
+            return fmt_vec2(strongly_connected_components(verts, edges));
+        }
+        return fmt_vec2(connected_components(verts, edges));
+    }
+    if (op == "multiset") {
+        return fmt_counts(multiset(as_int_list(root)));
+    }
+    if (op == "roundrobin") {
+        return fmt_vec(roundrobin(as_matrix(root)));
+    }
+    if (op == "sequence_partitions" ||
+        op == "sequence_partitions_empty") {
+        const int n = static_cast<int>(opt_int(opts, "n", 0));
+        if (op == "sequence_partitions") {
+            return fmt_vec3(sequence_partitions(as_int_list(root), n));
+        }
+        return fmt_vec3(sequence_partitions_empty(as_int_list(root), n));
+    }
+    if (op == "partitions" || op == "partitions_with_size") {
+        const int n = static_cast<int>(as_int(root));
+        const bool has_m = opts.find("m") != opts.end();
+        const bool has_k = opts.find("k") != opts.end();
+        const int m = static_cast<int>(opt_int(opts, "m", 0));
+        const int k = static_cast<int>(opt_int(opts, "k", 0));
+        if (op == "partitions") {
+            if (has_m && has_k) return fmt_partition_list(partitions(n, m, k));
+            if (has_m) return fmt_partition_list(partitions(n, m));
+            return fmt_partition_list(partitions(n));
+        }
+        if (has_m && has_k) return fmt_partition_info_list(
+            partitions_with_size(n, m, k));
+        if (has_m) return fmt_partition_info_list(partitions_with_size(n, m));
+        return fmt_partition_info_list(partitions_with_size(n));
+    }
+    if (op == "ordered_partitions") {
+        const int n = static_cast<int>(as_int(root));
+        const bool has_m = opts.find("m") != opts.end();
+        const int m = static_cast<int>(opt_int(opts, "m", -1));
+        const bool sort_flag = opt_bool(opts, "sort", true);
+        if (has_m) {
+            return fmt_vec2(ordered_partitions(n, m, sort_flag));
+        }
+        return fmt_vec2(ordered_partitions(n, -1, sort_flag));
+    }
+    if (op == "binary_partitions") {
+        return fmt_vec2(binary_partitions(static_cast<int>(as_int(root))));
+    }
+    if (op == "multiset_combinations") {
+        return fmt_vec2(multiset_combinations(
+            as_int_list(root), static_cast<int>(opt_int(opts, "n", 0))));
+    }
+    if (op == "multiset_permutations") {
+        std::vector<int> seq = as_int_list(root);
+        if (opts.find("size") != opts.end()) {
+            return fmt_vec2(multiset_permutations(
+                seq, static_cast<int>(opt_int(opts, "size", 0))));
+        }
+        return fmt_vec2(multiset_permutations(seq));
+    }
+    if (op == "permute_signs") {
+        return fmt_vec2(permute_signs(as_int_list(root)));
+    }
+    if (op == "signed_permutations") {
+        return fmt_vec2(signed_permutations(as_int_list(root)));
     }
     if (op == "dict_merge") {
         if (root.kind != Val::LIST) throw std::runtime_error("expected dict list");

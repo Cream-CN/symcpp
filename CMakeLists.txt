@@ -50,6 +50,7 @@ set(SYMCPP_SOURCES
     src/polys/domains/rationalfield.cpp
     src/polys/polytools.cpp
     src/utilities/timeutils.cpp
+    src/utilities/iterables.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})

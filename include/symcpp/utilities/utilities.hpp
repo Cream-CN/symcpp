@@ -5,6 +5,7 @@
 #include "symcpp/utilities/exceptions.hpp"
 #include "symcpp/utilities/iterables.hpp"
 #include "symcpp/utilities/memoization.hpp"
+#include "symcpp/utilities/numbering.hpp"
 #include "symcpp/utilities/timeutils.hpp"
 
 #endif  // SYMCPP_UTILITIES_UTILITIES_HPP
