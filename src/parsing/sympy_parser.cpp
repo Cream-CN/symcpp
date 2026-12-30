@@ -27,6 +27,7 @@
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/logic/boolalg.hpp"
+#include "symcpp/sets/sets.hpp"
 #include "sympy_global_names.hpp"
 
 namespace symcpp {
@@ -2033,6 +2034,8 @@ private:
             if (name == "I") return Value::from_expr(imaginary_unit());
             if (name == "pi") return Value::from_expr(pi());
             if (name == "zoo") return Value::from_expr(zoo());
+            if (name == "EmptySet") return Value::from_expr(empty_set());
+            if (name == "UniversalSet") return Value::from_expr(universal_set());
             if (name == "oo" || name == "nan" || name == "Infinity" ||
                 name == "NegativeInfinity" || name == "ComplexInfinity" ||
                 name == "NaN") {
@@ -2305,6 +2308,52 @@ private:
             return Value::from_expr(symcpp::ITE::make(value_to_bool_expr(args[0]),
                                                       value_to_expr(args[1]),
                                                       value_to_expr(args[2])));
+        }
+        if (name == "FiniteSet") {
+            std::vector<ExprPtr> items;
+            items.reserve(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                items.push_back(value_to_expr(args[i]));
+            }
+            return Value::from_expr(finite_set(items));
+        }
+        if (name == "Interval") {
+            require_args_range(name, args, 2, 4);
+            ExprPtr start = value_to_expr(args[0]);
+            ExprPtr end = value_to_expr(args[1]);
+            bool left_open = false;
+            bool right_open = false;
+            if (args.size() >= 3) {
+                ExprPtr b = value_to_bool_expr(args[2]);
+                if (!b->is_BooleanTrue() && !b->is_BooleanFalse()) {
+                    throw ParseError("parsing: Interval open flags must be boolean");
+                }
+                left_open = b->is_BooleanTrue();
+            }
+            if (args.size() >= 4) {
+                ExprPtr b = value_to_bool_expr(args[3]);
+                if (!b->is_BooleanTrue() && !b->is_BooleanFalse()) {
+                    throw ParseError("parsing: Interval open flags must be boolean");
+                }
+                right_open = b->is_BooleanTrue();
+            }
+            return Value::from_expr(Interval::make(start, end, left_open, right_open));
+        }
+        if (name == "Union" || name == "Intersection") {
+            std::vector<ExprPtr> sets;
+            sets.reserve(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                sets.push_back(value_to_expr(args[i]));
+            }
+            if (name == "Union") return Value::from_expr(set_union(sets));
+            return Value::from_expr(set_intersection(sets));
+        }
+        if (name == "Complement" || name == "SymmetricDifference") {
+            require_args(name, args, 2);
+            ExprPtr a = value_to_expr(args[0]);
+            ExprPtr b = value_to_expr(args[1]);
+            if (name == "Complement") return Value::from_expr(set_complement(a, b));
+            return Value::from_expr(symmetric_difference(a, b));
         }
         if (name == "Eq" || name == "Lambda" || name == "Function") {
             throw ParseError("parsing: '" + name + "' is not supported by this slice");

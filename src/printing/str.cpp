@@ -7,9 +7,11 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "symcpp/sets/sets.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/internal.hpp"
@@ -61,6 +63,62 @@ ExprPtr leading_rational_coeff(const ExprPtr& e) {
     return one();
 }
 
+bool print_contains_finite_set(const ExprPtr& e) {
+    if (!e) return false;
+    if (e->is_FiniteSet()) return true;
+    if (e->kind() == NodeKind_Integer || e->kind() == NodeKind_Rational ||
+        e->kind() == NodeKind_Float || e->kind() == NodeKind_Symbol) {
+        return false;
+    }
+    const std::vector<ExprPtr>& a = e->args();
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (print_contains_finite_set(a[i])) return true;
+    }
+    return false;
+}
+
+int display_number_cmp(const ExprPtr& a, const ExprPtr& b) {
+    ExprPtr d = sub(a, b);
+    if (ask(d, "zero") == Tri_True) return 0;
+    if (ask(d, "negative") == Tri_True) return -1;
+    if (ask(d, "positive") == Tri_True) return 1;
+    return 2;
+}
+
+bool display_set_arg_less(const ExprPtr& a, const ExprPtr& b) {
+    const bool na = a->is_Number();
+    const bool nb = b->is_Number();
+    if (na && nb) {
+        int c = display_number_cmp(a, b);
+        if (c != 2 && c != 0) return c < 0;
+        return compare(a, b) < 0;
+    }
+    if (na != nb) return na;
+    if (a->is_Interval() && b->is_Interval()) {
+        const Interval& ia = static_cast<const Interval&>(*a);
+        const Interval& ib = static_cast<const Interval&>(*b);
+        int cs = display_number_cmp(ia.start(), ib.start());
+        if (cs != 2 && cs != 0) return cs < 0;
+        int ce = display_number_cmp(ia.end(), ib.end());
+        if (ce != 2 && ce != 0) return ce < 0;
+    }
+    return compare(a, b) < 0;
+}
+
+std::string print_set_tuple(const ExprPtr& expr, int level, bool sort_args) {
+    std::vector<ExprPtr> a = expr->args();
+    if (sort_args) {
+        std::stable_sort(a.begin(), a.end(), display_set_arg_less);
+    }
+    std::string out = std::string(expr->type_name()) + "(";
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (i != 0) out += ", ";
+        out += sstr_impl(a[i], level + 1);
+    }
+    out += ")";
+    return out;
+}
+
 int precedence_of(const ExprPtr& e) {
     switch (e->kind()) {
         case NodeKind_Integer:
@@ -98,6 +156,13 @@ int precedence_of(const ExprPtr& e) {
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return kPrecAtom;
         case NodeKind_Not:
             return kPrecNot;
@@ -439,6 +504,44 @@ std::string sstr_impl(const ExprPtr& expr, int level) {
             return "True";
         case NodeKind_BooleanFalse:
             return "False";
+        case NodeKind_FiniteSet: {
+            std::vector<ExprPtr> a = expr->args();
+            std::stable_sort(a.begin(), a.end(), display_set_arg_less);
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (print_contains_finite_set(a[i])) {
+                    return print_set_tuple(expr, level, true);
+                }
+            }
+            std::string out = "{";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += "}";
+            return out;
+        }
+        case NodeKind_Interval: {
+            const Interval& in = static_cast<const Interval&>(*expr);
+            std::string name = "Interval";
+            if (in.left_open() && in.right_open()) {
+                name += ".open";
+            } else if (in.left_open()) {
+                name += ".Lopen";
+            } else if (in.right_open()) {
+                name += ".Ropen";
+            }
+            return name + "(" + sstr_impl(in.start(), level + 1) + ", " +
+                   sstr_impl(in.end(), level + 1) + ")";
+        }
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+            return print_set_tuple(expr, level, true);
+        case NodeKind_Complement:
+            return print_set_tuple(expr, level, false);
+        case NodeKind_EmptySet:
+            return "EmptySet";
+        case NodeKind_UniversalSet:
+            return "UniversalSet";
         case NodeKind_Not:
             return "~" + parenthesize(expr->args()[0], kPrecNot, level);
         case NodeKind_And:

@@ -73,6 +73,10 @@ std::string srepr_impl(const ExprPtr& expr) {
             return "pi";
         case NodeKind_ComplexInfinity:
             return "zoo";
+        case NodeKind_EmptySet:
+            return "EmptySet";
+        case NodeKind_UniversalSet:
+            return "UniversalSet";
         case NodeKind_BooleanTrue:
             return "true";
         case NodeKind_BooleanFalse:
@@ -112,7 +116,12 @@ std::string srepr_impl(const ExprPtr& expr) {
         case NodeKind_Xor:
         case NodeKind_Implies:
         case NodeKind_Equivalent:
-        case NodeKind_ITE: {
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement: {
             const std::vector<ExprPtr>& a = expr->args();
             std::string out = std::string(expr->type_name()) + "(";
             for (std::size_t i = 0; i < a.size(); ++i) {

@@ -409,6 +409,13 @@ bool eval_value(const Basic& expr, Value& out) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             break;
     }
     return false;

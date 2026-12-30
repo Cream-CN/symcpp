@@ -1681,6 +1681,13 @@ ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             // EvalfMixin._eval_evalf default: None
             return ExprPtr();
         case NodeKind_ComplexInfinity:

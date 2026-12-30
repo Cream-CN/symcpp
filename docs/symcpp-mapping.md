@@ -44,6 +44,7 @@
 | `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
+| `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -558,6 +559,50 @@
     嵌套与异常路径）。普通 Debug CTest 30/30 通过，utilities golden 994/994、
     API 263/263 通过；ASan/UBSan 构建下 utilities golden 994/994、API 263/263
     均通过。
+
+- `sets` 当前切片（`sympy/sets/sets.py` 与 `handlers/{union,intersection,issubset}.py`）：
+  - `include/symcpp/sets/sets.hpp` + `src/sets/sets.cpp`：
+    - 节点：`EmptySet`、`UniversalSet`（单例）、`FiniteSet`、`Interval`（有限实数
+      数值端点与开闭标志）、`Union`、`Intersection`、`Complement`；`SymmetricDifference`
+      与上游一致直接求值，不保留独立节点。
+    - 构造与简化：`FiniteSet` 去重并按 `Set._infimum_key` 的语义排序（平局再按
+      `_nodes` 节点数与 `default_sort_key`）；`Interval` 处理反向/相等端点与开闭归一；
+      `Union` 处理区间合并、有限元素与任意非有限分量（如 `Complement`）对开区间
+      端点的闭合规则；`Intersection` 先执行 `_handle_finite_sets` 风格的有限集
+      逐元素 sift/迭代消去/冗余 other 检测，再做 Union 分配与 Complement 提取；
+      `Complement` 覆盖 Union 分配、Complement 嵌套、FiniteSet/FiniteSet 符号拆分、
+      FiniteSet 与区间等非有限集的 sift 拆分、区间差；按上游 `SymmetricDifference.reduce`
+      保持 `B._symmetric_difference(A)` 的方向性（`EmptySet`/`UniversalSet` 作为第二
+      参数时直接返回第一参数）。
+    - 查询与关系：`set_contains`、`set_is_subset`、`set_is_proper_subset`、
+      `set_is_superset`、`set_is_proper_superset`、`set_is_disjoint`、`set_is_empty`、
+      `set_is_finite_set`、`set_is_number_like`；成员/子集判定使用 `Tri` 三值，
+      符号成员在无法判定时返回 `Tri_Unknown`。
+    - 打印与解析：`str`（`_print_FiniteSet`/`_print_LatticeOp` 的显示排序、区间开闭
+      记法与集合记法）、`srepr`（内部 `_infimum_key` 参数顺序）、LaTeX（`\emptyset`、
+      `\mathbb{U}`、`\{...\}`、`[...]`、`\cup`/`\cap`/`\setminus`）；解析器支持
+      `EmptySet`、`UniversalSet`、`FiniteSet`、`Interval`（2–4 参数）、`Union`、
+      `Intersection`、`Complement`、`SymmetricDifference` 构造。
+  - 已知边界（本切片不做，留待后续）：无 `Infinity`/`NaN` 节点，`Interval` 仅接受
+    有限实数数值端点；无 `Reals`/`Complexes`/`Range`/`ImageSet`/`ProductSet`/
+    `ConditionSet`/`PowerSet`/`Ordinal`/`ComplexRegion`；无 `Relational`/`Eq`/`Gt`
+    等关系节点，符号成员无法判定时为三值 `Tri_Unknown` 而不是关系式；解析器暂不
+    支持 `Interval.open`/`Lopen`/`Ropen` 点语法及 `-` 作为集合差运算符；`SymmetricDifference`
+    无独立节点；`Complement(UniversalSet, ...)` 保持 `Complement` 节点。
+  - 测试与验证：
+    - `tests/golden/gen_sets.py` 生成 `tests/golden/golden_sets.tsv`（116 条输入/
+      `str`/`srepr`，包含 8 条从随机差分中筛出的符号边界回归）与
+      `tests/golden/golden_sets_relations.tsv`（88 条关系/属性查询）；
+      `tests/golden/sets_runner.cpp` 覆盖 golden；`tests/sets/sets_api_test.cpp`
+      覆盖 110 条直接 API/异常/边界/解析器接入检查。
+    - 普通 Debug CTest 32/32 通过，sets golden 116/116、relations 88/88、
+      API 110/110 通过；ASan/UBSan 构建下完整 CTest 32/32 通过。
+    - 随机差分（seed 12345，230 表达式 + 193 关系，已修复并复核）：230/230、
+      193/193 通过。修复的典型问题包括：Union 开区间端点被非有限分量闭合；
+      Intersection 有限集与符号成员的部分已知处理；FiniteSet 差集在符号成员下的
+      sift 拆分；错误增加 `Intersection - B` 分配导致的递归循环（上游并不做此
+      分配）；`SymmetricDifference` 方向性；`_infimum_key` 对 `Intersection`/`Complement`
+      应为 `+oo` 以及并列时 `_nodes` 节点数优先于 `default_sort_key`。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；

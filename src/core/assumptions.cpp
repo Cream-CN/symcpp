@@ -347,6 +347,13 @@ void seed_kb(FactKB& kb, const Basic& expr) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return;
         case NodeKind_Pow: {
             // power.Pow.__new__ stores the flag on the instance:
@@ -793,6 +800,13 @@ Tri eval_handler(const Basic& expr, int fact) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             break;
     }
     return Tri_Unknown;
@@ -898,6 +912,13 @@ bool expr_is_number(const Basic& expr) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return false;
         case NodeKind_Integer:
         case NodeKind_Rational:

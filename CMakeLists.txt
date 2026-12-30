@@ -52,6 +52,7 @@ set(SYMCPP_SOURCES
     src/utilities/timeutils.cpp
     src/utilities/iterables.cpp
     src/utilities/py_container.cpp
+    src/sets/sets.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -220,6 +221,16 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_utilities_api_test tests/utilities/utilities_api_test.cpp)
     target_link_libraries(symcpp_utilities_api_test PRIVATE symcpp)
     add_test(NAME utilities_api COMMAND symcpp_utilities_api_test)
+
+    add_executable(symcpp_sets_runner tests/golden/sets_runner.cpp)
+    target_link_libraries(symcpp_sets_runner PRIVATE symcpp)
+    add_test(NAME sets_golden COMMAND symcpp_sets_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_sets.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_sets_relations.tsv")
+
+    add_executable(symcpp_sets_api_test tests/sets/sets_api_test.cpp)
+    target_link_libraries(symcpp_sets_api_test PRIVATE symcpp)
+    add_test(NAME sets_api COMMAND symcpp_sets_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)

@@ -39,7 +39,14 @@ enum NodeKind {
     NodeKind_Factorial2 = 25,
     NodeKind_RisingFactorial = 26,
     NodeKind_FallingFactorial = 27,
-    NodeKind_Binomial = 28
+    NodeKind_Binomial = 28,
+    NodeKind_FiniteSet = 29,
+    NodeKind_Interval = 30,
+    NodeKind_Union = 31,
+    NodeKind_Intersection = 32,
+    NodeKind_Complement = 33,
+    NodeKind_EmptySet = 34,
+    NodeKind_UniversalSet = 35
 };
 
 class Basic;
@@ -90,6 +97,16 @@ public:
     bool is_RisingFactorial() const { return kind() == NodeKind_RisingFactorial; }
     bool is_FallingFactorial() const { return kind() == NodeKind_FallingFactorial; }
     bool is_Binomial() const { return kind() == NodeKind_Binomial; }
+    bool is_Set() const {
+        return kind() >= NodeKind_FiniteSet && kind() <= NodeKind_UniversalSet;
+    }
+    bool is_FiniteSet() const { return kind() == NodeKind_FiniteSet; }
+    bool is_Interval() const { return kind() == NodeKind_Interval; }
+    bool is_Union() const { return kind() == NodeKind_Union; }
+    bool is_Intersection() const { return kind() == NodeKind_Intersection; }
+    bool is_Complement() const { return kind() == NodeKind_Complement; }
+    bool is_EmptySet() const { return kind() == NodeKind_EmptySet; }
+    bool is_UniversalSet() const { return kind() == NodeKind_UniversalSet; }
 
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }

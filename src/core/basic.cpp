@@ -89,6 +89,13 @@ int class_rank(const Basic& b) {
         case NodeKind_Implies:
         case NodeKind_Equivalent:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return 39;
     }
     return 39;
@@ -185,7 +192,14 @@ int Basic::compare(const Basic& other) const {
         case NodeKind_And:
         case NodeKind_Or:
         case NodeKind_Xor:
-        case NodeKind_Equivalent: {
+        case NodeKind_Equivalent:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet: {
             int c = cmp_int(static_cast<int>(args_.size()), static_cast<int>(other.args_.size()));
             if (c != 0) return c;
             for (std::size_t i = 0; i < args_.size(); ++i) {

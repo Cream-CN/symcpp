@@ -1,0 +1,88 @@
+contains	FiniteSet(1, 2)	1	True
+contains	FiniteSet(1, 2)	3	False
+contains	FiniteSet(1, 2)	Rational(1, 2)	False
+contains	Interval(0, 1)	Rational(1, 2)	True
+contains	Interval(0, 1)	0	True
+contains	Interval(0, 1)	1	True
+contains	Interval(0, 1, True, True)	0	False
+contains	Interval(0, 1, True, True)	1	False
+contains	Interval(0, 1, True, True)	Rational(1, 2)	True
+contains	Interval(0, 1, True, False)	0	False
+contains	Interval(0, 1, True, False)	1	True
+contains	Interval(0, 1, False, True)	0	True
+contains	Interval(0, 1, False, True)	1	False
+contains	EmptySet	1	False
+contains	UniversalSet	1	True
+contains	Union(FiniteSet(1), Interval(3, 4))	1	True
+contains	Union(FiniteSet(1), Interval(3, 4))	3	True
+contains	Union(FiniteSet(1), Interval(3, 4))	2	False
+contains	Intersection(Interval(0, 3), Interval(1, 2))	Rational(3, 2)	True
+contains	Intersection(Interval(0, 3), Interval(1, 2))	0	False
+contains	Complement(Interval(0, 2), Interval(1, 3))	Rational(1, 2)	True
+contains	Complement(Interval(0, 2), Interval(1, 3))	2	False
+contains	Complement(UniversalSet, FiniteSet(1, 2))	1	False
+contains	FiniteSet(Symbol('x'), 1)	1	True
+issubset	FiniteSet(1, 2)	Interval(0, 3)	True
+issubset	FiniteSet(1, 4)	Interval(0, 3)	False
+issubset	FiniteSet(1, 2)	FiniteSet(1, 2, 3)	True
+issubset	FiniteSet(1, 2, 3)	FiniteSet(1, 2)	False
+issubset	EmptySet	FiniteSet(1)	True
+issubset	FiniteSet(1)	EmptySet	False
+issubset	FiniteSet(1)	UniversalSet	True
+issubset	Interval(0, 1)	Interval(0, 1, True, False)	False
+issubset	Interval(0, 1, True, True)	Interval(0, 1)	True
+issubset	Interval(0, 1)	Interval(-1, 2)	True
+issubset	Interval(0, 1)	Interval(0, 1)	True
+issubset	Interval(0, 1)	Union(Interval(-1, 2), FiniteSet(5))	True
+issubset	Interval(0, 2)	Union(Interval(0, 1), Interval(1, 2))	True
+issubset	Interval(0, 2)	Union(Interval(0, 1), Interval(2, 3))	None
+issubset	Union(FiniteSet(1), FiniteSet(2))	Interval(0, 3)	True
+issubset	Union(FiniteSet(1), Interval(4, 5))	Interval(0, 3)	False
+proper_subset	FiniteSet(1, 2)	FiniteSet(1, 2, 3)	True
+proper_subset	FiniteSet(1, 2)	FiniteSet(1, 2)	False
+proper_subset	Interval(0, 1)	Interval(0, 1)	False
+proper_subset	Interval(0, 1)	Interval(-1, 2)	True
+proper_subset	Interval(0, 1, True, True)	Interval(0, 1)	True
+superset	Interval(0, 3)	FiniteSet(1, 2)	True
+superset	FiniteSet(1, 2)	FiniteSet(1, 2, 3)	False
+proper_superset	FiniteSet(1, 2, 3)	FiniteSet(1, 2)	True
+proper_superset	FiniteSet(1, 2)	FiniteSet(1, 2)	False
+disjoint	Interval(0, 1)	Interval(2, 3)	True
+disjoint	Interval(0, 1)	Interval(1, 2)	False
+disjoint	FiniteSet(1, 2)	Interval(0, 2)	False
+disjoint	FiniteSet(3, 4)	Interval(0, 2)	True
+disjoint	EmptySet	Interval(0, 2)	True
+is_empty	EmptySet		True
+is_empty	FiniteSet(1)		False
+is_empty	Interval(0, 1)		False
+is_empty	UniversalSet		False
+is_finite_set	EmptySet		True
+is_finite_set	FiniteSet(1, 2)		True
+is_finite_set	Interval(0, 1)		False
+is_finite_set	UniversalSet		False
+is_finite_set	Union(FiniteSet(1), FiniteSet(2))		True
+issubset	Interval(0, 1)	Interval(0, 1, True, False)	False
+issubset	Interval(0, 1, True, False)	Interval(0, 1)	True
+issubset	Interval(0, 1, True, True)	Interval(0, 1)	True
+issubset	Interval(0, 1)	Interval(0, 1, True, True)	False
+issubset	Interval(0, 1, True, False)	Interval(0, 1, True, True)	False
+issubset	Interval(0, 1, True, True)	Interval(0, 1, True, False)	True
+issubset	FiniteSet(1, Symbol('x'))	Interval(0, 2)	None
+issubset	Interval(0, 1)	Union(FiniteSet(0), Interval(0, 1, True, False))	True
+issubset	Interval(0, 1)	FiniteSet(0, 1)	False
+contains	Union(Interval(0, 1), Interval(2, 3))	1	True
+contains	Union(Interval(0, 1), Interval(2, 3))	Rational(3, 2)	False
+contains	Complement(UniversalSet, FiniteSet(1))	2	True
+disjoint	Interval(0, 1, True, True)	Interval(1, 2, True, True)	True
+disjoint	Interval(0, 1, False, True)	Interval(1, 2, True, True)	True
+disjoint	Interval(0, 1, False, False)	Interval(1, 2, True, True)	True
+disjoint	Interval(0, 1, False, False)	Interval(1, 2, False, True)	False
+is_empty	Complement(UniversalSet, FiniteSet(1))		None
+is_empty	Complement(FiniteSet(1), FiniteSet(1))		True
+is_empty	Complement(FiniteSet(1), Interval(0, 2))		True
+is_empty	Union(EmptySet)		True
+is_empty	Intersection(Interval(0, 1), Interval(2, 3))		True
+is_finite_set	Complement(UniversalSet, FiniteSet(1))		False
+is_finite_set	Complement(FiniteSet(1, 2), FiniteSet(1))		True
+proper_superset	Interval(0, 3)	FiniteSet(1, 2)	True
+proper_subset	Interval(0, 1)	Union(Interval(0, 1), Interval(2, 3))	True

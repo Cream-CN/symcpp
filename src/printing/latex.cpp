@@ -19,6 +19,7 @@
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "symcpp/sets/sets.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/internal.hpp"
@@ -490,6 +491,13 @@ bool is_number_expr(const ExprPtr& e) {
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return false;
         case NodeKind_Add:
         case NodeKind_Mul:
@@ -624,6 +632,13 @@ int precedence_traditional(const ExprPtr& e) {
         case NodeKind_BooleanTrue:
         case NodeKind_BooleanFalse:
         case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return kPrecAtom;
     }
     return kPrecAtom;
@@ -870,6 +885,45 @@ public:
                 return print_combinatorial(expr, std::string());
             case NodeKind_ITE:
                 return print_basic_fallback(expr);
+            case NodeKind_EmptySet:
+                return "\\emptyset";
+            case NodeKind_UniversalSet:
+                return "\\mathbb{U}";
+            case NodeKind_FiniteSet: {
+                const std::vector<ExprPtr>& a = expr->args();
+                std::string out = "\\left\\{";
+                for (std::size_t i = 0; i < a.size(); ++i) {
+                    if (i != 0) out += ", ";
+                    out += print(a[i]);
+                }
+                out += "\\right\\}";
+                return out;
+            }
+            case NodeKind_Interval: {
+                const Interval& in = static_cast<const Interval&>(*expr);
+                std::string l = in.left_open() ? "(" : "[";
+                std::string r = in.right_open() ? ")" : "]";
+                return "\\left" + l + print(in.start()) + ", " +
+                       print(in.end()) + "\\right" + r;
+            }
+            case NodeKind_Union:
+            case NodeKind_Intersection: {
+                const char* sep = expr->kind() == NodeKind_Union
+                                      ? " \\cup "
+                                      : " \\cap ";
+                const std::vector<ExprPtr>& a = expr->args();
+                std::string out;
+                for (std::size_t i = 0; i < a.size(); ++i) {
+                    if (i != 0) out += sep;
+                    out += print(a[i]);
+                }
+                return out;
+            }
+            case NodeKind_Complement: {
+                const Complement& comp = static_cast<const Complement&>(*expr);
+                return print(comp.base()) + " \\setminus " +
+                       print(comp.subtracted());
+            }
         }
         return print_basic_fallback(expr);
     }
