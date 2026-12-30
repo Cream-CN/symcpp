@@ -750,6 +750,61 @@ time_scale	1500.0	1e+09|ns
 recurrence_factorial	6	[1, 1, 2, 6, 24, 120, 720]
 recurrence_other	7	[1, 2, 5, 10, 19, 34, 59, 100]
 assoc_binomial	4	[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]
+flatten_py	[1, [2, 3], (4, None)]	[1, 2, 3, 4, None]
+flatten_py|levels=0	[1, [2, 3], (4, None)]	[1, [2, 3], (4, None)]
+flatten_py|levels=1	[1, [2, 3], (4, None)]	[1, 2, 3, 4, None]
+flatten_py|levels=2	[1, [2, 3], (4, None)]	[1, 2, 3, 4, None]
+flatten_py|levels=3	[1, [2, 3], (4, None)]	[1, 2, 3, 4, None]
+flatten_py	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]	[True, 1, 'a', 2.5, None, 3, 6]
+flatten_py|levels=0	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]
+flatten_py|levels=1	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]	[True, 1, ['a', 2.5], None, (3,), 6]
+flatten_py|levels=2	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]	[True, 1, 'a', 2.5, None, 3, 6]
+flatten_py|levels=3	[True, [1, ['a', 2.5]], (None, (3,)), {6}, [], (), set()]	[True, 1, 'a', 2.5, None, 3, 6]
+flatten_py	(1, [2, (3, {4})])	[1, 2, 3, 4]
+flatten_py|levels=0	(1, [2, (3, {4})])	(1, [2, (3, {4})])
+flatten_py|levels=1	(1, [2, (3, {4})])	[1, 2, (3, {4})]
+flatten_py|levels=2	(1, [2, (3, {4})])	[1, 2, 3, {4}]
+flatten_py|levels=3	(1, [2, (3, {4})])	[1, 2, 3, 4]
+flatten_py	[0, [1, [2, [3, [4]]]]]	[0, 1, 2, 3, 4]
+flatten_py|levels=0	[0, [1, [2, [3, [4]]]]]	[0, [1, [2, [3, [4]]]]]
+flatten_py|levels=1	[0, [1, [2, [3, [4]]]]]	[0, 1, [2, [3, [4]]]]
+flatten_py|levels=2	[0, [1, [2, [3, [4]]]]]	[0, 1, 2, [3, [4]]]
+flatten_py|levels=3	[0, [1, [2, [3, [4]]]]]	[0, 1, 2, 3, [4]]
+reshape_py	[[4], [1, 'a', None, True]]	[[1, 'a', None, True]]
+reshape_py	[[1, (2,)], [10, 20, 30, 40, 50, 60]]	[[10, (20, 30)], [40, (50, 60)]]
+reshape_py	[(2, [2], {1}), [1, 'a', True, None, 3]]	[(1, 'a', [True, None], {3})]
+reshape_py	[([0], (), 4), [1, 2, 3, 4]]	[([], (), 1, 2, 3, 4)]
+reshape_py	[(1, [2]), [1, 2, 3, 4, 5, 6]]	[(1, [2, 3]), (4, [5, 6])]
+reshape_py	[([2], [2]), (1, 2, 3, 4)]	(([1, 2], [3, 4]),)
+reshape_py	[[1], []]	[]
+unflatten_py|n=2	[1, 'a', (2, 3), True]	[(1, 'a'), ((2, 3), True)]
+unflatten_py|n=1	[1, 'a', (2, 3), True]	[(1,), ('a',), ((2, 3),), (True,)]
+unflatten_py|n=2	[]	[]
+is_palindromic_py|i=0	[1, 'a', (2,), 'a', 1]	True
+is_palindromic_py|i=1,j=-1	[1, 'a', (2,), 'a', 1]	True
+is_palindromic_py|i=0	[1, [2], [3]]	False
+is_palindromic_py|i=0	()	True
+flatten_py	'ab'	['a', 'b']
+flatten_py|levels=0	'ab'	'ab'
+flatten_py|levels=1	'ab'	['a', 'b']
+flatten_py	''	[]
+flatten_py|levels=0	''	''
+flatten_py|levels=1	''	[]
+flatten_py	'abcbb'	['a', 'b', 'c', 'b', 'b']
+flatten_py|levels=0	'abcbb'	'abcbb'
+flatten_py|levels=1	'abcbb'	['a', 'b', 'c', 'b', 'b']
+unflatten_py|n=2	'abcd'	[('a', 'b'), ('c', 'd')]
+unflatten_py|n=1	'abc'	[('a',), ('b',), ('c',)]
+unflatten_py|n=2	''	[]
+is_palindromic_py|i=0	'abcbb'	False
+is_palindromic_py|i=1,j=-1	'abcbb'	True
+is_palindromic_py|i=-4,j=-1	'abcbb'	True
+is_palindromic_py|i=0	''	True
+reshape_py	[[1], 'ab']	"[['a'], ['b']]"
+reshape_py	[[2], 'abcd']	"[['a', 'b'], ['c', 'd']]"
+reshape_py	[[True], [1, 2, 3, 4]]	[[1], [2], [3], [4]]
+reshape_py	[[False, 2], [1, 2, 3, 4]]	[[1, 2], [3, 4]]
+reshape_py	[(True,), [1, 2]]	[(1,), (2,)]
 flatten_levels|levels=0	[[1, 2], [3], []]	[[1, 2], [3], []]
 flatten_levels|levels=1	[[1, 2], [3], []]	[1, 2, 3]
 flatten_levels|levels=2	[[1, 2], [3], []]	[1, 2, 3]

@@ -628,6 +628,336 @@ void test_boundary_graphs_partitions() {
     }, "cartes recursion depth bound");
 }
 
+void test_py_container_basics() {
+    PyValue none;
+    check(none.is_none() && none.repr() == "None" && none.str() == "None",
+          "pyvalue default none");
+    PyValue from_null(nullptr);
+    check(from_null == none, "pyvalue nullptr is none");
+    PyValue bool_true(true);
+    check(bool_true.is_bool() && bool_true.as_bool() && bool_true.repr() == "True",
+          "pyvalue bool true");
+    PyValue bool_false = PyValue::boolean(false);
+    check(bool_false.is_bool() && !bool_false.as_bool() &&
+              bool_false.repr() == "False",
+          "pyvalue bool false");
+    PyValue integer(42);
+    check(integer.is_int() && integer.as_int() == 42 && integer.repr() == "42",
+          "pyvalue int");
+    check(PyValue::integer(LLONG_MAX).as_int() == LLONG_MAX,
+          "pyvalue int64 max");
+    PyValue real(1.5);
+    check(real.is_float() && real.as_float() == 1.5 && real.repr() == "1.5",
+          "pyvalue float");
+    PyValue whole(2.0);
+    check(whole.repr() == "2.0", "pyvalue float integral repr");
+    PyValue text("hello");
+    check(text.is_string() && text.as_string() == "hello" &&
+              text.str() == "hello" && text.repr() == "'hello'",
+          "pyvalue string");
+    PyValue quoted = PyValue::string("a'b\\c\n\t");
+    check(quoted.repr() == "\"a'b\\\\c\\n\\t\"",
+          "pyvalue string escape repr chooses double quote");
+    PyValue double_quote = PyValue::string("a\"b");
+    check(double_quote.repr() == "'a\"b'",
+          "pyvalue string repr prefers single quote");
+    PyValue both_quotes = PyValue::string("a'\"b");
+    check(both_quotes.repr() == "'a\\'\"b'",
+          "pyvalue string repr escapes single quote when both present");
+    PyValue from_std = std::string("std");
+    check(from_std.is_string() && from_std.as_string() == "std",
+          "pyvalue std::string ctor");
+    check(PyValue::none() == none, "pyvalue none factory");
+
+    check_throws<UtilitiesError>([]() { PyValue(1).as_bool(); },
+                                 "pyvalue as_bool wrong kind");
+    check_throws<UtilitiesError>([]() { PyValue(1).as_float(); },
+                                 "pyvalue as_float wrong kind");
+    check_throws<UtilitiesError>([]() { PyValue(1).as_string(); },
+                                 "pyvalue as_string wrong kind");
+    check_throws<UtilitiesError>([]() { PyValue(true).as_int(); },
+                                 "pyvalue as_int wrong kind");
+    check_throws<UtilitiesError>([]() { PyValue(1).size(); },
+                                 "pyvalue size scalar");
+    check_throws<UtilitiesError>([]() { PyValue(1).items(); },
+                                 "pyvalue items scalar");
+
+    std::vector<PyValue> nested_items;
+    nested_items.push_back(PyValue(1));
+    nested_items.push_back(PyValue("x"));
+    nested_items.push_back(PyValue(true));
+    nested_items.push_back(
+        PyValue::tuple(std::vector<PyValue>{PyValue(2),
+                                            PyValue::list() }));
+    PyValue nested = PyValue::list(nested_items);
+    check(nested.is_list() && nested.is_container() && nested.is_sequence() &&
+              nested.size() == 4 && nested.at(0).as_int() == 1 &&
+              nested[1].as_string() == "x" && nested[2].as_bool() &&
+              nested[3].is_tuple() && nested[3].at(0).as_int() == 2,
+          "pyvalue nested list/tuple access");
+    check(nested.repr() == "[1, 'x', True, (2, [])]",
+          "pyvalue nested repr");
+    check(nested.front().as_int() == 1 && nested.back().is_tuple(),
+          "pyvalue front/back");
+    check_throws<UtilitiesError>([&nested]() { nested.at(4); },
+                                 "pyvalue at out of range");
+    check_throws<UtilitiesError>([]() { PyValue(1).front(); },
+                                 "pyvalue front scalar rejected");
+    PyValue empty_tuple = PyValue::tuple();
+    PyValue one_tuple = PyValue::tuple(std::vector<PyValue>{PyValue(1)});
+    check(empty_tuple.repr() == "()" && one_tuple.repr() == "(1,)",
+          "pyvalue tuple repr");
+    check(PyValue().repr() == "None", "pyvalue default repr none");
+
+    std::vector<PyValue> set_items;
+    set_items.push_back(PyValue(1));
+    set_items.push_back(PyValue(2));
+    set_items.push_back(PyValue(1));
+    set_items.push_back(PyValue("a"));
+    set_items.push_back(PyValue::tuple(std::vector<PyValue>{PyValue(1)}));
+    set_items.push_back(PyValue(true));
+    PyValue my_set = PyValue::set(set_items);
+    check(my_set.is_set() && my_set.size() == 5,
+          "pyvalue set structural dedup order");
+    check(my_set.repr() == "{1, 2, 'a', (1,), True}", "pyvalue set repr");
+    check(PyValue::set().repr() == "set()", "pyvalue empty set repr");
+
+    check(PyValue(1) == PyValue(1) && PyValue(1) != PyValue(true),
+          "pyvalue kind-sensitive equality");
+    check(PyValue::list() == PyValue::list(),
+          "pyvalue empty list equality");
+    check(PyValue::list(std::vector<PyValue>{PyValue(1)}) !=
+              PyValue::tuple(std::vector<PyValue>{PyValue(1)}),
+          "pyvalue list tuple inequality");
+    check(PyValue::list(std::vector<PyValue>{PyValue(1), PyValue(2)}) <
+              PyValue::list(std::vector<PyValue>{PyValue(1), PyValue(3)}),
+          "pyvalue list ordering");
+    check(PyValue(1) < PyValue("a"), "pyvalue kind ordering");
+    check(PyValue::real(std::numeric_limits<double>::quiet_NaN()) ==
+              PyValue::real(std::numeric_limits<double>::quiet_NaN()),
+          "pyvalue nan structural equality");
+
+    PyValue list_a = PyValue::list();
+    PyValue list_b = list_a;
+    list_a.append(PyValue(1));
+    check(list_a.size() == 1 && list_b.empty() && list_a[0].as_int() == 1,
+          "pyvalue append copy-on-write");
+    list_a.extend(PyValue::tuple(
+        std::vector<PyValue>{PyValue(2), PyValue(3)}));
+    check(list_a.repr() == "[1, 2, 3]", "pyvalue extend container");
+    PyValue set_a = PyValue::set();
+    set_a.add(PyValue(1));
+    set_a.add(PyValue(1));
+    set_a.add(PyValue("x"));
+    check(set_a.size() == 2 && set_a.repr() == "{1, 'x'}",
+          "pyvalue add dedup");
+    list_a.clear();
+    set_a.clear();
+    check(list_a.empty() && set_a.empty(), "pyvalue clear");
+    check_throws<UtilitiesError>([&empty_tuple]() {
+        empty_tuple.append(PyValue(1));
+    }, "pyvalue append tuple rejected");
+    check_throws<UtilitiesError>([&list_a]() {
+        list_a.extend(PyValue(1));
+    }, "pyvalue extend scalar rejected");
+    check_throws<UtilitiesError>([&list_a]() {
+        list_a.add(PyValue(1));
+    }, "pyvalue add list rejected");
+    check_throws<UtilitiesError>([&empty_tuple]() { empty_tuple.clear(); },
+                                 "pyvalue clear tuple rejected");
+
+    PyValue deep = PyValue::list();
+    for (int i = 0; i < 520; ++i) {
+        deep = PyValue::list(std::vector<PyValue>{deep});
+    }
+    check_throws<UtilitiesError>([&deep]() { deep.repr(); },
+                                 "pyvalue repr recursion depth bound");
+    check_throws<UtilitiesError>([&deep]() { (void)(deep == deep); },
+                                 "pyvalue comparison recursion depth bound");
+}
+
+void test_py_container_iterables() {
+    PyValue tree = PyValue::list(std::vector<PyValue>{
+        PyValue(1),
+        PyValue::list(std::vector<PyValue>{
+            PyValue(2),
+            PyValue::tuple(std::vector<PyValue>{
+                PyValue(3), PyValue::set(std::vector<PyValue>{PyValue(4)})})})});
+    check(flatten(tree).repr() == "[1, 2, 3, 4]",
+          "py flatten heterogeneous unlimited");
+    check(flatten(tree, 0) == tree && flatten(tree, 0).is_list(),
+          "py flatten levels zero returns input");
+    check(flatten(tree, 1).repr() == "[1, 2, (3, {4})]",
+          "py flatten levels one");
+    check(flatten(tree, 2).repr() == "[1, 2, 3, {4}]",
+          "py flatten levels two");
+    check(flatten(tree, 3).repr() == "[1, 2, 3, 4]",
+          "py flatten levels three");
+    PyValue tuple_outer = PyValue::tuple(std::vector<PyValue>{
+        PyValue(1), PyValue::list(std::vector<PyValue>{PyValue(2)})});
+    check(flatten(tuple_outer).is_list() &&
+              flatten(tuple_outer).repr() == "[1, 2]",
+          "py flatten outer tuple returns list");
+    PyValue set_outer = PyValue::set(std::vector<PyValue>{
+        PyValue::tuple(std::vector<PyValue>{PyValue(1), PyValue(2)}),
+        PyValue("a")});
+    check(flatten(set_outer).repr() == "[1, 2, 'a']",
+          "py flatten outer set element order");
+    PyValue strings = PyValue::list(std::vector<PyValue>{
+        PyValue("ab"), PyValue::list(std::vector<PyValue>{PyValue("cd")})});
+    check(flatten(strings).repr() == "['ab', 'cd']",
+          "py flatten leaves strings scalar");
+    check(flatten(PyValue("ab")).repr() == "['a', 'b']",
+          "py flatten top-level string iterates chars");
+    check(flatten(PyValue("ab"), 0).repr() == "'ab'",
+          "py flatten top-level string levels zero");
+    check(flatten(PyValue("ab"), 1).repr() == "['a', 'b']",
+          "py flatten top-level string levels one");
+    check(flatten(PyValue("")).repr() == "[]",
+          "py flatten empty string");
+    check(flatten(PyValue(5), 0).as_int() == 5,
+          "py flatten levels zero scalar passthrough");
+    check_throws<UtilitiesError>([]() { flatten(PyValue(5)); },
+                                 "py flatten scalar input");
+    check_throws<UtilitiesError>([]() { flatten(PyValue(5), 1); },
+                                 "py flatten positive scalar input");
+    check_throws<UtilitiesError>([&tree]() { flatten(tree, -1); },
+                                 "py flatten negative levels");
+    PyValue deep = PyValue::list();
+    for (int i = 0; i < 520; ++i) {
+        deep = PyValue::list(std::vector<PyValue>{deep});
+    }
+    check_throws<UtilitiesError>([&deep]() { flatten(deep); },
+                                 "py flatten recursion depth bound");
+
+    PyValue unflat_seq = PyValue::list(std::vector<PyValue>{
+        PyValue(1), PyValue("a"),
+        PyValue::tuple(std::vector<PyValue>{PyValue(2), PyValue(3)}),
+        PyValue(true)});
+    check(unflatten(unflat_seq, 2).repr() == "[(1, 'a'), ((2, 3), True)]",
+          "py unflatten hetero tuples");
+    check(unflatten(unflat_seq, 1).repr() ==
+              "[(1,), ('a',), ((2, 3),), (True,)]",
+          "py unflatten n=1");
+    check(unflatten(PyValue::list(), 2).repr() == "[]",
+          "py unflatten empty");
+    check_throws<UtilitiesError>([&unflat_seq]() { unflatten(unflat_seq, 0); },
+                                 "py unflatten n=0");
+    check_throws<UtilitiesError>([&unflat_seq]() { unflatten(unflat_seq, 3); },
+                                 "py unflatten length mismatch");
+    check_throws<UtilitiesError>([]() { unflatten(PyValue(1), 2); },
+                                 "py unflatten scalar");
+    check(unflatten(PyValue("abcd"), 2).repr() ==
+              "[('a', 'b'), ('c', 'd')]",
+          "py unflatten top-level string");
+
+    PyValue seq = PyValue::list(std::vector<PyValue>{
+        PyValue(1), PyValue("a"), PyValue(true), PyValue(), PyValue(3)});
+    PyValue how = PyValue::tuple(std::vector<PyValue>{
+        PyValue(2), PyValue::list(std::vector<PyValue>{PyValue(2)}),
+        PyValue::set(std::vector<PyValue>{PyValue(1)})});
+    check(reshape(seq, how).repr() == "[(1, 'a', [True, None], {3})]",
+          "py reshape hetero nested template");
+    PyValue tuple_seq = PyValue::tuple(std::vector<PyValue>{
+        PyValue(1), PyValue(2), PyValue(3), PyValue(4)});
+    PyValue tuple_how = PyValue::list(std::vector<PyValue>{
+        PyValue::list(std::vector<PyValue>{PyValue(2)}),
+        PyValue::list(std::vector<PyValue>{PyValue(2)})});
+    PyValue tuple_out = reshape(tuple_seq, tuple_how);
+    check(tuple_out.is_tuple() && tuple_out.size() == 1 &&
+              tuple_out[0].is_list() && tuple_out[0].size() == 2 &&
+              tuple_out.repr() == "([[1, 2], [3, 4]],)",
+          "py reshape preserves outer tuple kind");
+    PyValue set_seq = PyValue::set(std::vector<PyValue>{
+        PyValue(1), PyValue(2), PyValue(3), PyValue(4)});
+    PyValue set_how = PyValue::tuple(std::vector<PyValue>{PyValue(4)});
+    PyValue set_out = reshape(set_seq, set_how);
+    check(set_out.is_set() && set_out.size() == 1,
+          "py reshape preserves outer set kind");
+    check(reshape(PyValue::list(), PyValue::list(
+              std::vector<PyValue>{PyValue(1)})).repr() == "[]",
+          "py reshape empty seq");
+    PyValue zero_how = PyValue::list(std::vector<PyValue>{
+        PyValue::list(std::vector<PyValue>{PyValue(0)}),
+        PyValue::tuple(), PyValue(4)});
+    check(reshape(tuple_seq, zero_how).repr() ==
+              "([[], (), 1, 2, 3, 4],)",
+          "py reshape nested zero template");
+    check(reshape(PyValue::list(std::vector<PyValue>{
+              PyValue(1), PyValue(2), PyValue(3), PyValue(4)}),
+              zero_how).repr() == "[[[], (), 1, 2, 3, 4]]",
+          "py reshape nested zero template list outer");
+    ReshapeTemplate typed_how = ReshapeTemplate::tuple_of(
+        {ReshapeTemplate::count_of(2),
+         ReshapeTemplate::list_of({ReshapeTemplate::count_of(1)})});
+    check(reshape(PyValue::list(std::vector<PyValue>{
+              PyValue(1), PyValue(2), PyValue(3)}), typed_how).repr() ==
+              "[(1, 2, [3])]",
+          "py reshape ReshapeTemplate bridge");
+    check_throws<UtilitiesError>([&seq]() {
+        reshape(seq, PyValue::list(std::vector<PyValue>{PyValue(-1)}));
+    }, "py reshape negative count");
+    check_throws<UtilitiesError>([&seq]() {
+        reshape(seq, PyValue::list(std::vector<PyValue>{PyValue(0)}));
+    }, "py reshape zero total");
+    check_throws<UtilitiesError>([&seq]() {
+        reshape(seq, PyValue::list(std::vector<PyValue>{PyValue(3)}));
+    }, "py reshape non-divisible");
+    check_throws<UtilitiesError>([&seq]() {
+        reshape(seq, PyValue::list(
+            std::vector<PyValue>{PyValue("x")}));
+    }, "py reshape non-int leaf");
+    check_throws<UtilitiesError>([&seq]() { reshape(seq, PyValue(4)); },
+                                 "py reshape root count");
+    check(reshape(PyValue("ab"), PyValue::list(
+              std::vector<PyValue>{PyValue(1)})).repr() ==
+              "\"[['a'], ['b']]\"",
+          "py reshape string seq mirrors Python str(list)");
+    check(reshape(tuple_seq, PyValue::list(std::vector<PyValue>{
+              PyValue(true)})).repr() == "([1], [2], [3], [4])",
+          "py reshape bool template counts as int");
+    check(reshape(tuple_seq, PyValue::tuple(std::vector<PyValue>{
+              PyValue(false), PyValue(2)})).repr() == "((1, 2), (3, 4))",
+          "py reshape false template counts as zero");
+    check_throws<UtilitiesError>([]() {
+        reshape(PyValue(1), PyValue::list(
+            std::vector<PyValue>{PyValue(1)}));
+    }, "py reshape scalar seq");
+    PyValue deep_how = PyValue::list(std::vector<PyValue>{PyValue(1)});
+    for (int i = 0; i < 520; ++i) {
+        deep_how = PyValue::list(std::vector<PyValue>{deep_how});
+    }
+    check_throws<UtilitiesError>([&seq, &deep_how]() {
+        reshape(seq, deep_how);
+    }, "py reshape recursion depth bound");
+
+    PyValue pal = PyValue::list(std::vector<PyValue>{
+        PyValue(1), PyValue::tuple(std::vector<PyValue>{PyValue(2)}),
+        PyValue("a"), PyValue::tuple(std::vector<PyValue>{PyValue(2)}),
+        PyValue(1)});
+    check(is_palindromic(pal), "py is_palindromic true");
+    check(is_palindromic(pal, 1, -1), "py is_palindromic slice middle");
+    check(!is_palindromic(pal, 0, 2), "py is_palindromic slice false");
+    check(is_palindromic(PyValue("abcbb"), 1, -1),
+          "py is_palindromic top-level string slice");
+    check(!is_palindromic(PyValue("abcbb")),
+          "py is_palindromic top-level string false");
+    check(is_palindromic(PyValue("")), "py is_palindromic empty string");
+    check_throws<UtilitiesError>([]() { is_palindromic(PyValue(1)); },
+                                 "py is_palindromic scalar");
+
+    std::vector<PyValue> generic;
+    generic.push_back(PyValue(1));
+    generic.push_back(PyValue::list(std::vector<PyValue>{PyValue(1)}));
+    generic.push_back(PyValue(1));
+    check(group(generic).size() == 3, "pyvalue generic group");
+    check(uniq(generic).size() == 2, "pyvalue generic uniq");
+    check(has_dups(generic), "pyvalue generic has_dups");
+    std::vector<PyValue> perm_seq{PyValue(1), PyValue(1), PyValue(2)};
+    check(multiset_permutations(perm_seq).size() == 3,
+          "pyvalue generic multiset_permutations");
+}
+
 }  // namespace
 
 int main() {
@@ -639,6 +969,8 @@ int main() {
     test_boundary_flatten_reshape_capture();
     test_boundary_numbered_symbols();
     test_boundary_graphs_partitions();
+    test_py_container_basics();
+    test_py_container_iterables();
     std::cout << "utilities_api: " << (g_checks - g_failures) << "/"
               << g_checks << " checks passed\n";
     if (g_failures != 0) {

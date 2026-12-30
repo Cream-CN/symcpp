@@ -43,7 +43,7 @@
 | `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
 | `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
-| `sympy/utilities/{iterables,memoization,timeutils}.py`（边界补齐） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities}.hpp` | `src/utilities/{timeutils,iterables}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed` 与 `timethis`；无 Boost） |
+| `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -485,6 +485,32 @@
       C++ 返回独立值，与上游逐项快照 `[p[:] for p in ...]` 一致；golden 生成器按
       快照记录。`sequence_partitions` 增加了对不可行 `n > len(l)` 的前置剪枝（输出
       集合与上游一致，但避免上游同款的组合爆炸）。
+  - `include/symcpp/utilities/py_container.hpp` + `src/utilities/py_container.cpp`：
+    - 自研 `PyValue`（别名 `PyContainer`），模拟 Python 异构嵌套值：
+      `NONE/BOOL/INT(64 位)/FLOAT/STRING/LIST/TUPLE/SET`；隐式标量构造与
+      `none()/boolean()/integer()/real()/string()/list()/tuple()/set()` 工厂；
+      `kind()`、`is_*`、检查式 `as_bool/as_int/as_float/as_string`（类型不符或
+      越界抛 `UtilitiesError`）、容器 `size/empty/items/at/operator[]/front/back`。
+    - 值语义与写时复制：复制共享不可变序列快照；`append/extend/add/clear` 仅对
+      list/set 开放，写入时替换新快照而不影响旧副本；`set(...)` 按首次出现顺序做
+      结构化去重（不要求元素可哈希，因此允许嵌套 list/set 的集合，这是对 Python
+      `set` 可哈希限制的模型扩展）；空 set 的 `repr()` 为 `set()`。
+    - `str()`/`repr()` 输出 Python 风格文本：None/True/False、整数、17 位精度
+      浮点（整数值补 `.0`，nan/inf/-inf）、字符串按 Python 规则选择单/双引号并
+      转义反斜杠、所选引号与 `\n`/`\r`/`\t`、list 的 `[]`、tuple 的 `()` 与单元素尾逗号、
+      set 的 `{}`；比较为**严格 kind-sensitive 结构比较**（容器按元素字典序），
+      不做 Python 的 bool/int/float 跨类型数值提升，NaN 视为等于 NaN 以保持有序
+      容器/算法确定性；比较与 `repr`/`str` 递归深度上限 512，超限抛
+      `UtilitiesError("maximum recursion depth exceeded")`。
+    - 与上游序列函数的异构接入：`flatten(PyValue)` / `flatten(PyValue, levels)`
+      （levels=0 原样返回，levels>0 逐层展开，负数报错）、`unflatten(PyValue, n)`、
+      `reshape(PyValue, PyValue)`（保留最外层 list/tuple/set 类型以及模板内嵌套
+      LIST/TUPLE/SET 类型；模板计数把 bool 当作 int（True=1、False=0），与 Python
+      `isinstance(bool, int)` 一致；`ReshapeTemplate` 可桥接到 PyValue 重载）、
+      `is_palindromic(PyValue, i, j)`；顶层字符串按 Python 可迭代对象逐字符处理
+      （`flatten("ab") -> ['a','b']`，嵌套字符串仍为标量）；`reshape` 对顶层
+      字符串复刻 Python `str(list)` 的结果（返回字符串值而非容器）。非 ASCII 的
+      字符串字符遍历按 UTF-8 字节进行（Python 按 Unicode 码点），属已记录边界。
   - `include/symcpp/utilities/numbering.hpp`：`NumberedSymbols(prefix, start, exclude)`
     与 `numbered_symbols(...)`；`next()`、`take(n)`、`prefix()`、`next_index()`、
     `overflowed()`；使用 `Symbol::make` 与结构相等 `eq` 跳过 `exclude`，`start` 可为
@@ -504,27 +530,34 @@
     void 与返回值两种可调用对象，异常由 RAII 恢复计时栈并原样传播。与上游差异：
     环境变量在每次调用时读取（上游在 import 时快照）、不记录参数元组、无 Python
     `func.func_name` 的旧式属性缺陷。
-  - 剩余边界：Python 异构嵌套容器（`std::vector` 要求同构；`reshape` 外层容器固定
-    为 vector，嵌套模板的 LIST/TUPLE/SET 类型保留；`flatten(..., cls=...)` 对
-    `Basic` 子类的扁平化不支持）；`iterables.py` 其余函数未纳入：`iproduct`/`ibin`、
-    `filter_symbols`、`multiset_partitions`、`kbins`、`generate_bell`/
-    `generate_involutions`/`generate_derangements`/`multiset_derangements`/
-    `random_derangement`、`necklaces`/`bracelets`/`generate_oriented_forest`、
-    `iterable`/`is_sequence`/`postorder_traversal`/`interactive_traversal`/
-    `default_sort_key`/`ordered`；`numbered_symbols` 仅支持普通 Symbol（无 `cls` 和
-    assumptions 参数）；`timethis` 无参数元组；utility 模板接口暂未扩展 C ABI
-    （C ABI 继续只服务表达式接口）。
+  - 剩余边界：`flatten(..., cls=...)` 对 `Basic` 子类与 `NDimArray.args` 的
+    扁平化不支持；`PyValue` 未模拟 Python 的 dict/bytes/range/frozenset/生成器等
+    值类型，且比较不做 bool/int/float 跨类型数值提升、非 ASCII 字符串按 UTF-8
+    字节遍历、浮点 `repr` 使用 C++ 17 位格式化而非 Python 最短表示算法；
+    `iterables.py` 其余函数未纳入：`iproduct`/`ibin`、`filter_symbols`、
+    `multiset_partitions`、`kbins`、`generate_bell`/`generate_involutions`/
+    `generate_derangements`/`multiset_derangements`/`random_derangement`、
+    `necklaces`/`bracelets`/`generate_oriented_forest`、`iterable`/`is_sequence`/
+    `postorder_traversal`/`interactive_traversal`/`default_sort_key`/`ordered`；
+    `numbered_symbols` 仅支持普通 Symbol（无 `cls` 和 assumptions 参数）；
+    `timethis` 无参数元组；utility 模板接口暂未扩展 C ABI（C ABI 继续只服务
+    表达式接口）。
   - `tests/golden/gen_utilities.py` 与 `tests/golden/utilities_runner.cpp` 覆盖
-    golden 939 条（在首切片 752 条基础上新增 `flatten_levels`、`reshape`、
-    `numbered_symbols`、图分量、`multiset`/`roundrobin`/`sequence_partitions[_empty]`、
-    `partitions[_with_size]`、`ordered_partitions`、`binary_partitions`、
-    `multiset_combinations`/`multiset_permutations`、`permute_signs`/
-    `signed_permutations` 等用例）；`tests/utilities/utilities_api_test.cpp` 覆盖
-    165 条 API/异常/边界/时钟注入/`timethis` 捕获检查（含 `capture` 异常恢复缓冲、
-    `numbered_symbols` 溢出、非法图端点、长链迭代 Tarjan、递归深度上限、组合不可行
-    剪枝、`reshape` 错误路径、`timethis` 嵌套与异常路径）。普通 Debug CTest 30/30
-    通过，utilities golden 939/939、API 165/165 通过；ASan/UBSan 构建下 utilities
-    golden 939/939、API 165/165 均通过。
+    golden 994 条（在首切片 752 条及此前 939 条基础上新增 `flatten_py`/
+    `reshape_py`/`unflatten_py`/`is_palindromic_py` 异构容器用例：嵌套
+    list/tuple/set、None/bool/int/float/string、`levels=0/1/2/3`、顶层字符串
+    迭代与切片、`reshape` 嵌套零计数/外层类型保留/bool 计数/字符串 seq，共 55 条）；
+    runner 的 `Val`/解析器扩展了 `None`、单双引号字符串及转义、浮点与 `set()`
+    字面量，并以 `PyValue::repr()` 作为期望输出。
+    `tests/utilities/utilities_api_test.cpp` 覆盖 263 条 API/异常/边界/时钟注入/
+    `timethis` 捕获检查（含 PyValue 构造/访问/异常、写时复制、set 去重、
+    repr 引号与转义、kind-sensitive 比较、深度上限、异构 flatten/unflatten/
+    reshape/is_palindromic、顶层字符串、与通用 `std::vector<PyValue>` 算法配合，
+    以及此前的 `capture` 异常恢复缓冲、`numbered_symbols` 溢出、非法图端点、长链
+    迭代 Tarjan、递归深度上限、组合不可行剪枝、`reshape` 错误路径、`timethis`
+    嵌套与异常路径）。普通 Debug CTest 30/30 通过，utilities golden 994/994、
+    API 263/263 通过；ASan/UBSan 构建下 utilities golden 994/994、API 263/263
+    均通过。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；

@@ -257,6 +257,78 @@ def add_raw(op, input_text, want_text):
         raise ValueError("unsupported character in raw row")
     ROWS.append((op, input_text, want_text))
 
+# --- heterogeneous Python nested container (PyValue) golden rows --------
+# These rows preserve Python repr exactly, including tuples, sets, strings,
+# bools, None, floats and outer container kinds.
+HETERO_FLATTEN_CASES = [
+    [1, [2, 3], (4, None)],
+    [True, [1, ["a", 2.5]], (None, (3,)), {6}, [], (), set()],
+    (1, [2, (3, {4})]),
+    [0, [1, [2, [3, [4]]]]],
+]
+for case in HETERO_FLATTEN_CASES:
+    add_raw("flatten_py", repr(case), repr(flatten(case)))
+    add_raw("flatten_py" + opts(levels=0), repr(case),
+            repr(flatten(case, levels=0)))
+    for levels in (1, 2, 3):
+        add_raw("flatten_py" + opts(levels=levels), repr(case),
+                repr(flatten(case, levels=levels)))
+
+RESHAPE_PY_CASES = [
+    ([4], [1, "a", None, True]),
+    ([1, (2,)], [10, 20, 30, 40, 50, 60]),
+    ((2, [2], {1}), [1, "a", True, None, 3]),
+    (([0], (), 4), [1, 2, 3, 4]),
+    ((1, [2]), [1, 2, 3, 4, 5, 6]),
+    (([2], [2]), (1, 2, 3, 4)),
+    ([1], []),
+]
+for how, seq in RESHAPE_PY_CASES:
+    add_raw("reshape_py", repr([how, seq]), repr(reshape(seq, how)))
+
+for seq, n in (([1, "a", (2, 3), True], 2),
+               ([1, "a", (2, 3), True], 1),
+               ([], 2)):
+    add_raw("unflatten_py" + opts(n=n), repr(seq),
+            repr(unflatten(seq, n)))
+
+for seq, i, j in (([1, "a", (2,), "a", 1], 0, None),
+                  ([1, "a", (2,), "a", 1], 1, -1),
+                  ([1, [2], [3]], 0, None),
+                  ((), 0, None)):
+    opts_i = opts(i=i) if j is None else opts(i=i, j=j)
+    # use explicit marker for j=None to distinguish default slicing
+    if j is None:
+        want = is_palindromic(seq, i=i)
+    else:
+        want = is_palindromic(seq, i=i, j=j)
+    add_raw("is_palindromic_py" + opts_i, repr(seq),
+            "True" if want else "False")
+
+# Top-level strings are Python iterables yielding one-character strings;
+# nested strings remain scalars in flatten, matching SymPy is_sequence.
+for text in ("ab", "", "abcbb"):
+    add_raw("flatten_py", repr(text), repr(flatten(text)))
+    add_raw("flatten_py" + opts(levels=0), repr(text),
+            repr(flatten(text, levels=0)))
+    add_raw("flatten_py" + opts(levels=1), repr(text),
+            repr(flatten(text, levels=1)))
+for text, n in (("abcd", 2), ("abc", 1), ("", 2)):
+    add_raw("unflatten_py" + opts(n=n), repr(text),
+            repr(unflatten(text, n)))
+for text, i, j in (("abcbb", 0, None), ("abcbb", 1, -1),
+                   ("abcbb", -4, -1), ("", 0, None)):
+    opts_i = opts(i=i) if j is None else opts(i=i, j=j)
+    want = is_palindromic(text, i=i) if j is None else is_palindromic(text, i=i, j=j)
+    add_raw("is_palindromic_py" + opts_i, repr(text),
+            "True" if want else "False")
+for how, text in (([1], "ab"), ([2], "abcd")):
+    add_raw("reshape_py", repr([how, text]), repr(reshape(text, how)))
+for how, seq in (([True], [1, 2, 3, 4]),
+                 ([False, 2], [1, 2, 3, 4]),
+                 ((True,), [1, 2])):
+    add_raw("reshape_py", repr([how, seq]), repr(reshape(seq, how)))
+
 # flatten(levels=...), exercised through C++ compile-time flatten_levels<L>.
 FLATTEN_DEPTH_CASES = [
     ([1, 2, 3], [[1, 2], [3], []]),

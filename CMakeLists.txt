@@ -51,6 +51,7 @@ set(SYMCPP_SOURCES
     src/polys/polytools.cpp
     src/utilities/timeutils.cpp
     src/utilities/iterables.cpp
+    src/utilities/py_container.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})

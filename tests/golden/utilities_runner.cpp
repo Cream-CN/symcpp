@@ -22,11 +22,13 @@ using namespace symcpp::utilities;
 namespace {
 
 struct Val {
-    enum Kind { INT, BOOL, LIST, TUPLE, SET } kind;
+    enum Kind { INT, FLOAT, STRING, NONE, BOOL, LIST, TUPLE, SET } kind;
     long long i;
+    double d;
+    std::string s;
     bool b;
     std::vector<Val> items;
-    Val() : kind(INT), i(0), b(false) {}
+    Val() : kind(INT), i(0), d(0.0), s(), b(false) {}
 };
 
 class Parser {
@@ -80,12 +82,49 @@ private:
         return v;
     }
 
+    Val parse_string() {
+        const char quote = s_[p_++];
+        std::string out;
+        while (p_ < s_.size()) {
+            const char c = s_[p_++];
+            if (c == quote) {
+                Val v;
+                v.kind = Val::STRING;
+                v.s = out;
+                return v;
+            }
+            if (c == '\\') {
+                if (p_ >= s_.size()) throw std::runtime_error("bad escape");
+                const char e = s_[p_++];
+                switch (e) {
+                    case '\\': out.push_back('\\'); break;
+                    case '\'': out.push_back('\''); break;
+                    case '"': out.push_back('"'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    default: throw std::runtime_error("unsupported escape");
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        throw std::runtime_error("unterminated string");
+    }
+
     Val parse_value() {
         skip();
         if (p_ >= s_.size()) throw std::runtime_error("unexpected end");
         if (s_[p_] == '[') return parse_sequence('[', ']', Val::LIST);
         if (s_[p_] == '(') return parse_sequence('(', ')', Val::TUPLE);
         if (s_[p_] == '{') return parse_sequence('{', '}', Val::SET);
+        if (s_[p_] == '\'' || s_[p_] == '"') return parse_string();
+        if (s_.compare(p_, 4, "None") == 0) {
+            p_ += 4;
+            Val v;
+            v.kind = Val::NONE;
+            return v;
+        }
         if (s_.compare(p_, 4, "True") == 0) {
             p_ += 4;
             Val v;
@@ -100,17 +139,52 @@ private:
             v.b = false;
             return v;
         }
-        std::size_t start = p_;
+        if (s_.compare(p_, 5, "set()") == 0) {
+            p_ += 5;
+            Val v;
+            v.kind = Val::SET;
+            return v;
+        }
+        const std::size_t start = p_;
         if (s_[p_] == '-' || s_[p_] == '+') ++p_;
-        std::size_t digits = p_;
+        bool any_digit = false;
         while (p_ < s_.size() &&
                std::isdigit(static_cast<unsigned char>(s_[p_]))) {
+            any_digit = true;
             ++p_;
         }
-        if (digits == p_) throw std::runtime_error("bad value at " + s_);
+        bool is_float = false;
+        if (p_ < s_.size() && s_[p_] == '.') {
+            is_float = true;
+            ++p_;
+            while (p_ < s_.size() &&
+                   std::isdigit(static_cast<unsigned char>(s_[p_]))) {
+                any_digit = true;
+                ++p_;
+            }
+        }
+        if (p_ < s_.size() && (s_[p_] == 'e' || s_[p_] == 'E')) {
+            is_float = true;
+            ++p_;
+            if (p_ < s_.size() && (s_[p_] == '+' || s_[p_] == '-')) ++p_;
+            bool exp_digit = false;
+            while (p_ < s_.size() &&
+                   std::isdigit(static_cast<unsigned char>(s_[p_]))) {
+                exp_digit = true;
+                ++p_;
+            }
+            if (!exp_digit) throw std::runtime_error("bad exponent");
+        }
+        if (!any_digit) throw std::runtime_error("bad value at " + s_);
+        const std::string token = s_.substr(start, p_ - start);
         Val v;
-        v.kind = Val::INT;
-        v.i = std::strtoll(s_.substr(start, p_ - start).c_str(), NULL, 10);
+        if (is_float) {
+            v.kind = Val::FLOAT;
+            v.d = std::strtod(token.c_str(), NULL);
+        } else {
+            v.kind = Val::INT;
+            v.i = std::strtoll(token.c_str(), NULL, 10);
+        }
         return v;
     }
 
@@ -162,6 +236,28 @@ std::vector<std::pair<int, int> > as_pairs(const Val& v) {
                                      static_cast<int>(as_int(pair.items[1]))));
     }
     return out;
+}
+
+PyValue to_py_value(const Val& v) {
+    switch (v.kind) {
+        case Val::NONE: return PyValue::none();
+        case Val::BOOL: return PyValue::boolean(v.b);
+        case Val::INT: return PyValue::integer(v.i);
+        case Val::FLOAT: return PyValue::real(v.d);
+        case Val::STRING: return PyValue::string(v.s);
+        case Val::LIST:
+        case Val::TUPLE:
+        case Val::SET: {
+            std::vector<PyValue> kids;
+            for (std::size_t i = 0; i < v.items.size(); ++i) {
+                kids.push_back(to_py_value(v.items[i]));
+            }
+            if (v.kind == Val::LIST) return PyValue::list(kids);
+            if (v.kind == Val::TUPLE) return PyValue::tuple(kids);
+            return PyValue::set(kids);
+        }
+    }
+    throw std::runtime_error("bad Val kind");
 }
 
 std::string fmt_bool(bool b) { return b ? "True" : "False"; }
@@ -545,6 +641,31 @@ std::string eval_op(const std::string& op_full, const std::string& input) {
 
     Val root = Parser(input).parse();
 
+    if (op == "flatten_py") {
+        const PyValue value = to_py_value(root);
+        if (opts.find("levels") != opts.end()) {
+            return flatten(value, opt_int(opts, "levels", 0)).repr();
+        }
+        return flatten(value).repr();
+    }
+    if (op == "reshape_py") {
+        if (root.kind != Val::LIST || root.items.size() != 2) {
+            throw std::runtime_error("reshape_py expects [how, seq]");
+        }
+        const PyValue how = to_py_value(root.items[0]);
+        const PyValue seq = to_py_value(root.items[1]);
+        return reshape(seq, how).repr();
+    }
+    if (op == "unflatten_py") {
+        return unflatten(to_py_value(root),
+                         static_cast<int>(opt_int(opts, "n", 2))).repr();
+    }
+    if (op == "is_palindromic_py") {
+        const long long i = opt_int(opts, "i", 0);
+        const bool has_j = opts.find("j") != opts.end();
+        const long long j = has_j ? opt_int(opts, "j", 0) : LLONG_MAX;
+        return fmt_bool(is_palindromic(to_py_value(root), i, j));
+    }
     if (op == "flatten_levels") {
         const int levels = static_cast<int>(opt_int(opts, "levels", 0));
         const int depth = val_nested_depth(root);

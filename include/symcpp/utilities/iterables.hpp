@@ -11,10 +11,12 @@
 // rotate_right, least_rotation, minlex, runs, sift, sift_binary, dict_merge,
 // topological_sort, strongly_connected_components, connected_components,
 // multiset, roundrobin and sequence_partitions[_empty].  capture is declared
-// here and implemented in src/utilities/iterables.cpp.  Remaining structural
-// boundaries: heterogeneous Python containers and Basic `cls` flattening,
-// infinite generators other than numbered_symbols, remaining combinatorial
-// iterator families and C ABI exposure of utility templates.
+// here and implemented in src/utilities/iterables.cpp.  The PyValue overloads
+// model Python heterogeneous list/tuple/set containers (and top-level string
+// iteration) with copy-on-write value semantics.  Remaining structural
+// boundaries: Basic `cls` flattening and NDimArray `args`, infinite generators
+// other than numbered_symbols, remaining combinatorial iterator families and
+// C ABI exposure of utility templates.
 #ifndef SYMCPP_UTILITIES_ITERABLES_HPP
 #define SYMCPP_UTILITIES_ITERABLES_HPP
 
@@ -30,6 +32,7 @@
 #include <vector>
 
 #include "symcpp/utilities/exceptions.hpp"
+#include "symcpp/utilities/py_container.hpp"
 
 namespace symcpp {
 namespace utilities {
@@ -325,6 +328,31 @@ std::vector<ReshapedValue<T> > reshape(const std::vector<T>& seq,
     }
     return out;
 }
+
+// ---------------------------------------------------------------------------
+// Python heterogeneous nested container helpers (PyValue)
+// ---------------------------------------------------------------------------
+
+// flatten(iterable) / flatten(iterable, levels): denest nested PyValue
+// list/tuple/set containers.  The two-argument overload follows Python's
+// levels semantics: levels==0 returns the input value unchanged, positive
+// levels remove that many nesting levels, negative levels throw.
+PyValue flatten(const PyValue& iterable);
+PyValue flatten(const PyValue& iterable, long long levels);
+
+// unflatten(PyValue, n): group elements into tuples and return a list,
+// matching Python unflatten's list-of-tuples result.
+PyValue unflatten(const PyValue& iterable, int n = 2);
+
+// reshape(seq, how): preserve seq's outer container kind (list/tuple/set) and
+// nested template kinds; template leaves are integer counts and seq elements
+// may be arbitrary heterogeneous PyValue leaves/containers.
+PyValue reshape(const PyValue& seq, const PyValue& how);
+PyValue reshape(const PyValue& seq, const ReshapeTemplate& how);
+
+// is_palindromic for PyValue list/tuple/set containers.
+bool is_palindromic(const PyValue& seq, long long i = 0,
+                    long long j = std::numeric_limits<long long>::max());
 
 // capture: return text written to std::cout by func().
 std::string capture(const std::function<void()>& func);
