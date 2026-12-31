@@ -244,6 +244,21 @@ if(SYMCPP_BUILD_TESTS)
     target_link_libraries(symcpp_simplify_api_test PRIVATE symcpp)
     add_test(NAME simplify_api COMMAND symcpp_simplify_api_test)
 
+    add_executable(symcpp_simplify_radsimp_runner
+        tests/golden/simplify_radsimp_runner.cpp)
+    target_link_libraries(symcpp_simplify_radsimp_runner PRIVATE symcpp)
+    add_test(NAME simplify_radsimp_golden COMMAND symcpp_simplify_radsimp_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_sqrt.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_sqrt_terms.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_split_surds.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_rad_rationalize.tsv")
+
+    add_executable(symcpp_simplify_radsimp_api_test
+        tests/simplify/simplify_radsimp_api_test.cpp)
+    target_link_libraries(symcpp_simplify_radsimp_api_test PRIVATE symcpp)
+    add_test(NAME simplify_radsimp_api
+        COMMAND symcpp_simplify_radsimp_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
     add_test(NAME robustness COMMAND symcpp_robustness_test)

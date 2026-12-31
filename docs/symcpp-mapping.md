@@ -647,14 +647,42 @@
       `exact=True` 保留符号负指数和 `exp(-x)` 在分子，但负的数值有理指数仍
       拆到分母（`x**(-3/2) -> (1, x**(3/2))`）。
     - 边界：核心没有 `evaluate=False` 构造路径，`exact=True` 的未求值 Mul
-      无法原样保留，会返回规范化 Mul；`radsimp`、`rad_rationalize`、
-      `split_surds`、`collect_sqrt`、`fraction_expand`/`numer_expand`/
-      `denom_expand` 尚未移植。
+      无法原样保留，会返回规范化 Mul。
+    - 第二切片 `collect_sqrt` / `split_surds` / `rad_rationalize`：
+      - `collect_sqrt(expr)` 先按 `Expr.as_content_primitive()` 提取正有理内容
+        （Add 各精确有理系数分子 gcd / 分母 lcm，单项同理），再收集含数值平方根
+        （指数为分母 2 的 Rational）或 `I` 的项：`a*sqrt(2) + b*sqrt(2) ->
+        sqrt(2)*(a + b)`、`I*x + I*y -> I*(x + y)`、
+        `sqrt(2)*x + sqrt(2)*y/2 -> sqrt(2)*(2*x + y)/2`、
+        `2*sqrt(2)*x + 4*sqrt(2)*y -> 2*sqrt(2)*(x + 2*y)`；收集变量按
+        SymPy `ordered` 的 `_nodes`（节点数）再 `default_sort_key` 排序，
+        收集到唯一项后停止继续收集；`sqrt(x)` 等非数值根式不收集。
+      - `collect_sqrt_unevaluated(expr)` 对应上游 `collect_sqrt(expr,
+        evaluate=False)` 的 `(args, nrad)` 结果：返回按 `_nodes` +
+        `default_sort_key` 排序的项列表并把内容乘入每项；`nrad` 按上游
+        `evaluate=False` 规则统计含分母 2 有理指数 Pow 或 `I` 的项（包含
+        `sqrt(x)` 这类非数值根式），无收集也无根式时把和包成单项。
+      - `split_surds(expr)` 按上游排序项、`as_coeff_Mul`、对 `Pow` 的
+        `s**2` 求 `_split_gcd`，并在 `b2` 为空且 `b1` 长度 >=2 时做第二次
+        gcd 分解（`sqrt(6)+sqrt(10)+sqrt(14) -> (6, 1 + sqrt(15)/3 +
+        sqrt(21)/3, 0)`）；`rad_rationalize(num, den)` 迭代执行
+        `a = a*sqrt(g); num=(a-b)*num; den=a**2-b**2` 并 `expand_multinomial`
+        + `expand_mul`（`_mexpand` 单轮），非 Add 分母原样返回。
+      - 边界：`collect_sqrt` 的 `as_content_primitive` 只覆盖精确有理系数核心
+        （Float 系数按无有理内容处理）；`CollectSqrtResult` 是 C++ 对 Python
+        异构元组返回值的结构化替代；`split_surds` 只接受 Add 且根式项须为有理
+        系数乘正整数的平方根（与 `rad_rationalize` 上游文档域一致），非 Add、
+        无根式项或符号根式（如 `sqrt(x)`）抛 `BaseCoreError`；`rad_rationalize`
+        对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
+        检查处抛 `BaseCoreError`；`radsimp`、`collect`、`collect_const`、
+        `collect_abs`、`signsimp`、`gcd_terms`、`Factors`、`sqrtdenest`、
+        `fraction_expand`/`numer_expand`/`denom_expand` 尚未移植。
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
     `sqrtdenest`、`collect`、`signsimp`、`posify`、`logcombine` 公共接口、
     `inversecombine`、`nsimplify`、`nc_simplify`、`combsimp`、`gammasimp`、
     `cse_main`、`fu`；解析器尚未登记 `powsimp`/`powdenest`/`fraction`/
-    `numer`/`denom` 函数调用语法，当前经 C++ API 调用。
+    `numer`/`denom`/`collect_sqrt`/`split_surds`/`rad_rationalize` 函数调用
+    语法，当前经 C++ API 调用。
   - 测试与验证：
     - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
       （98 个表达式 × 15 种标量操作，共 1470 条 `str`/`srepr`）与
@@ -662,10 +690,19 @@
       的 `str`/`srepr`）；`tests/golden/simplify_runner.cpp` 回放两份黄金；
       `tests/simplify/simplify_api_test.cpp` 覆盖 42 条 API/选项/异常/纯净性
       检查。
+    - `tests/golden/gen_simplify_radsimp.py` 生成四份 radsimp 第二切片黄金：
+      `golden_simplify_collect_sqrt.tsv`（53 条）、
+      `golden_simplify_collect_sqrt_terms.tsv`（53 条 `args`/`nrad`）、
+      `golden_simplify_split_surds.tsv`（21 条三元组）、
+      `golden_simplify_rad_rationalize.tsv`（26 对分子/分母），共 153 条；
+      `tests/golden/simplify_radsimp_runner.cpp` 回放，
+      `tests/simplify/simplify_radsimp_api_test.cpp` 覆盖 31 条 API/异常检查。
     - 本地 Windows MinGW Debug：simplify golden 1470/1470 + 196/196、
-      simplify_api 42/42 通过；同构建下核心 golden 与 sets golden/API 回归通过。
-      本地全量 CTest 仍受既有 `tests/utilities/utilities_api_test.cpp` 在
-      MinGW 缺少 POSIX `setenv`/`unsetenv` 影响，未在本切片修改该文件。
+      simplify_api 42/42、simplify_radsimp golden 153/153、simplify_radsimp_api
+      31/31 通过；同构建下选定回归测试 7/7 通过（核心 golden、sets
+      golden/API、simplify 两组）。本地全量 CTest 仍受既有
+      `tests/utilities/utilities_api_test.cpp` 在 MinGW 缺少 POSIX
+      `setenv`/`unsetenv` 影响，未在本切片修改该文件。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
@@ -722,6 +759,7 @@ python tests/golden/gen_domains.py           # 生成 golden_domains.tsv（curat
 python tests/golden/gen_polytools.py        # 生成 golden_polytools.tsv（curated Poly 首切片差分）
 python tests/golden/gen_expand.py           # 生成 golden_expand.tsv（curated + 随机 expand 差分）
 python tests/golden/gen_simplify.py         # 生成 golden_simplify.tsv 与 golden_simplify_fraction.tsv（powsimp/powdenest/fraction 首切片）
+python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sqrt*/split_surds/rad_rationalize.tsv（radsimp 第二切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
