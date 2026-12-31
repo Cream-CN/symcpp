@@ -53,6 +53,8 @@ set(SYMCPP_SOURCES
     src/utilities/iterables.cpp
     src/utilities/py_container.cpp
     src/sets/sets.cpp
+    src/simplify/powsimp.cpp
+    src/simplify/radsimp.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -231,6 +233,16 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_sets_api_test tests/sets/sets_api_test.cpp)
     target_link_libraries(symcpp_sets_api_test PRIVATE symcpp)
     add_test(NAME sets_api COMMAND symcpp_sets_api_test)
+
+    add_executable(symcpp_simplify_runner tests/golden/simplify_runner.cpp)
+    target_link_libraries(symcpp_simplify_runner PRIVATE symcpp)
+    add_test(NAME simplify_golden COMMAND symcpp_simplify_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_fraction.tsv")
+
+    add_executable(symcpp_simplify_api_test tests/simplify/simplify_api_test.cpp)
+    target_link_libraries(symcpp_simplify_api_test PRIVATE symcpp)
+    add_test(NAME simplify_api COMMAND symcpp_simplify_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
