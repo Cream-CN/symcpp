@@ -45,7 +45,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp}.py`（化简首切片） | `include/symcpp/simplify/{powsimp,radsimp}.hpp` | `src/simplify/{powsimp,radsimp}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`logcombine` 含 `force` 与 `inversecombine` 的 exp/log 逆对；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -677,11 +677,39 @@
         检查处抛 `BaseCoreError`；`radsimp`、`collect`、`collect_const`、
         `collect_abs`、`signsimp`、`gcd_terms`、`Factors`、`sqrtdenest`、
         `fraction_expand`/`numer_expand`/`denom_expand` 尚未移植。
+  - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
+    （`logcombine` / `inversecombine` 切片）：
+    - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
+      `gooda`/`goodlog` 沿用三值 `ask()` 判断（`force=True` 对未知假设放行，
+      对已判定 `False` 不放行），对 Add 项与 Mul 项分类（纯 log、多 log 乘积、
+      带系数 log）；单独未知 log（`other` 仅一项）并入空 key；多 log 项按
+      `ordered`（`_nodes` 节点数再 `default_sort_key`）排序后依次折叠为
+      `log(l_i.args[0]**e)`；同系数 key 通过
+      `log(logcombine(Mul(arg**co)))` 递归合并乘积；反号 key 先比较
+      `count_ops` 选择分子/分母再求商并放回系数
+      （`-log(x)+log(y) -> log(y/x)`、`log(x)-log(2) -> log(x/2)`）。
+      覆盖 `2*log(2) -> log(4)`、`log(2)/2 + log(3)/2 -> log(sqrt(6))`、
+      `log(2)*log(3) -> log(3**log(2))`、`a*log(x)+log(y)-log(z)` 在
+      `force=True` 下为 `log(x**a*y/z)`、嵌套
+      `log(log(2)+log(3))+log(4) -> log(log(1296))`、
+      `exp(log(2)+log(3)) -> 6` 等。
+    - `inversecombine(expr)` 实现当前核心可表示的逆运算对：
+      `log(exp(x)) -> x`、`log(E**x) -> x`、`exp(log(x)) -> x`、
+      `E**log(x) -> x`，并递归处理 Pow/Mul 内部
+      （`2*log(exp(3*x)) -> 6*x`、`log(exp(x))**2 -> x**2`）。
+    - 边界：`logcombine` 开头针对未求值 `Mul(Rational, Add(...))` 的
+      `_unevaluated_Mul` 前导有理系数分发分支，在核心始终求值的规范 Mul 上
+      不可达，未单独移植；上游收集器内部 `log(..., evaluate=False)` 以已求值
+      `log::make` 代替（差异仅限 log 自身 eager 规则会改写参数的情形，黄金
+      与随机差分未出现）；`_bottom_up` 只重建 Add/Mul/Pow/exp/log，其它函数
+      节点原样保留（不遍历其参数）；当前核心无三角/双曲函数，
+      `inversecombine` 的其余逆函数对不在本切片；解析器尚未登记
+      `logcombine`/`inversecombine` 调用语法，当前经 C++ API 调用。
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
-    `sqrtdenest`、`collect`、`signsimp`、`posify`、`logcombine` 公共接口、
-    `inversecombine`、`nsimplify`、`nc_simplify`、`combsimp`、`gammasimp`、
-    `cse_main`、`fu`；解析器尚未登记 `powsimp`/`powdenest`/`fraction`/
-    `numer`/`denom`/`collect_sqrt`/`split_surds`/`rad_rationalize` 函数调用
+    `sqrtdenest`、`collect`、`signsimp`、`posify`、`nsimplify`、`nc_simplify`、
+    `combsimp`、`gammasimp`、`cse_main`、`fu`；解析器尚未登记
+    `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`collect_sqrt`/
+    `split_surds`/`rad_rationalize`/`logcombine`/`inversecombine` 函数调用
     语法，当前经 C++ API 调用。
   - 测试与验证：
     - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
@@ -697,12 +725,25 @@
       `golden_simplify_rad_rationalize.tsv`（26 对分子/分母），共 153 条；
       `tests/golden/simplify_radsimp_runner.cpp` 回放，
       `tests/simplify/simplify_radsimp_api_test.cpp` 覆盖 31 条 API/异常检查。
-    - 本地 Windows MinGW Debug：simplify golden 1470/1470 + 196/196、
-      simplify_api 42/42、simplify_radsimp golden 153/153、simplify_radsimp_api
-      31/31 通过；同构建下选定回归测试 7/7 通过（核心 golden、sets
-      golden/API、simplify 两组）。本地全量 CTest 仍受既有
+    - `tests/golden/gen_simplify_logcombine.py` 生成
+      `tests/golden/golden_simplify_logcombine.tsv`（118 个表达式 ×
+      `logcombine` / `logcombine_force` 共 236 条 `str`/`srepr`）与
+      `tests/golden/golden_simplify_inversecombine.tsv`（28 条 `str`/`srepr`）；
+      `tests/golden/simplify_logcombine_runner.cpp` 回放，
+      `tests/simplify/simplify_logcombine_api_test.cpp` 覆盖 53 条
+      API/`force`/嵌套/纯净性检查。
+    - 本地 Windows MinGW Debug（历史回归）：simplify golden 1470/1470 +
+      196/196、simplify_api 42/42、simplify_radsimp golden 153/153、
+      simplify_radsimp_api 31/31 通过；同构建下选定回归测试 7/7 通过（核心
+      golden、sets golden/API、simplify 两组）。本地全量 CTest 仍受既有
       `tests/utilities/utilities_api_test.cpp` 在 MinGW 缺少 POSIX
-      `setenv`/`unsetenv` 影响，未在本切片修改该文件。
+      `setenv`/`unsetenv` 影响，未修改该文件。
+    - VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）logcombine 切片：
+      simplify_logcombine golden 236/236 + inversecombine 28/28、
+      simplify_logcombine_api 53/53 通过；额外随机差分（seed 20270101，
+      330 个表达式 × 2 种 force，共 660 条）660/660 通过；既有 simplify
+      golden 1470/1470 + 196/196、simplify_api 42/42、simplify_radsimp golden
+      153/153、simplify_radsimp_api 31/31 回归通过。
 
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
@@ -760,6 +801,7 @@ python tests/golden/gen_polytools.py        # 生成 golden_polytools.tsv（cura
 python tests/golden/gen_expand.py           # 生成 golden_expand.tsv（curated + 随机 expand 差分）
 python tests/golden/gen_simplify.py         # 生成 golden_simplify.tsv 与 golden_simplify_fraction.tsv（powsimp/powdenest/fraction 首切片）
 python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sqrt*/split_surds/rad_rationalize.tsv（radsimp 第二切片）
+python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcombine.tsv 与 golden_simplify_inversecombine.tsv（logcombine 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
