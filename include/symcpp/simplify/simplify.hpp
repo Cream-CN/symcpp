@@ -2,14 +2,17 @@
 // Port surface of sympy/simplify/simplify.py (frozen upstream:
 // 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
-// Slice: logcombine(), inversecombine(), signsimp() and clear_coefficients()
-// for the expression
-// core currently available (Symbol, exact Rational, Add, Mul, Pow, exp, log,
-// plus the factorial family).  The main simplify() pipeline, trigsimp(),
-// radsimp(), and the rest of simplify.py are not ported yet.
+// Slices: logcombine(), inversecombine(), signsimp(), clear_coefficients(),
+// count_ops() and the simplify() main pipeline for the expression core
+// currently available (Symbol, Integer/Rational/Float, Add, Mul, Pow, exp,
+// log, plus the factorial/binomial family).  trigsimp() and simplifiers that
+// require missing core nodes (Abs, gamma, trigonometric/hyperbolic functions,
+// Piecewise, Sum/Product, non-commutative products) remain outside this slice;
+// see docs/symcpp-mapping.md for the exact boundaries.
 #ifndef SYMCPP_SIMPLIFY_SIMPLIFY_HPP
 #define SYMCPP_SIMPLIFY_SIMPLIFY_HPP
 
+#include <functional>
 #include <utility>
 
 #include "symcpp/core/basic.hpp"
@@ -63,6 +66,35 @@ ExprPtr signsimp(const ExprPtr& expr);
 std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr);
 std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr,
                                                const ExprPtr& rhs);
+
+// count_ops(expr, visual=False) for the node kinds in the current core.
+int count_ops(const ExprPtr& expr);
+
+// Tri-state `rational` keyword of simplify() (False / True / None).
+enum SimplifyRational {
+    SimplifyRationalFalse = 0,
+    SimplifyRationalTrue = 1,
+    SimplifyRationalNone = 2
+};
+
+// Options of simplify(expr, ratio=1.7, rational=False, inverse=False,
+// doit=True, measure=count_ops).  `measure` returning a negative value means
+// "use count_ops"; the default constructor sets it to an empty std::function.
+struct SimplifyOptions {
+    double ratio;
+    SimplifyRational rational;
+    bool inverse;
+    bool doit;
+    std::function<double(const ExprPtr&)> measure;
+
+    SimplifyOptions();
+};
+
+// sympy.simplify.simplify.simplify main entry point.  The pipeline mirrors
+// upstream over the ported expression core (Symbol, Integer/Rational/Float,
+// Add, Mul, Pow, exp, log, factorial/binomial family).
+ExprPtr simplify(const ExprPtr& expr);
+ExprPtr simplify(const ExprPtr& expr, const SimplifyOptions& options);
 
 }  // namespace symcpp
 

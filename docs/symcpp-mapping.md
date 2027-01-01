@@ -46,7 +46,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`collect_const`（含自动/显式因子目标、`Numbers=False`、`Factors` 因子映射与未求值负号分组）；`clear_coefficients`（含 `as_content_primitive` 有理内容递归提取、`Add.primitive()` 与 `signsimp` 符号规范化）；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 当前核心可表示范围完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`collect_const`（含自动/显式因子目标、`Numbers=False`、`Factors` 因子映射与未求值负号分组）；`clear_coefficients`；`logcombine`/`inversecombine`/`signsimp`；`gcd_terms`/`factor_terms`；`radsimp(expr, symbolic, max_terms)` 主流程；`count_ops` 与 `simplify(expr, options)` 主流程以及组合函数比值约简；`trigsimp`/`ratsimp`/`sqrtdenest`/`posify`/`nsimplify` 通用路径等依赖缺失核心节点的部分见边界） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -961,10 +961,83 @@
       292/298 一致，6 条差异均来自既有核心与上游在 `Pow(Mul, rational)`
       分配、`exp(I)**(1/3)`、嵌套 `Pow(I)` 等解析/求值规则上的已知差异，
       不涉及 signsimp 变换本身。
-  - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
-    `sqrtdenest`、`posify`、`nsimplify`、`nc_simplify`、`collect_abs`、
-    `combsimp`、`gammasimp`、`cse_main`、`fu`；`radsimp` 主函数依赖的
-    `sqrtdenest` 等仍待（`gcd_terms`/`factor_terms` 已由核心 exprtools 切片补齐）；解析器尚未登记
+  - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
+    （`count_ops` / `simplify` 主流程切片）：
+    - 新增公共 `count_ops(expr)`（`visual=False`，覆盖当前核心的
+      Rational/Add/Mul/Pow/exp/log/阶乘族节点，按上游 Add 负项与
+      `_coeff_isneg`、`fraction(exact=True)` 计数规则实现）和
+      `SimplifyOptions`（`ratio=1.7`、`rational=False/True/None`、
+      `inverse=False`、`doit=true` 接受但当前核心无延迟节点、可选
+      `measure` 回调）及 `simplify(expr)` / `simplify(expr, options)`。
+    - 主流程按上游顺序实现：零值短路、`signsimp`、`inversecombine`
+      （`inverse=true`）、对非 `Add/Mul/Pow/exp` 节点递归 `simplify` 参数
+      并重建（log/阶乘族）、`rational` 的 Float->Rational 转换、
+      有理分式 `normal` 与底层重建、`powsimp`、内部 `cancel`（单变量
+      `Poly.gcd` 约分、多项式展开；多变量分母为常量时展开否则回退）、
+      `_mexpand` 后再 `cancel`、`together`（递归 `gcd_terms`）、
+      `shorter` 依 measure 选择候选并受 `ratio` 保护、
+      `factor_terms(sign=False)`、`expand_log` 与 `logcombine` 竞争、
+      组合函数比值约简、`powsimp(combine='exp', deep=True)` / `cancel` /
+      `factor_terms` / `expand_power_exp(expand_mul)` 这一组 `shorter`
+      选择、空心 `Mul(Number, Add)` 清理、分母为 Add 时调用
+      `radsimp(1/den, symbolic=False, max_terms=1)`、末尾
+      `could_extract_minus_sign` 符号规范化和 measure/ratio 回退；
+      `rational=None` 时通过 `nfloat` 近似恢复 Float。
+    - Float->Rational 基础路径：读取当前核心 Float 的十进制打印串（含
+      指数）构造精确分数，用连分数收敛子在 1e-15 容差下取最简有理数
+      （支持 `0.5 -> 1/2`、`1.5 -> 3/2`、`0.333333333333333 -> 1/3`），
+      并递归替换 Add/Mul/Pow/函数节点；`rational=None` 的恢复阶段把
+      Rational/Integer 递归转回 Float，Pow 指数保持不变（`exponent=False`）。
+    - 组合函数简化（内部 `comb_simplify_impl`）：对 Mul 中的
+      factorial/factorial2 幂按整数参数差进行约分并展开成多项式因子
+      （`factorial(n)/factorial(n-1) -> n`、
+      `factorial(n+2)/factorial(n) -> (n + 1)*(n + 2)`、
+      `factorial2(n+2)/factorial2(n) -> n + 2`）；在包含 binomial 的 Mul
+      中按定义重写为 factorial 比值并约分，候选按 `count_ops` 更短才采用
+      （`binomial(n+1,k+1)/binomial(n,k) -> (n + 1)/(k + 1)`、
+      `binomial(n,k)*factorial(k)*factorial(n-k)/factorial(n) -> 1`）；
+      整数阶 Rising/FallingFactorial 展开为乘积。没有引入 gamma 节点，
+      因此上游会改写成 gamma 的表达式（如 `factorial(n+m)/(factorial(n)*factorial(m))`、
+      `factorial(x+x)`）保留原阶乘/二项式形态，这是当前核心的表示边界。
+    - 边界：没有 Abs 节点，`collect_abs` 视为恒等；核心无三角/双曲、
+      Piecewise、Sum/Product、Integral、hypergeometric、Bessel、
+      KroneckerDelta、非交换乘积与矩阵节点，对应 `trigsimp`、
+      `sum_simplify`/`product_simplify`、`bessel/kronecker/hyperexpand`、
+      `nc_simplify`、`dotprodsimp` 分支不在当前主流程；无 gamma，所以
+      完整 `combsimp`/`gammasimp` 的 gamma 规范化未移植；`sqrtdenest`
+      未移植使 `radsimp` 的嵌套根式去嵌套分支只保留恒等检查；`normal`
+      在除数为 Number 时使用与 `_unevaluated_Mul` 对齐的 raw Mul，最后
+      由空心 Mul 清理恢复求值形态；`rational=None` 的 `nfloat` 仅覆盖当前
+      核心递归规则，未模拟 mpmath 高精度 eval；解析器尚未登记
+      `simplify` / `count_ops` / `radsimp` 调用语法。
+  - `include/symcpp/simplify/radsimp.hpp` + `src/simplify/radsimp.cpp`
+    （`radsimp` 主函数切片）：
+    - 新增 `radsimp(expr, symbolic=True, max_terms=4)`：实现上游
+      `_num` 的 1–4 项根式共轭乘子、`ispow2` 判断（含分数指数分母 2、
+      2 的幂指数判断与 `symbolic` 分支）、递归 `handle()`：按
+      `fraction` 拆分分子分母、分子递归、指数为整数或底数正时拆分
+      `Pow`、Add 分母经 `_mexpand` 后按根式/`I` 分组收集、超
+      `max_terms` 回退、超过 4 组且全为整数被开方数时走
+      `rad_rationalize`、否则 `_num` 有理化并 `powdenest(mexpand(...))`；
+      外层按上游执行 `fraction` 比较、`signsimp`、`Factors` 重组、
+      `expand_mul`、`gcd_terms` 比较系数并构造 `_unevaluated_Mul` 对齐的
+      raw Mul（合并数字系数、展平嵌套 Mul、排序因子），最终输出覆盖
+      `(2 - sqrt(2))/2` 等未求值有理系数结构。
+    - 边界：未移植 `sqrtdenest`，`ispow2` 分支只做恒等检查；未移植
+      `nsimplify` 的数值识别路径；核心对 `1/(1+I)` 在解析/求值阶段已
+      自动有理化，因此该输入无法经过 `radsimp` 保持 SymPy 的未求值
+      结构；其余符号/多根式/`symbolic=False`/`max_terms` 路径按上游。
+  - 尚未移植或受核心节点阻塞的 simplify 其余部分：`separatevars`
+    （依赖尚未移植的一般多项式 `factor`）、`posify`（依赖带假设 Symbol/
+    Dummy）、`hypersimp`/`hypersimilar`（依赖 gamma/subs）、`nthroot`
+    （依赖 nsimplify、sqrtdenest、solve 与最小多项式）、`nsimplify` 通用
+    PSLQ/超越常数识别（当前仅实现 Float 的 base10 有理化基础路径）、
+    `trigsimp`/`exptrigsimp`（三角与双曲节点缺失）、`ratsimp`（依赖
+    cancel/reduced 全路径）、`sqrtdenest`、`posify`、`nc_simplify`
+    （非交换缺失）、`collect_abs`（Abs 缺失）、完整 `combsimp`/`gammasimp`
+    （gamma 缺失）、`kroneckersimp`/`besselsimp`/`dotprodsimp`/
+    `sum_simplify`/`product_simplify`（对应节点缺失）、`cse_main`、`fu`；
+    解析器尚未登记
     `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
     `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
     `expand_denom`/`collect`/`rcollect`/`collect_sqrt`/`split_surds`/
@@ -1014,6 +1087,15 @@
       golden、sets golden/API、simplify 两组）。本地全量 CTest 仍受既有
       `tests/utilities/utilities_api_test.cpp` 在 MinGW 缺少 POSIX
       `setenv`/`unsetenv` 影响，未修改该文件。
+    - `tests/golden/gen_simplify_main.py` 生成
+      `tests/golden/golden_simplify_main.tsv`（247 条：`simplify` 183、
+      `simplify_ratio` 4、`simplify_inverse` 5、
+      `simplify_rational_true` 9、`simplify_rational_none` 9、
+      `radsimp` 37 的 `str`/`srepr`）；`tests/golden/simplify_main_runner.cpp`
+      回放，`tests/simplify/simplify_main_api_test.cpp` 覆盖 39 条
+      `count_ops`/主流程/选项/组合函数/`radsimp`/纯净性检查。VM
+      （Ubuntu 22.04，GCC 11.4，Ninja Debug）下 golden 247/247、API
+      39/39 通过，完整 CTest 54/54 通过。
     - VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）logcombine 切片：
       simplify_logcombine golden 236/236 + inversecombine 28/28、
       simplify_logcombine_api 53/53 通过；额外随机差分（seed 20270101，
@@ -1083,6 +1165,7 @@ python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fr
 python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.tsv（collect/rcollect 切片）
 python tests/golden/gen_simplify_clear_coefficients.py  # 生成 golden_simplify_clear_coefficients.tsv（clear_coefficients 切片）
 python tests/golden/gen_simplify_collect_const.py  # 生成 golden_simplify_collect_const.tsv（collect_const 切片）
+python tests/golden/gen_simplify_main.py  # 生成 golden_simplify_main.tsv（simplify 主流程与 radsimp 主函数切片）
 python tests/golden/gen_gcd_terms.py  # 生成 golden_gcd_terms.tsv（gcd_terms 切片）
 python tests/golden/gen_factor_terms.py  # 生成 golden_factor_terms.tsv（factor_terms 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe

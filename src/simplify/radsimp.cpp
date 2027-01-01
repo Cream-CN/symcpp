@@ -1,7 +1,8 @@
 // SymC++ simplify/radsimp.cpp
 // Port of fraction(), numer(), denom(), fraction_expand(), numer_expand(),
 // denom_expand(), collect(), rcollect(), collect_const(), collect_sqrt(),
-// split_surds() and rad_rationalize() from sympy/simplify/radsimp.py
+// split_surds(), rad_rationalize() and the radsimp() main routine from
+// sympy/simplify/radsimp.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 #include "symcpp/simplify/radsimp.hpp"
 
@@ -20,12 +21,15 @@
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/expand.hpp"
+#include "symcpp/core/exprtools.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
+#include "symcpp/simplify/powsimp.hpp"
+#include "symcpp/simplify/simplify.hpp"
 #include "core/exprtools_factors.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
@@ -1495,5 +1499,444 @@ ExprPtr rcollect(const ExprPtr& expr, const ExprPtr& sym) {
 ExprPtr rcollect(const ExprPtr& expr, const std::vector<ExprPtr>& syms) {
     return rcollect_impl(expr, syms);
 }
+
+
+namespace {
+
+ExprPtr rad_rebuild_node(const ExprPtr& e, const std::vector<ExprPtr>& args) {
+    if (e->is_Add()) return Add::make(args);
+    if (e->is_Mul()) return Mul::make(args);
+    if (e->is_Pow()) return pow(args[0], args[1]);
+    if (e->is_Exp()) return exp::make(args[0]);
+    if (e->is_Log()) return log::make(args[0]);
+    switch (e->kind()) {
+        case NodeKind_Factorial:
+            return factorial::make(args[0]);
+        case NodeKind_Subfactorial:
+            return subfactorial::make(args[0]);
+        case NodeKind_Factorial2:
+            return factorial2::make(args[0]);
+        case NodeKind_RisingFactorial:
+            return RisingFactorial::make(args[0], args[1]);
+        case NodeKind_FallingFactorial:
+            return FallingFactorial::make(args[0], args[1]);
+        case NodeKind_Binomial:
+            return binomial::make(args[0], args[1]);
+        default:
+            return e;
+    }
+}
+
+ExprPtr rad_negate(const ExprPtr& e) {
+    if (e->is_Add()) {
+        std::vector<ExprPtr> t;
+        t.reserve(e->args().size());
+        for (const ExprPtr& a : e->args()) t.push_back(rad_negate(a));
+        return Add::make(t);
+    }
+    return mul(negative_one(), e);
+}
+
+ExprPtr rad_mul_all(const std::vector<ExprPtr>& v) {
+    if (v.empty()) return one();
+    if (v.size() == 1) return v[0];
+    return Mul::make(v);
+}
+
+ExprPtr rad_raw_mul(std::vector<ExprPtr> v) {
+    std::vector<ExprPtr> cargs;
+    ExprPtr co = one();
+    std::vector<ExprPtr> work(v.begin(), v.end());
+    for (std::size_t i = 0; i < work.size(); ++i) {
+        const ExprPtr& a = work[i];
+        if (!a) continue;
+        if (a->is_Mul()) {
+            const std::vector<ExprPtr>& nested = a->args();
+            work.insert(work.end(), nested.begin(), nested.end());
+        } else if (a->is_Number()) {
+            co = mul(co, a);
+        } else {
+            cargs.push_back(a);
+        }
+    }
+    std::sort(cargs.begin(), cargs.end(), detail::BasicCompareLess());
+    if (!eq(co, one())) {
+        cargs.insert(cargs.begin(), co);
+    }
+    if (cargs.empty()) return one();
+    if (cargs.size() == 1) return cargs[0];
+    return Mul::from_canonical_args(cargs);
+}
+
+ExprPtr rad_add_all(const std::vector<ExprPtr>& v) {
+    if (v.empty()) return zero();
+    if (v.size() == 1) return v[0];
+    return Add::make(v);
+}
+
+std::pair<ExprPtr, ExprPtr> rad_as_coeff_add(const ExprPtr& e) {
+    if (e->is_Add()) {
+        const std::vector<ExprPtr>& args = e->args();
+        if (!args.empty() && args[0]->is_Number()) {
+            if (args.size() == 1) return std::make_pair(args[0], zero());
+            std::vector<ExprPtr> rest(args.begin() + 1, args.end());
+            return std::make_pair(args[0], Add::make(rest));
+        }
+        return std::make_pair(zero(), e);
+    }
+    if (e->is_Number()) return std::make_pair(e, zero());
+    return std::make_pair(zero(), e);
+}
+
+bool rad_has_symbol(const ExprPtr& e) {
+    if (e->is_Symbol()) return true;
+    for (const ExprPtr& a : e->args()) {
+        if (rad_has_symbol(a)) return true;
+    }
+    return false;
+}
+
+bool rad_contains_zero_or_zoo(const ExprPtr& e) {
+    if (e->is_ComplexInfinity()) return true;
+    if (e->is_Rational() && detail::rat_is_zero(e)) return true;
+    for (const ExprPtr& a : e->args()) {
+        if (rad_contains_zero_or_zoo(a)) return true;
+    }
+    return false;
+}
+
+bool rad_q_equal(const ExprPtr& e, long long num) {
+    if (!is_rational_expr(e)) return false;
+    cpp_int p, q;
+    detail::rat_parts(e, p, q);
+    return p == num && q == 1;
+}
+
+bool rad_pow2_check(const ExprPtr& d, bool log2, bool symbolic) {
+    if (!d->is_Pow()) return false;
+    const ExprPtr& e = d->args()[1];
+    if (e->is_Rational()) {
+        cpp_int p, q;
+        detail::rat_parts(e, p, q);
+        if (q == 2) return true;
+    }
+    if (symbolic) {
+        ExprPtr de = denom(e, false);
+        if (rad_q_equal(de, 2)) return true;
+    }
+    if (!log2) return false;
+    cpp_int q = 1;
+    if (e->is_Rational()) {
+        cpp_int p;
+        detail::rat_parts(e, p, q);
+    } else if (symbolic) {
+        ExprPtr de = denom(e, false);
+        if (de->is_Integer()) {
+            cpp_int p;
+            detail::rat_parts(de, p, q);
+        }
+    }
+    if (q == 1) return false;
+    // q is a positive integer; log2(q) integer iff q is a power of two.
+    if (q <= 0) return false;
+    cpp_int t = q;
+    while (t > 1) {
+        if ((t & 1) != 0) return false;
+        t >>= 1;
+    }
+    return true;
+}
+
+ExprPtr rad_sqrt(const ExprPtr& e) { return pow(e, detail::make_rat(1, 2)); }
+
+ExprPtr rad_num(const std::vector<std::pair<ExprPtr, ExprPtr> >& rterms) {
+    std::size_t n = rterms.size();
+    if (n == 1) return rad_sqrt(rterms[0].first);
+    if (n == 2) {
+        return sub(mul(rad_sqrt(rterms[0].first), rterms[0].second),
+                   mul(rad_sqrt(rterms[1].first), rterms[1].second));
+    }
+    if (n == 3) {
+        const ExprPtr& A = rterms[0].first;
+        const ExprPtr& a = rterms[0].second;
+        const ExprPtr& B = rterms[1].first;
+        const ExprPtr& b = rterms[1].second;
+        const ExprPtr& C = rterms[2].first;
+        const ExprPtr& c = rterms[2].second;
+        ExprPtr p1 = add(add(mul(rad_sqrt(A), a), mul(rad_sqrt(B), b)),
+                        rad_negate(mul(rad_sqrt(C), c)));
+        ExprPtr p2 = add(add(sub(mul(mul(mul(detail::make_int(2), rad_sqrt(A)),
+                                           rad_sqrt(B)),
+                                     mul(a, b)),
+                                mul(A, mul(a, a))),
+                            rad_negate(mul(B, mul(b, b)))),
+                        mul(C, mul(c, c)));
+        return mul(p1, p2);
+    }
+    if (n == 4) {
+        const ExprPtr& A = rterms[0].first;
+        const ExprPtr& a = rterms[0].second;
+        const ExprPtr& B = rterms[1].first;
+        const ExprPtr& b = rterms[1].second;
+        const ExprPtr& C = rterms[2].first;
+        const ExprPtr& c = rterms[2].second;
+        const ExprPtr& D = rterms[3].first;
+        const ExprPtr& d = rterms[3].second;
+        ExprPtr p1 = add(sub(add(mul(rad_sqrt(A), a), mul(rad_sqrt(B), b)),
+                            mul(rad_sqrt(C), c)),
+                        rad_negate(mul(rad_sqrt(D), d)));
+        ExprPtr p2a = add(add(add(sub(mul(mul(mul(detail::make_int(2),
+                                                    rad_sqrt(A)),
+                                             rad_sqrt(B)),
+                                       mul(a, b)),
+                                  mul(A, mul(a, a))),
+                              rad_negate(mul(B, mul(b, b)))),
+                          rad_negate(mul(mul(mul(detail::make_int(2),
+                                                 rad_sqrt(C)),
+                                            rad_sqrt(D)),
+                                    mul(c, d)))),
+                      add(mul(C, mul(c, c)), mul(D, mul(d, d))));
+        ExprPtr term8 = mul(mul(mul(mul(mul(detail::make_int(-8),
+                                             rad_sqrt(A)),
+                                        rad_sqrt(B)),
+                                   rad_sqrt(C)),
+                              rad_sqrt(D)),
+                            mul(mul(a, b), mul(c, d)));
+        ExprPtr p3 = add(add(add(add(term8, mul(pow(A, detail::make_int(2)),
+                                                pow(a, detail::make_int(4)))),
+                                  rad_negate(mul(mul(mul(detail::make_int(2), A), B),
+                                                 mul(pow(a, detail::make_int(2)),
+                                                     pow(b, detail::make_int(2)))))),
+                              rad_negate(mul(mul(mul(detail::make_int(2), A), C),
+                                             mul(pow(a, detail::make_int(2)),
+                                                 pow(c, detail::make_int(2)))))),
+                          add(add(add(rad_negate(mul(mul(mul(detail::make_int(2), A), D),
+                                                    mul(pow(a, detail::make_int(2)),
+                                                        pow(d, detail::make_int(2))))),
+                                      mul(pow(B, detail::make_int(2)),
+                                          pow(b, detail::make_int(4)))),
+                                  rad_negate(mul(mul(mul(detail::make_int(2), B), C),
+                                                 mul(pow(b, detail::make_int(2)),
+                                                     pow(c, detail::make_int(2)))))),
+                              add(add(rad_negate(mul(mul(mul(detail::make_int(2), B), D),
+                                                     mul(pow(b, detail::make_int(2)),
+                                                         pow(d, detail::make_int(2))))),
+                                      mul(pow(C, detail::make_int(2)),
+                                          pow(c, detail::make_int(4)))),
+                                  add(rad_negate(mul(mul(mul(detail::make_int(2), C), D),
+                                                     mul(pow(c, detail::make_int(2)),
+                                                         pow(d, detail::make_int(2))))),
+                                      mul(pow(D, detail::make_int(2)),
+                                          pow(d, detail::make_int(4)))))));
+        return mul(mul(p1, p2a), p3);
+    }
+    return one();
+}
+
+ExprPtr radsimp_handle(const ExprPtr& expr, bool symbolic, int max_terms);
+
+}  // namespace
+
+ExprPtr radsimp(const ExprPtr& expr_in, bool symbolic, int max_terms) {
+    std::pair<ExprPtr, ExprPtr> ca = rad_as_coeff_add(expr_in);
+    ExprPtr coeff = ca.first;
+    ExprPtr expr = ca.second;
+    if (eq(expr, zero())) {
+        return coeff;
+    }
+    std::pair<ExprPtr, ExprPtr> old = fraction(expr);
+    ExprPtr handled = radsimp_handle(expr, symbolic, max_terms);
+    std::pair<ExprPtr, ExprPtr> nd = fraction(handled);
+    ExprPtr n = nd.first;
+    ExprPtr d = nd.second;
+    if (!eq(old.first, n) || !eq(old.second, d)) {
+        if (!d->is_Atom()) {
+            ExprPtr old_n = n;
+            ExprPtr old_d = d;
+            n = signsimp(n);
+            d = signsimp(d);
+            detail::Factors u(mul(n, pow(d, negative_one())));
+            ExprPtr uexpr = u.as_expr();
+            std::pair<ExprPtr, ExprPtr> nd2 = fraction(uexpr);
+            n = nd2.first;
+            d = nd2.second;
+            if (eq(old.first, n) && eq(old.second, d)) {
+                n = old_n;
+                d = old_d;
+            }
+        }
+        n = expand_mul(n);
+        if (d->is_Number() || d->is_Add()) {
+            ExprPtr expr_g = gcd_terms(
+                rad_raw_mul(std::vector<ExprPtr>{n, pow(d, negative_one())}));
+            std::pair<ExprPtr, ExprPtr> nd2 = fraction(expr_g);
+            ExprPtr n2 = signsimp(nd2.first);
+            ExprPtr d2 = signsimp(nd2.second);
+            if (d2->is_Number() ||
+                count_ops(d2) <= count_ops(d)) {
+                n = n2;
+                d = d2;
+            }
+        }
+    }
+    ExprPtr body = rad_raw_mul(
+        std::vector<ExprPtr>{n, pow(d, negative_one())});
+    if (eq(coeff, zero())) return body;
+    return Add::make(std::vector<ExprPtr>{coeff, body});
+}
+
+namespace {
+
+ExprPtr radsimp_handle(const ExprPtr& expr, bool symbolic, int max_terms) {
+    if (expr->is_Atom()) return expr;
+    std::pair<ExprPtr, ExprPtr> nd = fraction(expr);
+    ExprPtr n = nd.first;
+    ExprPtr d = nd.second;
+    if (d->is_Atom() && n->is_Atom()) return expr;
+    if (!n->is_Atom()) {
+        std::vector<ExprPtr> nargs;
+        nargs.reserve(n->args().size());
+        for (const ExprPtr& a : n->args()) {
+            nargs.push_back(radsimp_handle(a, symbolic, max_terms));
+        }
+        n = rad_rebuild_node(n, nargs);
+        return mul(n, radsimp_handle(div(one(), d), symbolic, max_terms));
+    }
+    if (!eq(n, one())) {
+        return mul(n, radsimp_handle(div(one(), d), symbolic, max_terms));
+    }
+    if (d->is_Mul()) {
+        std::vector<ExprPtr> parts;
+        for (const ExprPtr& f : d->args()) {
+            parts.push_back(radsimp_handle(div(one(), f), symbolic, max_terms));
+        }
+        return rad_mul_all(parts);
+    }
+    if (!symbolic && rad_has_symbol(d)) return expr;
+    if (rad_pow2_check(d, false, symbolic)) {
+        // sqrtdenest() is not part of this core slice; the trivial case
+        // sqrt(integer)**Rational keeps d2 == d and falls through.
+    } else if (d->is_Pow() &&
+               (ask(d->args()[1], "integer") == Tri_True ||
+                ask(d->args()[0], "positive") == Tri_True)) {
+        return pow(radsimp_handle(div(one(), d->args()[0]), symbolic, max_terms),
+                   d->args()[1]);
+    }
+    if (!(d->is_Add() || rad_pow2_check(d, false, symbolic))) {
+        std::vector<ExprPtr> dargs;
+        dargs.reserve(d->args().size());
+        for (const ExprPtr& a : d->args()) {
+            dargs.push_back(radsimp_handle(a, symbolic, max_terms));
+        }
+        return div(one(), rad_rebuild_node(d, dargs));
+    }
+
+    bool keep = true;
+    d = mexpand(d);
+    if (d->is_Atom()) return div(one(), d);
+    if (expr_is_number(*d)) {
+        // nsimplify() is not part of this core slice.
+    }
+    while (true) {
+        std::map<ExprPtr, std::vector<ExprPtr>, detail::BasicCompareLess>
+            collected;
+        std::vector<ExprPtr> dterms = d->is_Add()
+                                          ? d->args()
+                                          : std::vector<ExprPtr>{d};
+        for (const ExprPtr& m : dterms) {
+            std::vector<ExprPtr> p2;
+            std::vector<ExprPtr> other;
+            std::vector<ExprPtr> factors =
+                m->is_Mul() ? m->args() : std::vector<ExprPtr>{m};
+            for (const ExprPtr& i : factors) {
+                if (rad_pow2_check(i, true, symbolic)) {
+                    if (i->is_Pow() &&
+                        rad_q_equal(i->args()[1], 1)) {
+                        p2.push_back(i->args()[0]);
+                    } else if (i->is_Pow() &&
+                               i->args()[1]->is_Rational() &&
+                               rad_q_equal(mul(detail::make_int(2), i->args()[1]), 1)) {
+                        p2.push_back(i->args()[0]);
+                    } else if (i->is_Pow()) {
+                        p2.push_back(pow(i->args()[0],
+                                         mul(detail::make_int(2), i->args()[1])));
+                    }
+                } else if (i->is_ImaginaryUnit()) {
+                    p2.push_back(negative_one());
+                } else {
+                    other.push_back(i);
+                }
+            }
+            ExprPtr key = rad_mul_all(p2);
+            ExprPtr val = rad_mul_all(other);
+            collected[key].push_back(val);
+        }
+        std::vector<std::pair<ExprPtr, ExprPtr> > rterms;
+        std::vector<ExprPtr> keys;
+        for (std::map<ExprPtr, std::vector<ExprPtr>,
+                      detail::BasicCompareLess>::const_iterator it =
+                 collected.begin();
+             it != collected.end(); ++it) {
+            keys.push_back(it->first);
+        }
+        std::sort(keys.begin(), keys.end(), OrderedLess());
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            const std::vector<ExprPtr>& vals = collected[keys[i]];
+            rterms.push_back(std::make_pair(keys[i], rad_add_all(vals)));
+        }
+        // Upstream ordered() uses node_count then default_sort_key; the key
+        // One always sorts first, so nrad = len - 1 when it is present.
+        std::size_t nrad = rterms.size();
+        for (std::size_t i = 0; i < rterms.size(); ++i) {
+            if (eq(rterms[i].first, one())) {
+                --nrad;
+                break;
+            }
+        }
+        if (nrad < 1) break;
+        if (static_cast<int>(nrad) > max_terms) {
+            keep = false;
+            break;
+        }
+        if (rterms.size() > 4) {
+            bool numeric_surds = true;
+            for (std::size_t i = 0; i < rterms.size(); ++i) {
+                if (!rterms[i].first->is_Integer()) {
+                    numeric_surds = false;
+                    break;
+                }
+                ExprPtr y2 = pow(rterms[i].second, detail::make_int(2));
+                if (!is_rational_expr(y2)) {
+                    numeric_surds = false;
+                    break;
+                }
+            }
+            if (numeric_surds) {
+                std::vector<ExprPtr> radical_terms;
+                for (std::size_t i = 0; i < rterms.size(); ++i) {
+                    radical_terms.push_back(
+                        mul(rad_sqrt(rterms[i].first), rterms[i].second));
+                }
+                std::pair<ExprPtr, ExprPtr> rr =
+                    rad_rationalize(one(), rad_add_all(radical_terms));
+                n = mul(n, rr.first);
+                d = rr.second;
+            } else {
+                keep = false;
+            }
+            break;
+        }
+        ExprPtr num = powsimp(rad_num(rterms));
+        n = mul(n, num);
+        d = mul(d, num);
+        d = powdenest(mexpand(d), symbolic);
+        if (rad_contains_zero_or_zoo(d)) return expr;
+        if (d->is_Atom()) break;
+    }
+    if (!keep) return expr;
+    return rad_raw_mul(std::vector<ExprPtr>{n, pow(d, negative_one())});
+}
+
+}  // namespace
 
 }  // namespace symcpp
