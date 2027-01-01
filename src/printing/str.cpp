@@ -616,8 +616,12 @@ std::string sstr(const Matrix& matrix) {
     std::vector<std::size_t> widths(matrix.cols(), 0);
     for (std::size_t i = 0; i < matrix.rows(); ++i) {
         for (std::size_t j = 0; j < matrix.cols(); ++j) {
-            std::string cell = sstr(matrix(static_cast<std::ptrdiff_t>(i),
-                                           static_cast<std::ptrdiff_t>(j)));
+            // table() prints each element as a nested _print call, so
+            // Float's full_prec="auto" strips trailing zeros in matrix cells.
+            std::string cell = sstr_impl(
+                matrix(static_cast<std::ptrdiff_t>(i),
+                       static_cast<std::ptrdiff_t>(j)),
+                2);
             cells[i][j] = cell;
             if (cell.size() > widths[j]) widths[j] = cell.size();
         }

@@ -5,15 +5,20 @@
 #include "symcpp/matrices/matrices.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <climits>
 #include <exception>
 #include <stdexcept>
 #include <string>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/expand.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/core/symbol.hpp"
+#include "symcpp/polys/polytools.hpp"
 #include "symcpp/simplify/simplify.hpp"
 
 namespace symcpp {
@@ -43,12 +48,112 @@ std::size_t normalize_flat_index(long long index, std::size_t size) {
     return static_cast<std::size_t>(adjusted);
 }
 
+std::string lower_string(std::string value) {
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        value[i] = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(value[i])));
+    }
+    return value;
+}
+
+bool is_recognized_det_method(std::string* method) {
+    std::string m = lower_string(*method);
+    if (m == "bareis") m = "bareiss";
+    if (m == "det_lu") m = "lu";
+    *method = m;
+    return m == "bareiss" || m == "berkowitz" || m == "lu" ||
+           m == "domain-ge" || m == "bird" || m == "laplace";
+}
+
 }  // namespace
 
 
+bool has_rational_function(const ExprPtr& e) {
+    if (!e) return false;
+    if (e->is_Pow()) {
+        // Upstream count_ops_alg sets ratfunc when a Pow exponent's
+        // is_negative is not False.
+        if (ask(e->args()[1], "negative") != Tri_False) return true;
+    }
+    const std::vector<ExprPtr>& args = e->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (has_rational_function(args[i])) return true;
+    }
+    return false;
+}
+
+void split_fraction_factor(const ExprPtr& e, std::vector<ExprPtr>* numer,
+                           std::vector<ExprPtr>* denom) {
+    if (e->is_Mul()) {
+        const std::vector<ExprPtr>& args = e->args();
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            split_fraction_factor(args[i], numer, denom);
+        }
+        return;
+    }
+    if (e->is_Pow() && e->args()[1]->is_Integer()) {
+        const Rational& r = static_cast<const Rational&>(*e->args()[1]);
+        try {
+            long long exponent = std::stoll(r.p_str());
+            if (exponent < 0) {
+                if (exponent == LLONG_MIN) {
+                    numer->push_back(e);
+                } else {
+                    denom->push_back(pow(e->args()[0], Integer::make(-exponent)));
+                }
+                return;
+            }
+        } catch (const std::exception&) {
+        }
+    }
+    numer->push_back(e);
+}
+
+void collect_symbol_names_unique(const ExprPtr& e,
+                                 std::vector<std::string>* names) {
+    if (!e) return;
+    if (e->is_Symbol()) {
+        names->push_back(static_cast<const Symbol*>(e.get())->name());
+        return;
+    }
+    const std::vector<ExprPtr>& args = e->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        collect_symbol_names_unique(args[i], names);
+    }
+}
+
+ExprPtr cancel_polynomial_fraction(const ExprPtr& expr) {
+    std::vector<ExprPtr> numer_factors;
+    std::vector<ExprPtr> denom_factors;
+    split_fraction_factor(expr, &numer_factors, &denom_factors);
+    if (denom_factors.empty()) return expr;
+    ExprPtr numer = mul(numer_factors);
+    ExprPtr denom = mul(denom_factors);
+    numer = expand_mul(numer);
+    denom = expand_mul(denom);
+    std::vector<std::string> gens;
+    collect_symbol_names_unique(numer, &gens);
+    collect_symbol_names_unique(denom, &gens);
+    std::sort(gens.begin(), gens.end());
+    gens.erase(std::unique(gens.begin(), gens.end()), gens.end());
+    if (gens.empty()) return expr;
+    try {
+        polys::Poly P = polys::Poly::from_expr(numer, gens);
+        polys::Poly Q = polys::Poly::from_expr(denom, gens);
+        if (Q.is_zero()) return expr;
+        polys::Poly quotient = P.exquo(Q, true);
+        return quotient.as_expr();
+    } catch (const std::exception&) {
+        return expr;
+    }
+}
+
 ExprPtr dotprodsimp_entry(const ExprPtr& e) {
-    // simpy/simplify/simplify.py::dotprodsimp first expands the expression
-    // with mul=True, multinomial=True and the other hints disabled.
+    // sympy/simplify/simplify.py::dotprodsimp: expand with mul=True,
+    // multinomial=True and the other hints disabled, then, when the result
+    // may be a rational function and has at least six algebraic operations,
+    // cancel it (the C++ cancel pipeline lives in simplify()).
+    ExprPtr expr = e;
     if (e->is_Add() || e->is_Mul() || e->is_Pow()) {
         ExpandOptions options;
         options.deep = true;
@@ -59,9 +164,69 @@ ExprPtr dotprodsimp_entry(const ExprPtr& e) {
         options.multinomial = true;
         options.basic = false;
         ExprPtr expanded = expand(e, options);
-        if (!eq(expanded, e)) return expanded;
+        if (!eq(expanded, e)) expr = expanded;
+        if (has_rational_function(expr) && count_ops(expr) >= 6) {
+            ExprPtr cancelled = simplify(expr);
+            if (!eq(cancelled, expr)) expr = cancelled;
+            ExprPtr quotient = cancel_polynomial_fraction(expr);
+            if (!eq(quotient, expr)) expr = quotient;
+        }
     }
-    return e;
+    return expr;
+}
+
+bool is_zero_after_expand_mul(const ExprPtr& e) {
+    return eq(expand_mul(e), zero());
+}
+
+ExprPtr determinant_bareiss(const Matrix& input) {
+    Matrix mat = input;
+    ExprPtr sign = one();
+    ExprPtr cumm = one();
+    while (true) {
+        if (mat.rows() == 0) return mul(sign, one());
+        if (mat.rows() == 1) return mul(sign, mat(0, 0));
+
+        bool found = false;
+        std::size_t pivot_pos = 0;
+        ExprPtr pivot_val;
+        for (std::size_t i = 0; i < mat.rows(); ++i) {
+            const ExprPtr& candidate = mat(i, 0);
+            if (!is_zero_after_expand_mul(candidate)) {
+                found = true;
+                pivot_pos = i;
+                pivot_val = candidate;
+                break;
+            }
+        }
+        if (!found) return zero();
+        if (pivot_pos % 2 == 1) sign = mul(sign, negative_one());
+
+        std::vector<std::ptrdiff_t> rows;
+        rows.reserve(mat.rows() - 1);
+        for (std::size_t i = 0; i < mat.rows(); ++i) {
+            if (i != pivot_pos) rows.push_back(static_cast<std::ptrdiff_t>(i));
+        }
+        std::vector<std::ptrdiff_t> cols;
+        cols.reserve(mat.cols());
+        for (std::size_t j = 0; j < mat.cols(); ++j) {
+            cols.push_back(static_cast<std::ptrdiff_t>(j));
+        }
+        Matrix tmp = mat.extract(rows, cols);
+
+        Matrix::FlatList out;
+        out.reserve((mat.rows() - 1) * (mat.cols() - 1));
+        for (std::size_t i = 0; i < mat.rows() - 1; ++i) {
+            for (std::size_t j = 0; j < mat.cols() - 1; ++j) {
+                ExprPtr left = mul(pivot_val, tmp(i, j + 1));
+                ExprPtr right = mul(mat(pivot_pos, j + 1), tmp(i, 0));
+                ExprPtr ret = div(sub(left, right), cumm);
+                out.push_back(dotprodsimp_entry(ret));
+            }
+        }
+        mat = Matrix(mat.rows() - 1, mat.cols() - 1, out);
+        cumm = pivot_val;
+    }
 }
 
 Matrix pow_recursive_dotprodsimp(const Matrix& a, unsigned long long n) {
@@ -270,8 +435,11 @@ Matrix Matrix::multiply_elementwise(const Matrix& other) const {
 Matrix Matrix::pow(long long exponent) const {
     if (rows_ != cols_) throw NonSquareMatrixError();
     if (exponent < 0) {
-        throw MatrixError(
-            "negative matrix powers are not in the matrices basic slice");
+        if (exponent == LLONG_MIN) {
+            throw MatrixError("matrix exponent is too large for this slice");
+        }
+        return pow_recursive_dotprodsimp(
+            inv(), static_cast<unsigned long long>(-exponent));
     }
     if (exponent == 0) return eye(rows_);
     if (exponent == 1) return *this;
@@ -294,6 +462,105 @@ Matrix Matrix::pow(const ExprPtr& exponent) const {
     throw MatrixError(
         "non-integer matrix powers are not in the matrices basic slice");
 }
+
+ExprPtr Matrix::det(const std::string& method) const {
+    std::string normalized = method;
+    if (!is_recognized_det_method(&normalized)) {
+        throw std::invalid_argument("Determinant method '" + normalized +
+                                    "' unrecognized");
+    }
+    if (rows_ != cols_) throw NonSquareMatrixError();
+    if (rows_ == 0) return one();
+    if (rows_ == 1) return data_[0];
+    if (rows_ == 2) {
+        ExprPtr m = sub(mul((*this)(0, 0), (*this)(1, 1)),
+                        mul((*this)(0, 1), (*this)(1, 0)));
+        return dotprodsimp_entry(m);
+    }
+    if (rows_ == 3) {
+        ExprPtr term1 = mul({(*this)(0, 0), (*this)(1, 1), (*this)(2, 2)});
+        ExprPtr term2 = mul({(*this)(0, 1), (*this)(1, 2), (*this)(2, 0)});
+        ExprPtr term3 = mul({(*this)(0, 2), (*this)(1, 0), (*this)(2, 1)});
+        ExprPtr term4 = mul({(*this)(0, 2), (*this)(1, 1), (*this)(2, 0)});
+        ExprPtr term5 = mul({(*this)(0, 0), (*this)(1, 2), (*this)(2, 1)});
+        ExprPtr term6 = mul({(*this)(0, 1), (*this)(1, 0), (*this)(2, 2)});
+        ExprPtr m = add(add(term1, term2), term3);
+        m = sub(sub(sub(m, term4), term5), term6);
+        return dotprodsimp_entry(m);
+    }
+    return determinant_bareiss(*this);
+}
+
+Matrix Matrix::minor_submatrix(std::ptrdiff_t i, std::ptrdiff_t j) const {
+    long long ri = static_cast<long long>(i);
+    long long cj = static_cast<long long>(j);
+    if (ri < 0) ri += static_cast<long long>(rows_);
+    if (cj < 0) cj += static_cast<long long>(cols_);
+    if (ri < 0 || ri >= static_cast<long long>(rows_) || cj < 0 ||
+        cj >= static_cast<long long>(cols_)) {
+        throw std::invalid_argument(
+            "`i` and `j` must satisfy 0 <= i < ``M.rows`` (" +
+            std::to_string(rows_) + ")and 0 <= j < ``M.cols`` (" +
+            std::to_string(cols_) + ").");
+    }
+    std::vector<std::ptrdiff_t> rows_list;
+    for (std::size_t r = 0; r < rows_; ++r) {
+        if (static_cast<long long>(r) != ri)
+            rows_list.push_back(static_cast<std::ptrdiff_t>(r));
+    }
+    std::vector<std::ptrdiff_t> cols_list;
+    for (std::size_t c = 0; c < cols_; ++c) {
+        if (static_cast<long long>(c) != cj)
+            cols_list.push_back(static_cast<std::ptrdiff_t>(c));
+    }
+    return extract(rows_list, cols_list);
+}
+
+ExprPtr Matrix::minor(std::ptrdiff_t i, std::ptrdiff_t j,
+                      const std::string& method) const {
+    if (!is_square()) throw NonSquareMatrixError();
+    return minor_submatrix(i, j).det(method);
+}
+
+ExprPtr Matrix::cofactor(std::ptrdiff_t i, std::ptrdiff_t j,
+                         const std::string& method) const {
+    if (!is_square() || rows_ < 1) throw NonSquareMatrixError();
+    ExprPtr m = minor(i, j, method);
+    if ((static_cast<long long>(i) + static_cast<long long>(j)) % 2 != 0) {
+        return mul(negative_one(), m);
+    }
+    return m;
+}
+
+Matrix Matrix::cofactor_matrix(const std::string& method) const {
+    if (!is_square()) throw NonSquareMatrixError();
+    FlatList out;
+    out.reserve(data_.size());
+    for (std::size_t i = 0; i < rows_; ++i) {
+        for (std::size_t j = 0; j < cols_; ++j) {
+            out.push_back(cofactor(static_cast<std::ptrdiff_t>(i),
+                                   static_cast<std::ptrdiff_t>(j), method));
+        }
+    }
+    return Matrix(rows_, cols_, out);
+}
+
+Matrix Matrix::adjugate(const std::string& method) const {
+    return cofactor_matrix(method).transpose();
+}
+
+Matrix Matrix::inverse_ADJ() const {
+    if (!is_square()) {
+        throw NonSquareMatrixError("A Matrix must be square to invert.");
+    }
+    ExprPtr d = det();
+    if (ask(d, "zero") == Tri_True) {
+        throw NonInvertibleMatrixError("Matrix det == 0; not invertible.");
+    }
+    return adjugate() / d;
+}
+
+Matrix Matrix::inv() const { return inverse_ADJ(); }
 
 bool Matrix::same_shape_and_entries(const Matrix& other) const {
     if (rows_ != other.rows_ || cols_ != other.cols_) return false;

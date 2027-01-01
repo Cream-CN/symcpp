@@ -88,6 +88,24 @@ public:
     Matrix pow(long long exponent) const;
     Matrix pow(const ExprPtr& exponent) const;
 
+    // Determinant, adjugate, cofactors and inverse (sympy/matrices/
+    // determinant.py and inverse.py).  det() uses the hard-coded 0x0..3x3
+    // formulas and Bareiss' fraction-free algorithm for larger matrices
+    // (upstream default method "bareiss"); method names accepted by upstream
+    // det() are validated here and routed through the same computation.
+    ExprPtr det(const std::string& method = "bareiss") const;
+    Matrix adjugate(const std::string& method = "berkowitz") const;
+    Matrix cofactor_matrix(const std::string& method = "berkowitz") const;
+    ExprPtr cofactor(std::ptrdiff_t i, std::ptrdiff_t j,
+                     const std::string& method = "berkowitz") const;
+    ExprPtr minor(std::ptrdiff_t i, std::ptrdiff_t j,
+                  const std::string& method = "berkowitz") const;
+    Matrix minor_submatrix(std::ptrdiff_t i, std::ptrdiff_t j) const;
+    // Default dense inverse (upstream falls back to the adjugate/determinant
+    // result for the exact/symbolic matrices representable in this slice).
+    Matrix inv() const;
+    Matrix inverse_ADJ() const;
+
     // Structural equality (Matrix.__eq__): shape and element equality.
     bool same_shape_and_entries(const Matrix& other) const;
     // Matrix.equals(): compare elements by proving their difference is zero
