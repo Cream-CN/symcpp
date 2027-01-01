@@ -36,6 +36,18 @@ void run() {
     check(codegen::pycode(P("-x**2/3")) == "-(1/3)*x**2", "py negative leading rational");
     check(codegen::ccode(P("(x+1)*(x-1)")) == "(x - 1)*(x + 1)", "factor ordering");
     check(codegen::ccode(P("x**2*y")) == "pow(x, 2)*y", "factor ordering power/symbol");
+    check(codegen::pycode(P("(1/2)**x")) == "(1/2)**x", "py rational pow base parens");
+    check(codegen::pycode(P("(-2)**x")) == "(-2)**x", "py negative pow base parens");
+    check(codegen::pycode(P("(x**2)**y")) == "(x**2)**y", "py nested pow parens");
+    check(codegen::pycode(P("x**(-1/2)")) == "1/math.sqrt(x)", "py negative half power");
+    check(codegen::pycode(P("(x+1)**(-1/2)")) == "1/math.sqrt(x + 1)", "py negative half power add base");
+    check(codegen::pycode(P("x**(y+1)")) == "x**(y + 1)", "py add exponent parens");
+    check(codegen::pycode(P("(x+1)**(y+1)")) == "(x + 1)**(y + 1)", "py add base and exponent");
+    check(codegen::ccode(P("1/(x*y)")) == "1/(x*y)", "ccode product denominator no 1.0");
+    check(codegen::pycode(P("1/(x*y)")) == "1/(x*y)", "pycode product denominator");
+    check(codegen::ccode(P("(x*y)**(-1)")) == "1/(x*y)", "ccode inverse product");
+    check(codegen::ccode(P("x**(1/3)")) == "cbrt(x)" && codegen::pycode(P("x**(1/3)")) == "x**(1/3)", "cube root special case");
+    check(codegen::ccode(P("(x+y)**(1/3)")) == "cbrt(x + y)" && codegen::pycode(P("(x+y)**(1/3)")) == "(x + y)**(1/3)", "cube root add base");
     check(throws_cg("x!"), "factorial boundary");
     check(throws_cg("x & y"), "boolean boundary");
     try { codegen::pycode(nullptr); check(false, "null expr"); } catch (const codegen::CodegenError&) { check(true, "null expr"); }

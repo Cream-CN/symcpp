@@ -75,6 +75,28 @@ std::string gen_atom(const ExprPtr& e, bool c) {
     throw CodegenError("codegen: unsupported atom " + printing::sstr(e));
 }
 
+bool negative_number(const ExprPtr& e) {
+    if (!e || !e->is_Number()) return false;
+    std::string s = printing::sstr(e);
+    return !s.empty() && s[0] == '-';
+}
+
+bool needs_parens_base_py(const ExprPtr& base) {
+    if (base->is_Add() || base->is_Mul() || base->is_Pow()) return true;
+    if (base->is_Rational()) {
+        const Rational& r = static_cast<const Rational&>(*base);
+        return r.q_str() != "1" || (!r.p_str().empty() && r.p_str()[0] == '-');
+    }
+    if (base->is_Integer() || base->is_Float()) return negative_number(base);
+    return false;
+}
+
+bool needs_parens_exp_py(const ExprPtr& e) {
+    if (e->is_Add() || e->is_Mul() || e->is_Pow()) return true;
+    if (e->is_Number()) return negative_number(e);
+    return false;
+}
+
 std::string gen_pow(const ExprPtr& base, const ExprPtr& exponent, bool c) {
     if (exponent->is_Rational()) {
         const Rational& r = static_cast<const Rational&>(*exponent);
@@ -82,30 +104,38 @@ std::string gen_pow(const ExprPtr& base, const ExprPtr& exponent, bool c) {
             std::string b = gen(base, c);
             return c ? "sqrt(" + b + ")" : "math.sqrt(" + b + ")";
         }
+        if (r.q_str() == "3" && r.p_str() == "1" && c) {
+            return "cbrt(" + gen(base, true) + ")";
+        }
+        if (!c && r.q_str() == "2" && r.p_str() == "-1") {
+            return "1/math.sqrt(" + gen(base, false) + ")";
+        }
         if (r.q_str() == "1") {
             long long n = std::stoll(r.p_str());
             if (n == -1) {
                 std::string b = gen(base, c);
-                return c ? "1.0/" + wrap_add(b, base) : "1/" + wrap_add(b, base);
+                if (c) return "1.0/" + wrap_add(b, base);
+                if (needs_parens_base_py(base) || base->is_Add()) b = "(" + b + ")";
+                return "1/" + b;
             }
             std::string b = gen(base, c);
             std::string es = r.p_str();
             if (c) return "pow(" + b + ", " + es + ")";
-            if (base->is_Add()) b = "(" + b + ")";
-            else if (base->is_Mul()) b = "(" + b + ")";
+            if (needs_parens_base_py(base)) b = "(" + b + ")";
             if (n < 0) es = "(" + es + ")";
             return b + "**" + es;
         }
         std::string b = gen(base, c);
         std::string es = rat_str(r, c);
         if (c) return "pow(" + b + ", " + es + ")";
-        if (base->is_Add() || base->is_Mul()) b = "(" + b + ")";
+        if (needs_parens_base_py(base)) b = "(" + b + ")";
         return b + "**(" + es + ")";
     }
     std::string b = gen(base, c);
     std::string es = gen(exponent, c);
     if (c) return "pow(" + b + ", " + es + ")";
-    if (base->is_Add() || base->is_Mul()) b = "(" + b + ")";
+    if (needs_parens_base_py(base)) b = "(" + b + ")";
+    if (needs_parens_exp_py(exponent)) es = "(" + es + ")";
     return b + "**" + es;
 }
 
@@ -165,7 +195,7 @@ std::string gen_mul(const ExprPtr& expr, bool c) {
     for (auto& f : den) {
         ExprPtr base = f->is_Pow() ? f->args()[0] : f;
         std::string s = gen(base, c);
-        if (base->is_Add()) s = "(" + s + ")";
+        if (base->is_Add() || base->is_Mul()) s = "(" + s + ")";
         // Negative exponent with magnitude >1: keep pow(base, -n) in denominator?
         if (f->is_Pow()) {
             const Rational& er = static_cast<const Rational&>(*f->args()[1]);
@@ -179,7 +209,7 @@ std::string gen_mul(const ExprPtr& expr, bool c) {
     if (negative) out += "-";
     if (ns.empty()) {
         if (ds.empty()) return negative ? "-1" : "1";
-        out += c ? "1.0" : "1";
+        out += (c && ds.size() == 1) ? "1.0" : "1";
     } else {
         for (std::size_t i = 0; i < ns.size(); ++i) {
             if (i) out += "*";
