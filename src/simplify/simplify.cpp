@@ -1,5 +1,6 @@
 // SymC++ simplify/simplify.cpp
-// Port of logcombine(), inversecombine() and signsimp() from sympy/simplify/simplify.py
+// Port of logcombine(), inversecombine(), signsimp() and clear_coefficients()
+// from sympy/simplify/simplify.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
 // Slice boundaries (recorded in docs/symcpp-mapping.md):
@@ -27,6 +28,8 @@
 #include <cstddef>
 #include <utility>
 #include <vector>
+
+#include <boost/multiprecision/cpp_int.hpp>
 
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/assumptions.hpp"
@@ -466,14 +469,17 @@ ExprPtr signsimp_node(const ExprPtr& e) {
         std::vector<ExprPtr> factors;
         factors.reserve(e->args().size() + 1);
         bool flip = false;
+        bool changed = false;
         for (const ExprPtr& a : e->args()) {
             ExprPtr f = signsimp_node(a);
             if (f->is_Add() && could_extract_minus_sign(f)) {
                 f = negate_expr(f);
                 flip = !flip;
             }
+            if (!changed && !eq(f, a)) changed = true;
             factors.push_back(f);
         }
+        if (!changed && !flip) return e;
         if (flip) factors.push_back(negative_one());
         return Mul::make(factors);
     }
@@ -517,6 +523,276 @@ ExprPtr signsimp_node(const ExprPtr& e) {
         default:
             return e;
     }
+}
+
+// ---------------------------------------------------------------------------
+// clear_coefficients() helpers: default (radical=False, clear=True)
+// Expr.as_content_primitive() over the ported core nodes, Add.primitive(),
+// and as_coeff_Add(rational=True).
+// ---------------------------------------------------------------------------
+
+typedef boost::multiprecision::cpp_int simplify_cpp_int;
+
+bool clear_expr_has_symbol(const ExprPtr& e) {
+    if (e->is_Symbol()) return true;
+    const std::vector<ExprPtr>& args = e->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (clear_expr_has_symbol(args[i])) return true;
+    }
+    return false;
+}
+
+// sympy.core.mul._keep_coeff(coeff, factors, clear=True, sign=False) for the
+// core node kinds.  An Add factor keeps the coefficient unevaluated as a
+// canonical-argument Mul, matching SymPy's `Mul(coeff, factors,
+// evaluate=False)`.
+ExprPtr clear_keep_coeff(const ExprPtr& coeff, const ExprPtr& factors,
+                         bool clear = true, bool sign = false) {
+    if (!coeff->is_Number()) {
+        if (factors->is_Number()) {
+            return clear_keep_coeff(factors, coeff, clear, sign);
+        }
+        return mul(coeff, factors);
+    }
+    if (eq(factors, one())) return coeff;
+    if (eq(coeff, one())) return factors;
+    if (eq(coeff, negative_one()) && !sign) return negate_expr(factors);
+    if (factors->is_Add()) {
+        (void)clear;
+        return Mul::from_canonical_args(
+            std::vector<ExprPtr>{coeff, factors});
+    }
+    if (factors->is_Mul()) {
+        std::vector<ExprPtr> margs = factors->args();
+        if (!margs.empty() && margs[0]->is_Number()) {
+            ExprPtr new_coeff = mul(margs[0], coeff);
+            if (eq(new_coeff, one())) {
+                margs.erase(margs.begin());
+            } else {
+                margs[0] = new_coeff;
+            }
+        } else {
+            margs.insert(margs.begin(), coeff);
+        }
+        return Mul::from_canonical_args(margs);
+    }
+    return mul(coeff, factors);
+}
+
+std::pair<ExprPtr, ExprPtr> clear_as_coeff_mul(const ExprPtr& e) {
+    if (e->is_Number()) return std::make_pair(e, one());
+    if (e->is_Mul() && !e->args().empty() && e->args()[0]->is_Number()) {
+        const std::vector<ExprPtr>& args = e->args();
+        if (args.size() == 2) return std::make_pair(args[0], args[1]);
+        std::vector<ExprPtr> rest(args.begin() + 1, args.end());
+        return std::make_pair(args[0], Mul::from_canonical_args(rest));
+    }
+    return std::make_pair(one(), e);
+}
+
+std::pair<ExprPtr, ExprPtr> clear_as_coeff_add_default(const ExprPtr& e) {
+    if (e->is_Add()) {
+        const std::vector<ExprPtr>& args = e->args();
+        if (!args.empty() && args[0]->is_Number()) {
+            if (args.size() == 1) return std::make_pair(args[0], zero());
+            std::vector<ExprPtr> rest(args.begin() + 1, args.end());
+            return std::make_pair(args[0], Add::make(rest));
+        }
+        return std::make_pair(zero(), e);
+    }
+    if (e->is_Number()) return std::make_pair(e, zero());
+    return std::make_pair(zero(), e);
+}
+
+std::pair<ExprPtr, ExprPtr> clear_as_coeff_add_rational(const ExprPtr& e) {
+    if (e->is_Add()) {
+        const std::vector<ExprPtr>& args = e->args();
+        if (!args.empty() && args[0]->is_Number() &&
+            args[0]->is_Rational()) {
+            if (args.size() == 1) return std::make_pair(args[0], zero());
+            std::vector<ExprPtr> rest(args.begin() + 1, args.end());
+            return std::make_pair(args[0], Add::make(rest));
+        }
+        return std::make_pair(zero(), e);
+    }
+    if (e->is_Rational()) return std::make_pair(e, zero());
+    return std::make_pair(zero(), e);
+}
+
+// sympy.core.add.Add.primitive() over exact rational coefficients.
+std::pair<ExprPtr, ExprPtr> clear_add_primitive(const ExprPtr& e) {
+    if (!e->is_Add()) return std::make_pair(one(), e);
+    const std::vector<ExprPtr>& args = e->args();
+    struct TermData {
+        simplify_cpp_int p;
+        simplify_cpp_int q;
+        ExprPtr m;
+    };
+    std::vector<TermData> terms;
+    terms.reserve(args.size());
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& a = args[i];
+        ExprPtr coeff;
+        ExprPtr m;
+        if (a->is_Number()) {
+            if (a->is_Rational()) {
+                coeff = a;
+                m = one();
+            } else {
+                coeff = one();
+                m = a;
+            }
+        } else if (a->is_Mul() && !a->args().empty() &&
+                   a->args()[0]->is_Number() &&
+                   a->args()[0]->is_Rational()) {
+            const std::vector<ExprPtr>& fa = a->args();
+            coeff = fa[0];
+            if (fa.size() == 2) {
+                m = fa[1];
+            } else {
+                std::vector<ExprPtr> rest(fa.begin() + 1, fa.end());
+                m = Mul::from_canonical_args(rest);
+            }
+        } else {
+            coeff = one();
+            m = a;
+        }
+        simplify_cpp_int p = 0, q = 1;
+        detail::rat_parts(coeff, p, q);
+        TermData td;
+        td.p = p;
+        td.q = q;
+        td.m = m;
+        terms.push_back(td);
+    }
+    simplify_cpp_int ngcd = 0;
+    simplify_cpp_int dlcm = 1;
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        simplify_cpp_int pabs = terms[i].p < 0 ? -terms[i].p : terms[i].p;
+        ngcd = detail::gcd_int(ngcd, pabs);
+        simplify_cpp_int g = detail::gcd_int(dlcm, terms[i].q);
+        dlcm = (dlcm / g) * terms[i].q;
+    }
+    if (ngcd == 0) ngcd = 1;
+    if (ngcd == 1 && dlcm == 1) return std::make_pair(one(), e);
+    std::vector<ExprPtr> prim_terms;
+    prim_terms.reserve(terms.size());
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        simplify_cpp_int scale = (terms[i].p / ngcd) * (dlcm / terms[i].q);
+        prim_terms.push_back(
+            clear_keep_coeff(detail::make_int(scale), terms[i].m, true, false));
+    }
+    return std::make_pair(detail::make_rat(ngcd, dlcm),
+                          Add::make(prim_terms));
+}
+
+std::pair<ExprPtr, ExprPtr> clear_content_primitive(const ExprPtr& e);
+
+std::pair<ExprPtr, ExprPtr> clear_pow_content_primitive(const ExprPtr& e) {
+    const ExprPtr& base = e->args()[0];
+    const ExprPtr& exp = e->args()[1];
+    std::pair<ExprPtr, ExprPtr> bcp = clear_content_primitive(base);
+    ExprPtr b = clear_keep_coeff(bcp.first, bcp.second, true, false);
+    std::pair<ExprPtr, ExprPtr> ecp = clear_content_primitive(exp);
+    ExprPtr ce = ecp.first;
+    ExprPtr pe = ecp.second;
+    if (b->is_Rational()) {
+        std::pair<ExprPtr, ExprPtr> ht = clear_as_coeff_add_default(pe);
+        if (ht.first->is_Rational() && !eq(b, zero())) {
+            ExprPtr ceh = mul(ce, ht.first);
+            ExprPtr c = Pow::make(b, ceh);
+            simplify_cpp_int r = 0;
+            if (!c->is_Rational()) {
+                simplify_cpp_int p = 0, q = 1;
+                detail::rat_parts(ceh, p, q);
+                simplify_cpp_int quotient = p / q;
+                simplify_cpp_int rem = p % q;
+                if (rem != 0 && ((rem < 0) != (q < 0))) {
+                    rem += q;
+                    quotient -= 1;
+                }
+                r = rem;
+                c = Pow::make(b, detail::make_int(quotient));
+            }
+            ExprPtr inner = ht.second;
+            if (r != 0) {
+                simplify_cpp_int ce_p = 1, ce_q = 1;
+                detail::rat_parts(ce, ce_p, ce_q);
+                simplify_cpp_int ceh_p = 1, ceh_q = 1;
+                detail::rat_parts(ceh, ceh_p, ceh_q);
+                ExprPtr frac = detail::make_rat(r * ce_q, ce_p * ceh_q);
+                inner = add(ht.second, frac);
+            }
+            ExprPtr new_exp = clear_keep_coeff(ce, inner, true, false);
+            return std::make_pair(c, Pow::make(b, new_exp));
+        }
+    }
+    ExprPtr combined_e = clear_keep_coeff(ce, pe, true, false);
+    if (combined_e->is_Rational() && b->is_Mul()) {
+        std::pair<ExprPtr, ExprPtr> bcp2 = clear_content_primitive(b);
+        ExprPtr h = bcp2.first;
+        ExprPtr t = bcp2.second;
+        ExprPtr p = Pow::make(h, combined_e);
+        std::pair<ExprPtr, ExprPtr> cm = clear_as_coeff_mul(p);
+        ExprPtr c = cm.first;
+        ExprPtr m = cm.second;
+        ExprPtr m_base = m;
+        ExprPtr m_exp = one();
+        if (m->is_Pow()) {
+            m_base = m->args()[0];
+            m_exp = m->args()[1];
+        } else if (m->is_Exp()) {
+            m_base = exp1();
+            m_exp = m->args()[0];
+        }
+        if (eq(m, one()) || eq(m_exp, combined_e)) {
+            ExprPtr bt = clear_keep_coeff(m_base, t, true, false);
+            return std::make_pair(c, Pow::make(bt, combined_e));
+        }
+    }
+    return std::make_pair(one(), Pow::make(b, combined_e));
+}
+
+std::pair<ExprPtr, ExprPtr> clear_content_primitive(const ExprPtr& e) {
+    if (e->is_Rational()) {
+        if (detail::rat_is_zero(e)) {
+            return std::make_pair(one(), zero());
+        }
+        if (detail::rat_sign(e) > 0) {
+            return std::make_pair(e, one());
+        }
+        return std::make_pair(negate_expr(e), negative_one());
+    }
+    if (e->is_Number()) return std::make_pair(one(), e);
+    if (e->is_Add()) {
+        const std::vector<ExprPtr>& args = e->args();
+        std::vector<ExprPtr> terms;
+        terms.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            std::pair<ExprPtr, ExprPtr> cp = clear_content_primitive(args[i]);
+            terms.push_back(
+                clear_keep_coeff(cp.first, cp.second, true, false));
+        }
+        return clear_add_primitive(Add::make(terms));
+    }
+    if (e->is_Mul()) {
+        ExprPtr coef = one();
+        std::vector<ExprPtr> factors;
+        const std::vector<ExprPtr>& args = e->args();
+        factors.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            std::pair<ExprPtr, ExprPtr> cp = clear_content_primitive(args[i]);
+            coef = mul(coef, cp.first);
+            if (!eq(cp.second, one())) factors.push_back(cp.second);
+        }
+        ExprPtr prim = factors.empty()
+                           ? one()
+                           : (factors.size() == 1 ? factors[0]
+                                                  : Mul::make(factors));
+        return std::make_pair(coef, prim);
+    }
+    if (e->is_Pow()) return clear_pow_content_primitive(e);
+    return std::make_pair(one(), e);
 }
 
 typedef ExprPtr (*NodeTransform)(const ExprPtr&, bool);
@@ -565,6 +841,42 @@ ExprPtr inversecombine(const ExprPtr& expr) {
 ExprPtr signsimp(const ExprPtr& expr) {
     if (expr->is_Atom()) return expr;
     return signsimp_node(expr);
+}
+
+std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr) {
+    return clear_coefficients(expr, zero());
+}
+
+std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr_in,
+                                               const ExprPtr& rhs_in) {
+    ExprPtr expr = expr_in;
+    ExprPtr rhs = rhs_in;
+    if (expr->is_Rational()) {
+        return std::make_pair(zero(), sub(rhs, expr));
+    }
+    // Both branches use the same content/primitive decomposition here; see
+    // the header boundary note about symbol-free factor_terms().
+    (void)clear_expr_has_symbol(expr);
+    ExprPtr was;
+    bool have_was = false;
+    while (!(expr->is_Number() && eq(expr, zero())) &&
+           (!have_was || !eq(was, expr))) {
+        was = expr;
+        have_was = true;
+        std::pair<ExprPtr, ExprPtr> cp = clear_content_primitive(expr);
+        ExprPtr m = cp.first;
+        ExprPtr next = cp.second;
+        if (!eq(m, one())) rhs = div(rhs, m);
+        std::pair<ExprPtr, ExprPtr> ca = clear_as_coeff_add_rational(next);
+        if (!eq(ca.first, zero())) rhs = sub(rhs, ca.first);
+        expr = ca.second;
+    }
+    if (!expr->is_Atom()) expr = signsimp_node(expr);
+    if (could_extract_minus_sign(expr)) {
+        expr = negate_expr(expr);
+        rhs = negate_expr(rhs);
+    }
+    return std::make_pair(expr, rhs);
 }
 
 }  // namespace symcpp

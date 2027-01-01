@@ -45,7 +45,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`clear_coefficients`（含 `as_content_primitive` 有理内容递归提取、`Add.primitive()` 与 `signsimp` 符号规范化）；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -738,6 +738,43 @@
         Debug）下 golden 165/165、API 24/24 通过；额外随机差分（seed
         20270105，规范化输入 796 条 `collect`/`rcollect` 对照）796/796
         通过；完整 CTest 44/44 通过。
+    - 第五切片 `clear_coefficients`（`sympy/simplify/simplify.py`，并含
+      `core/expr.py`/`core/add.py`/`core/mul.py`/`core/power.py`/
+      `core/numbers.py` 的默认 `as_content_primitive(radical=False,
+      clear=True)` 与 `Add.primitive()` 核心逻辑）：
+      - `clear_coefficients(expr)` / `clear_coefficients(expr, rhs)` 返回
+        `(primitive_expr, new_rhs)`：按上游循环反复提取有理内容
+        `as_content_primitive()`，把系数作用到 `rhs`（除法），再用
+        `as_coeff_Add(rational=True)` 剥去常数项并从 `rhs` 减去；有理数输入
+        直接返回 `(0, rhs - expr)`；结束后做 `signsimp` 符号规范化并按
+        `could_extract_minus_sign()` 翻转 `expr`/`rhs`。
+      - 内部实现默认 `as_content_primitive`：Rational 返回绝对值为内容
+        （负号进 primitive）、Float 保持 `(1, self)`；Add 对每项递归后取
+        `Add.primitive()`（分子 gcd / 分母 lcm 的精确有理系数提取）；Mul
+        递归相乘各因子内容并重建 primitive；Pow 实现整数/有理指数下的底数
+        内容提取与有理底数指数的整数幂拆分（如
+        `4**((1+y)/2) -> 2*4**(y/2)`、`3**((5+y)/2) -> 9*3**((y+1)/2)`），
+        并用 `_keep_coeff` 语义保留 `1/2*(y+1)` 这类未求值规范 Mul
+        结构，以匹配上游 `srepr` 中的 `Mul(Rational(1,2), Add(...))` 形态。
+      - `signsimp_node` 的 Mul 分支在无符号翻转且无因子变化时返回原节点，
+        从而在最终符号规范化阶段不把上述未求值 Mul 重新求值；该调整也保持
+        既有 signsimp 测试通过。
+      - 边界：只实现 `as_content_primitive` 默认 `radical=False,
+        clear=True` 路径，未暴露 `radical=True` 与 `clear=False` 选项；
+        无自由符号分支返回的 `factor_terms()` 结果在符号常量表达式中可能做
+        更多符号公因子分解，本切片统一使用有理内容/primitive 提取
+        （已覆盖有理数、根式常数、pi/E、exp 常数等测试；不保证完整
+        `factor_terms`/`gcd_terms` 的符号常量因式分解）；不含符号的 Pow
+        指数/底数非常规结构或 Float 内容提取按上述规则处理。
+      - 测试：`tests/golden/gen_simplify_clear_coefficients.py` 生成
+        `tests/golden/golden_simplify_clear_coefficients.tsv`（60 个表达式
+        默认 rhs=0 的 60 条 + 6 条显式 rhs 用例，共 66 条，比较
+        expr/rhs 的 `str` 与 `srepr`）；
+        `tests/golden/simplify_clear_coefficients_runner.cpp` 回放，
+        `tests/simplify/simplify_clear_coefficients_api_test.cpp` 覆盖 13 条
+        API/rhs/符号/纯净性检查。VM 下 golden 66/66、API 13/13 通过；
+        随机差分（seed 20270106，324 条规范化表达式的默认/显式 rhs 对照）
+        324/324 通过；完整 CTest 46/46 通过。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
     （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
@@ -917,6 +954,7 @@ python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcomb
 python tests/golden/gen_signsimp.py  # 生成 golden_signsimp.tsv（signsimp 切片）
 python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fraction_expand.tsv（fraction_expand/numer_expand/denom_expand 切片）
 python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.tsv（collect/rcollect 切片）
+python tests/golden/gen_simplify_clear_coefficients.py  # 生成 golden_simplify_clear_coefficients.tsv（clear_coefficients 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

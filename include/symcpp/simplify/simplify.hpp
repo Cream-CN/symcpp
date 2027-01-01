@@ -2,12 +2,15 @@
 // Port surface of sympy/simplify/simplify.py (frozen upstream:
 // 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
-// Slice: logcombine(), inversecombine() and signsimp() for the expression
+// Slice: logcombine(), inversecombine(), signsimp() and clear_coefficients()
+// for the expression
 // core currently available (Symbol, exact Rational, Add, Mul, Pow, exp, log,
 // plus the factorial family).  The main simplify() pipeline, trigsimp(),
 // radsimp(), and the rest of simplify.py are not ported yet.
 #ifndef SYMCPP_SIMPLIFY_SIMPLIFY_HPP
 #define SYMCPP_SIMPLIFY_SIMPLIFY_HPP
+
+#include <utility>
 
 #include "symcpp/core/basic.hpp"
 
@@ -45,6 +48,21 @@ ExprPtr inversecombine(const ExprPtr& expr);
 // here.  Traversal rebuilds Add/Mul/Pow/exp/log and the factorial/binomial
 // node family; other function-like nodes are left unchanged.
 ExprPtr signsimp(const ExprPtr& expr);
+
+// clear_coefficients(expr, rhs=0): strip rational additive and multiplicative
+// coefficients from expr (sympy.simplify.simplify.clear_coefficients).  The
+// same coefficient operations are applied to rhs; returns (primitive_expr,
+// new_rhs).  Uses the default radical=False, clear=True path of
+// Expr.as_content_primitive() and signsimp() sign normalization.
+//
+// Boundary: the symbol-free branch of upstream uses factor_terms() before
+// as_coeff_Mul(); this slice uses the same rational content/primitive
+// extraction (sufficient for rational/sqrt/pi/E constant sums but not full
+// symbolic gcd_terms factoring of constant Expressions), and the
+// radical=True path of as_content_primitive is not exposed.
+std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr);
+std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr,
+                                               const ExprPtr& rhs);
 
 }  // namespace symcpp
 

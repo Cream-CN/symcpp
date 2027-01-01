@@ -313,6 +313,19 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME simplify_collect_api
         COMMAND symcpp_simplify_collect_api_test)
 
+    add_executable(symcpp_simplify_clear_coefficients_runner
+        tests/golden/simplify_clear_coefficients_runner.cpp)
+    target_link_libraries(symcpp_simplify_clear_coefficients_runner PRIVATE symcpp)
+    add_test(NAME simplify_clear_coefficients_golden
+        COMMAND symcpp_simplify_clear_coefficients_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_clear_coefficients.tsv")
+
+    add_executable(symcpp_simplify_clear_coefficients_api_test
+        tests/simplify/simplify_clear_coefficients_api_test.cpp)
+    target_link_libraries(symcpp_simplify_clear_coefficients_api_test PRIVATE symcpp)
+    add_test(NAME simplify_clear_coefficients_api
+        COMMAND symcpp_simplify_clear_coefficients_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
     add_test(NAME robustness COMMAND symcpp_robustness_test)
