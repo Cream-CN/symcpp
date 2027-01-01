@@ -309,6 +309,12 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         if (is_pow) {
             base = f->args()[0];
             e = f->args()[1];
+        } else if (f->is_Exp()) {
+            // SymPy ExpBase.as_base_exp(): exp(x) contributes
+            // (exp(1), x) to Mul.flatten's c_powers, so products such as
+            // exp(-x)*exp(x) cancel through the ordinary exponent gather.
+            base = exp1();
+            e = f->args()[0];
         }
 
         if (is_pow && base->is_Number() && e->is_Rational()) {

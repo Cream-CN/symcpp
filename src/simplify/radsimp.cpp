@@ -502,4 +502,36 @@ std::pair<ExprPtr, ExprPtr> rad_rationalize(const ExprPtr& num,
     throw BaseCoreError("rad_rationalize: denominator did not rationalize");
 }
 
+ExprPtr fraction_expand(const ExprPtr& expr, const ExpandOptions& hints) {
+    ExpandOptions opts = hints;
+    opts.frac = true;
+    return expand(expr, opts);
+}
+
+ExprPtr numer_expand(const ExprPtr& expr, const ExpandOptions& hints) {
+    ExpandOptions opts = hints;
+    std::pair<ExprPtr, ExprPtr> nd = fraction(expr, opts.exact);
+    opts.numer = true;
+    return div(expand(nd.first, opts), nd.second);
+}
+
+ExprPtr denom_expand(const ExprPtr& expr, const ExpandOptions& hints) {
+    ExpandOptions opts = hints;
+    std::pair<ExprPtr, ExprPtr> nd = fraction(expr, opts.exact);
+    opts.denom = true;
+    return div(nd.first, expand(nd.second, opts));
+}
+
+ExprPtr expand_fraction(const ExprPtr& expr, const ExpandOptions& hints) {
+    return fraction_expand(expr, hints);
+}
+
+ExprPtr expand_numer(const ExprPtr& expr, const ExpandOptions& hints) {
+    return numer_expand(expr, hints);
+}
+
+ExprPtr expand_denom(const ExprPtr& expr, const ExpandOptions& hints) {
+    return denom_expand(expr, hints);
+}
+
 }  // namespace symcpp

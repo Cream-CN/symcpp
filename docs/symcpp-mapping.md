@@ -27,7 +27,7 @@
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
 | `sympy/core/add.py` | `include/symcpp/core/add.hpp` | `src/core/add.cpp` | 切片完成 |
-| `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并） |
+| `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并、`Exp.as_base_exp()` 参与的 `exp` 因子指数收集） |
 | `sympy/core/power.py` | `include/symcpp/core/power.hpp` | `src/core/power.cpp` | 切片完成（含 _eval_power / _eval_expand_power_base） |
 | `sympy/printing/str.py`、`precedence.py` | `include/symcpp/printing/str.hpp` | `src/printing/str.cpp` | 切片完成 |
 | `sympy/printing/repr.py` | `include/symcpp/printing/repr.hpp` | `src/printing/repr.cpp` | 切片完成 |
@@ -45,7 +45,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -91,7 +91,10 @@
   （multinomial → power_base → power_exp → mul 循环），指数超过 10000 时抛
   `BaseCoreError`；`as_real_imag` 的近似按扩展实数判定处理。
 - `core.add` / `core.mul` 的展平按 SymPy `flatten` 的 work list（`seq.extend` /
-  `seq.append`）队列顺序遍历，保证 Float 系数累加/累乘的舍入顺序一致；`core.power`
+  `seq.append`）队列顺序遍历，保证 Float 系数累加/累乘的舍入顺序一致；`exp`
+  因子按上游 `ExpBase.as_base_exp()` 以 `(exp(1), arg)` 进入 `Mul` 的指数收集，
+  因而构造时即等价于 SymPy 的 `exp(-x)*exp(x) -> 1`、`exp(x)*exp(x) ->
+  exp(2*x)`，而 `exp(x)*exp(y)` 仍保持乘积（不同指数项不合并）；`core.power`
   的 `Add._eval_power` 覆盖数值纯复底数 `expt == -1` 的
   `_unevaluated_Mul(r - i*I, 1/(r**2 + i**2))` 分支（`q == 2` 的勾股化简仍留给
   `evalf_pow`）。
@@ -675,8 +678,26 @@
         无根式项或符号根式（如 `sqrt(x)`）抛 `BaseCoreError`；`rad_rationalize`
         对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
         检查处抛 `BaseCoreError`；`radsimp`、`collect`、`collect_const`、
-        `collect_abs`、`gcd_terms`、`Factors`、`sqrtdenest`、
-        `fraction_expand`/`numer_expand`/`denom_expand` 尚未移植。
+        `collect_abs`、`gcd_terms`、`Factors`、`sqrtdenest` 尚未移植。
+    - 第三切片 `fraction_expand` / `numer_expand` / `denom_expand`（含
+      `expand_fraction`/`expand_numer`/`expand_denom` 模块别名）：
+      - 实现位于 `radsimp.hpp` / `radsimp.cpp`，是核心 `expand()` 的薄封装：
+        `fraction_expand(expr, hints)` 复制 `ExpandOptions` 并强制 `frac=true`；
+        `numer_expand(expr, hints)` 先用 `fraction(expr, hints.exact)` 拆分，
+        再强制 `numer=true` 展开分子后 `div` 回分母；`denom_expand(expr, hints)`
+        同理强制 `denom=true` 展开分母再 `div`。`hints` 采用核心 `ExpandOptions`
+        暴露上游 `**hints` 关键字（`deep`/`power_base`/`power_exp`/`mul`/`log`/
+        `multinomial`/`basic`/`force`/`factor`/`exact` 等）。
+      - 核内 `expand_impl` 的 `frac`/`numer`/`denom` 预处理已在 core.expand
+        切片中按上游顺序实现；本切片同时修复 `Mul::make` 对 `exp` 因子的
+        `as_base_exp` 指数收集，使 `fraction_expand((exp(x)+1)/exp(x), exact=True)`
+        展开出的 `exp(-x)*exp(x)` 能自动化简为 `1`，与 SymPy 一致
+        （`exp(-x) + 1`）。
+      - 边界：`ExpandOptions` 是结构化关键字集合，不支持 Python 重复关键字
+        错误（例如同时显式传入 `frac=False` 与包裹器的强制 `frac=True` 时
+        由包裹器覆盖为 `True`）；上游 `radsimp(...)` 主函数仍因依赖未移植的
+        `collect`/`Factors` 等保持未移植。解析器未登记这些调用名，当前经 C++
+        API 调用。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
     （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
@@ -740,9 +761,11 @@
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
     `sqrtdenest`、`collect`、`posify`、`nsimplify`、`nc_simplify`、
     `combsimp`、`gammasimp`、`cse_main`、`fu`；解析器尚未登记
-    `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`collect_sqrt`/
-    `split_surds`/`rad_rationalize`/`logcombine`/`inversecombine`/`signsimp`
-    函数调用语法，当前经 C++ API 调用。
+    `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
+    `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
+    `expand_denom`/`collect_sqrt`/`split_surds`/`rad_rationalize`/
+    `logcombine`/`inversecombine`/`signsimp` 函数调用语法，当前经 C++ API
+    调用。
   - 测试与验证：
     - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
       （98 个表达式 × 15 种标量操作，共 1470 条 `str`/`srepr`）与
@@ -764,6 +787,16 @@
       `tests/golden/simplify_logcombine_runner.cpp` 回放，
       `tests/simplify/simplify_logcombine_api_test.cpp` 覆盖 53 条
       API/`force`/嵌套/纯净性检查。
+    - `tests/golden/gen_simplify_fraction_expand.py` 生成
+      `tests/golden/golden_simplify_fraction_expand.tsv`（49 个表达式 ×
+      `fraction_expand`/`fraction_expand_exact`/`numer_expand`/
+      `numer_expand_exact`/`denom_expand`/`denom_expand_exact` 共 294 条
+      `str`/`srepr`）；`tests/golden/simplify_fraction_expand_runner.cpp`
+      回放，`tests/simplify/simplify_fraction_expand_api_test.cpp` 覆盖
+      23 条 API/hints/别名/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja
+      Debug）下该切片 golden 294/294、API 23/23 通过；完整 CTest 42/42
+      通过（含既有 simplify/radsimp/logcombine/signsimp/expand golden 与
+      核心回归）。
     - 本地 Windows MinGW Debug（历史回归）：simplify golden 1470/1470 +
       196/196、simplify_api 42/42、simplify_radsimp golden 153/153、
       simplify_radsimp_api 31/31 通过；同构建下选定回归测试 7/7 通过（核心
@@ -835,6 +868,7 @@ python tests/golden/gen_simplify.py         # 生成 golden_simplify.tsv 与 gol
 python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sqrt*/split_surds/rad_rationalize.tsv（radsimp 第二切片）
 python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcombine.tsv 与 golden_simplify_inversecombine.tsv（logcombine 切片）
 python tests/golden/gen_signsimp.py  # 生成 golden_signsimp.tsv（signsimp 切片）
+python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fraction_expand.tsv（fraction_expand/numer_expand/denom_expand 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

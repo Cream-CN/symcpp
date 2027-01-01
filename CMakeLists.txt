@@ -287,6 +287,19 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME simplify_signsimp_api
         COMMAND symcpp_simplify_signsimp_api_test)
 
+    add_executable(symcpp_simplify_fraction_expand_runner
+        tests/golden/simplify_fraction_expand_runner.cpp)
+    target_link_libraries(symcpp_simplify_fraction_expand_runner PRIVATE symcpp)
+    add_test(NAME simplify_fraction_expand_golden
+        COMMAND symcpp_simplify_fraction_expand_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_fraction_expand.tsv")
+
+    add_executable(symcpp_simplify_fraction_expand_api_test
+        tests/simplify/simplify_fraction_expand_api_test.cpp)
+    target_link_libraries(symcpp_simplify_fraction_expand_api_test PRIVATE symcpp)
+    add_test(NAME simplify_fraction_expand_api
+        COMMAND symcpp_simplify_fraction_expand_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
     add_test(NAME robustness COMMAND symcpp_robustness_test)

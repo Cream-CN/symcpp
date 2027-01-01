@@ -8,8 +8,10 @@
 
 // Second slice: collect_sqrt(expr), collect_sqrt(expr, evaluate=False) as
 // collect_sqrt_unevaluated(expr), split_surds(expr) and
-// rad_rationalize(num, den).  radsimp() itself depends on simplification
-// passes not ported yet and is intentionally not declared here.
+// rad_rationalize(num, den).  Third slice: fraction_expand, numer_expand and
+// denom_expand (plus their expand_* aliases), thin wrappers around the core
+// expand() hints.  radsimp() itself depends on simplification passes not
+// ported yet and is intentionally not declared here.
 #ifndef SYMCPP_SIMPLIFY_RADSIMP_HPP
 #define SYMCPP_SIMPLIFY_RADSIMP_HPP
 
@@ -18,6 +20,7 @@
 #include <vector>
 
 #include "symcpp/core/basic.hpp"
+#include "symcpp/core/expand.hpp"
 
 namespace symcpp {
 
@@ -29,6 +32,31 @@ ExprPtr numer(const ExprPtr& expr, bool exact = false);
 
 // denom(expr, exact=False) == fraction(expr, exact).second.
 ExprPtr denom(const ExprPtr& expr, bool exact = false);
+
+// fraction_expand(expr, **hints) == expr.expand(frac=True, **hints).
+// `hints` carries the core ExpandOptions keyword fields (deep, power_base,
+// power_exp, mul, log, multinomial, basic, force, factor, exact, ...); the
+// wrapper forces the frac hint on.
+ExprPtr fraction_expand(const ExprPtr& expr,
+                        const ExpandOptions& hints = ExpandOptions());
+
+// numer_expand(expr, **hints): split with fraction(expr, exact=hints.exact),
+// expand the numerator with the numer hint and divide by the denominator.
+ExprPtr numer_expand(const ExprPtr& expr,
+                     const ExpandOptions& hints = ExpandOptions());
+
+// denom_expand(expr, **hints): split with fraction(expr, exact=hints.exact),
+// expand the denominator with the denom hint and divide the numerator by it.
+ExprPtr denom_expand(const ExprPtr& expr,
+                     const ExpandOptions& hints = ExpandOptions());
+
+// Upstream module aliases: expand_fraction, expand_numer, expand_denom.
+ExprPtr expand_fraction(const ExprPtr& expr,
+                        const ExpandOptions& hints = ExpandOptions());
+ExprPtr expand_numer(const ExprPtr& expr,
+                     const ExpandOptions& hints = ExpandOptions());
+ExprPtr expand_denom(const ExprPtr& expr,
+                     const ExpandOptions& hints = ExpandOptions());
 
 // collect_sqrt(expr, evaluate=True): collect terms sharing a numeric square
 // root (or I), mirroring sympy.simplify.radsimp.collect_sqrt.
