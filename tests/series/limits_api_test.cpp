@@ -19,6 +19,14 @@ void run(){
  ck(throws_lim("1/x","0"),"divergent reciprocal");
  ck(throws_lim("x/(x-1)","1"),"divergent rational");
  ck(throws_lim("exp(x)","x"),"non-rational point");
+ ck(throws_lim("log(x)","0"),"log zero boundary");
+ ck(throws_lim("exp(1/x)","0"),"exp infinite argument boundary");
+ ck(throws_lim("exp(-1/x**2)","0"),"exp negative infinite argument boundary");
+ ck(throws_lim("(1+x)**(1/x)","0"),"indeterminate power boundary");
+ ck(throws_lim("x**x","0"),"zero power zero indeterminate boundary");
+ ck(throws_lim("x**y","0"),"unevaluated zero base power boundary");
+ ck(printing::sstr(limit(P("log(1+x)/x"),X(),Integer::make(0)))=="1","log over x L'Hopital");
+ ck(printing::sstr(limit(P("(exp(x)-1)/x"),X(),Integer::make(0)))=="1","exp minus one over x L'Hopital");
  try{limit(P("x"),Integer::make(1),Integer::make(0));ck(false,"non-symbol");}catch(const LimitError&){ck(true,"non-symbol");}
 }}
 int main(){run();std::cout<<"limits_api: "<<(c-f)<<"/"<<c<<" checks passed\n";return f?1:0;}

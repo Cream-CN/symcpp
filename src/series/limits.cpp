@@ -21,6 +21,22 @@ std::string sym_name(const ExprPtr& s) {
     return static_cast<const Symbol*>(s.get())->name();
 }
 
+bool contains_complex_infinity(const ExprPtr& e) {
+    if (!e) return false;
+    if (e->kind() == NodeKind_ComplexInfinity) return true;
+    for (std::size_t i = 0; i < e->args().size(); ++i)
+        if (contains_complex_infinity(e->args()[i])) return true;
+    return false;
+}
+
+bool contains_zero_base_pow(const ExprPtr& e) {
+    if (!e) return false;
+    if (e->is_Pow() && eq(e->args()[0], zero())) return true;
+    for (std::size_t i = 0; i < e->args().size(); ++i)
+        if (contains_zero_base_pow(e->args()[i])) return true;
+    return false;
+}
+
 ExprPtr subst(const ExprPtr& e, const std::string& name, const ExprPtr& v) {
     if (!e) return e;
     if (e->is_Symbol()) {
@@ -45,12 +61,38 @@ ExprPtr subst(const ExprPtr& e, const std::string& name, const ExprPtr& v) {
             for (auto& a : e->args()) r = mul(r, subst(a, name, v));
             return r;
         }
-        case NodeKind_Pow:
-            return pow(subst(e->args()[0], name, v), subst(e->args()[1], name, v));
-        case NodeKind_Exp:
-            return exp::make(subst(e->args()[0], name, v));
-        case NodeKind_Log:
-            return log::make(subst(e->args()[0], name, v));
+        case NodeKind_Pow: {
+            ExprPtr b = subst(e->args()[0], name, v);
+            ExprPtr ex = subst(e->args()[1], name, v);
+            if (contains_complex_infinity(b) || contains_complex_infinity(ex)) {
+                throw LimitError(
+                    "limit: substitution produced ComplexInfinity in a power "
+                    "(infinite/indeterminate boundary outside this slice)");
+            }
+            if (eq(b, zero()) && eq(ex, zero())) {
+                throw LimitError(
+                    "limit: 0**0 indeterminate form is outside this slice");
+            }
+            return pow(b, ex);
+        }
+        case NodeKind_Exp: {
+            ExprPtr a = subst(e->args()[0], name, v);
+            if (contains_complex_infinity(a)) {
+                throw LimitError(
+                    "limit: exp argument became infinite at the limit point "
+                    "(outside finite slice)");
+            }
+            return exp::make(a);
+        }
+        case NodeKind_Log: {
+            ExprPtr a = subst(e->args()[0], name, v);
+            if (contains_complex_infinity(a) || eq(a, zero())) {
+                throw LimitError(
+                    "limit: log at zero/infinity is a divergent or branch "
+                    "boundary outside this slice");
+            }
+            return log::make(a);
+        }
         default:
             throw LimitError("limit: unsupported node " + printing::sstr(e));
     }
@@ -155,18 +197,29 @@ bool is_zero_expr(const ExprPtr& e) {
 }
 
 ExprPtr evaluate(const ExprPtr& e, const std::string& name, const ExprPtr& point) {
-    ExprPtr r = subst(e, name, point);
-    try { r = simplify(r); } catch (const std::exception&) {}
-    if (r && r->kind() == NodeKind_ComplexInfinity) {
-        throw LimitError("limit: infinite limit is outside this slice (no Infinity object)");
+    try {
+        ExprPtr r = subst(e, name, point);
+        try { r = simplify(r); } catch (const std::exception&) {}
+        if (contains_complex_infinity(r)) {
+            throw LimitError("limit: infinite limit is outside this slice (no Infinity object)");
+        }
+        if (contains_zero_base_pow(r)) {
+            throw LimitError(
+                "limit: unevaluated zero-base power boundary outside this slice");
+        }
+        return r;
+    } catch (const LimitError&) {
+        throw;
+    } catch (const std::exception& ex) {
+        throw LimitError(std::string("limit: evaluation failed: ") + ex.what());
     }
-    return r;
 }
 
 }  // namespace
 
 ExprPtr limit(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point,
               LimitDirection direction) {
+    try {
     const std::string name = sym_name(symbol);
     if (!expr) throw LimitError("limit: null expression");
     if (!point || !point->is_Rational()) {
@@ -195,6 +248,11 @@ ExprPtr limit(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point,
             "limit: divergent limit (+/-oo) is outside this slice (core has no Infinity)");
     }
     throw LimitError("limit: cancellation did not converge within 12 L'Hopital steps");
+    } catch (const LimitError&) {
+        throw;
+    } catch (const std::exception& ex) {
+        throw LimitError(std::string("limit: evaluation failed: ") + ex.what());
+    }
 }
 
 ExprPtr limit_left(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point) {
