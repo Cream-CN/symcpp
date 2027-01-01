@@ -25,11 +25,13 @@
 #include <boost/multiprecision/cpp_int.hpp>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/printing/str.hpp"
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
@@ -39,6 +41,21 @@
 
 namespace symcpp {
 namespace {
+const unsigned kMaxEvalfDepth = 512;
+thread_local unsigned t_evalf_depth = 0;
+
+struct EvalfDepthGuard {
+    EvalfDepthGuard() {
+        if (t_evalf_depth >= kMaxEvalfDepth) {
+            throw BaseCoreError("evalf: maximum recursion depth exceeded");
+        }
+        ++t_evalf_depth;
+    }
+    ~EvalfDepthGuard() { --t_evalf_depth; }
+    EvalfDepthGuard(const EvalfDepthGuard&) = delete;
+    EvalfDepthGuard& operator=(const EvalfDepthGuard&) = delete;
+};
+
 
 using detail::cpp_int;
 using detail::Mpf;
@@ -863,6 +880,73 @@ EvalRes evalf_pow(const ExprPtr& v, long long prec, EvalOptions& options) {
                    OptMpf(), target_prec, kAccNone);
 }
 
+// evalf.py evalf_exp: the Pure-exponential shortcut of evalf_pow (identical
+// to evalf_pow(Pow(S.Exp1, arg, evaluate=False), prec, options)).
+EvalRes evalf_exp(const ExprPtr& v, long long prec, EvalOptions& options) {
+    const long long target_prec = prec;
+    const ExprPtr& arg = v->args()[0];
+    prec += 10;
+    EvalRes result = evalf_impl(arg, prec, options);
+    OptMpf yre = result.re;
+    OptMpf yim = result.im;
+    long long yim_acc = result.im_acc;
+    if (!yre.has && !yim.has) {
+        return EvalRes(some_mpf(fone()), OptMpf(), prec, kAccNone);
+    }
+    const long long ysize = fastlog(yre);
+    if (ysize > 5) {
+        prec += ysize;
+        result = evalf_impl(arg, prec, options);
+        yre = result.re;
+        yim = result.im;
+        yim_acc = result.im_acc;
+    }
+    if (yim.has && yim_acc != kAccNone && yim_acc < 2) {
+        if (as_real_imag_im_is_zero(arg)) yim = OptMpf();
+    }
+    if (!yre.has && !yim.has) {
+        return EvalRes(some_mpf(fone()), OptMpf(), target_prec, kAccNone);
+    }
+    if (yim.has) {
+        const Mpc z = detail::mpc_exp(
+            Mpc{yre.has ? yre.v : detail::fzero(), yim.v}, prec);
+        return finalize_complex(z.re, z.im, target_prec);
+    }
+    // evalf.py: mpf_exp(yre, target_prec) uses mpmath's default round_fast.
+    return EvalRes(some_mpf(detail::mpf_exp(yre.has ? yre.v : detail::fzero(),
+                                            target_prec)),
+                   OptMpf(), target_prec, kAccNone);
+}
+
+// evalf.py evalf_log (single-argument log).
+EvalRes evalf_log(const ExprPtr& v, long long prec, EvalOptions& options) {
+    const ExprPtr& arg = v->args()[0];
+    const long long workprec = prec + 10;
+    const EvalRes result = evalf_impl(arg, workprec, options);
+    OptMpf xre = result.re;
+    OptMpf xim = result.im;
+    if (xim.has) {
+        const Mpc z{xre.has ? xre.v : detail::fzero(), xim.v};
+        const Mpf mag = detail::mpc_abs(z, workprec, RoundNearest);
+        const Mpf re = detail::mpf_ln(mag, prec, RoundNearest);
+        const Mpf im = detail::mpf_atan2(xim.v, xre.has ? xre.v : detail::fzero(),
+                                         prec);
+        return EvalRes(some_mpf(re), some_mpf(im), prec, prec);
+    }
+    if (!xre.has) {
+        // log(0) would produce ComplexInfinity upstream, not modelled here.
+        throw BaseCoreError(
+            "evalf: log(0) yields ComplexInfinity, which is not supported in this slice");
+    }
+    const bool imaginary_term = detail::mpf_cmp(xre.v, detail::fzero()) < 0;
+    const Mpf re = detail::mpf_ln(detail::mpf_abs(xre.v), prec, RoundNearest);
+    if (imaginary_term) {
+        return EvalRes(some_mpf(re), some_mpf(detail::mpf_pi(prec)),
+                       prec, prec);
+    }
+    return EvalRes(some_mpf(re), OptMpf(), prec, kAccNone);
+}
+
 // ---------------------------------------------------------------------------
 // _eval_evalf chain (operations.py / mul.py / power.py / numbers.py)
 // ---------------------------------------------------------------------------
@@ -1543,13 +1627,78 @@ ExprPtr pow_eval_evalf(const ExprPtr& self, long long prec) {
     return symcpp::pow(base, exp);
 }
 
+// Generic Function._eval_evalf for factorial on rational half-integers:
+// mpmath.factorial(x) == gamma(x + 1); for x = p/2 (p odd) this is an exact
+// rational multiple of sqrt(pi), evaluated with the same mpf primitives as
+// the exp/log slice.  Other rationals need gamma and stay unevaluated here.
+ExprPtr factorial_eval_evalf(const ExprPtr& x, long long prec) {
+    const ExprPtr& arg = x->args()[0];
+    if (!arg->is_Rational() || arg->is_Integer()) return ExprPtr();
+    const detail::RatData& d = detail::rat_data(arg);
+    if (d.q != 2) return ExprPtr();
+    const cpp_int m = (d.p + 1) / 2;
+    cpp_int num = 1;
+    cpp_int den = 1;
+    if (m >= 0) {
+        for (cpp_int j = 1; j <= m; ++j) {
+            num *= (2 * j - 1);
+            den *= 2;
+        }
+    } else {
+        const cpp_int k = -m;
+        for (cpp_int j = 1; j <= k; ++j) {
+            num *= 2;
+            den *= -(2 * j - 1);
+        }
+    }
+    if (den < 0) {
+        num = -num;
+        den = -den;
+    }
+    const long long work = prec + 24;
+    const Mpf piw = detail::mpf_pi(work, RoundNearest);
+    const Mpf sq = detail::mpf_sqrt(piw, work, RoundNearest);
+    const Mpf coeff = detail::from_rational(num, den, work, RoundNearest);
+    const Mpf val = detail::mpf_mul(sq, coeff, work, RoundNearest);
+    return detail::float_from_mpf(val, prec);
+}
+
 // Expr._eval_evalf dispatch for the node kinds of this slice.
 ExprPtr eval_evalf(const ExprPtr& x, long long prec) {
     switch (x->kind()) {
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             // EvalfMixin._eval_evalf default: None
             return ExprPtr();
+        case NodeKind_ComplexInfinity:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
+            return ExprPtr();
+        case NodeKind_Factorial:
+            return factorial_eval_evalf(x, prec);
         case NodeKind_Integer:
         case NodeKind_Rational:
         case NodeKind_Float:
@@ -1606,6 +1755,7 @@ EvalRes evalf_fallback(const ExprPtr& x, long long prec) {
 
 // evalf.py evalf(x, prec, options): table lookup + chop/strict post checks.
 EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
+    EvalfDepthGuard depth_guard;
     EvalRes r;
     switch (x->kind()) {
         case NodeKind_Float:
@@ -1650,6 +1800,22 @@ EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
         case NodeKind_Pow:
             r = evalf_pow(x, prec, options);
             break;
+        case NodeKind_Exp1:
+            // evalf_table Exp1: (mpf_e(prec), None, prec, None)
+            r = EvalRes(some_mpf(detail::mpf_e(prec)), OptMpf(),
+                        prec, kAccNone);
+            break;
+        case NodeKind_Pi:
+            // evalf_table Pi: (mpf_pi(prec), None, prec, None)
+            r = EvalRes(some_mpf(detail::mpf_pi(prec)), OptMpf(),
+                        prec, kAccNone);
+            break;
+        case NodeKind_Exp:
+            r = evalf_exp(x, prec, options);
+            break;
+        case NodeKind_Log:
+            r = evalf_log(x, prec, options);
+            break;
         case NodeKind_Symbol:
         default:
             // evalf_symbol needs options['subs']; without a subs dict the
@@ -1669,6 +1835,14 @@ EvalRes evalf_impl(const ExprPtr& x, long long prec, EvalOptions& options) {
 }
 
 }  // namespace
+
+namespace detail {
+
+ExprPtr expand_numeric_expr(const ExprPtr& e) {
+    return expand_numeric(e);
+}
+
+}  // namespace detail
 
 // ---------------------------------------------------------------------------
 // EvalfMixin.evalf / N (evalf.py lines 1650-1841)

@@ -3,9 +3,13 @@
 #include "core/mpf_internal.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <vector>
+
+#include "symcpp/core/coreerrors.hpp"
 
 namespace symcpp {
 namespace detail {
@@ -59,6 +63,44 @@ cpp_int round_int(const cpp_int& x, long long n, Round rnd) {
     return x >> n;
 }
 
+// Checked exponent arithmetic: Mpf stores the binary exponent in a signed
+// 64-bit integer, while SymPy/mpmath support arbitrary Python integer
+// exponents.  Overflowing inputs (e.g. crafted Float strings such as
+// "1e9223372036854775807") must report a domain error instead of invoking
+// signed-overflow UB or wrapping to a wrong finite value.
+long long checked_add_exp(long long a, long long b) {
+    if ((b > 0 && a > std::numeric_limits<long long>::max() - b) ||
+        (b < 0 && a < std::numeric_limits<long long>::min() - b)) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
+    return a + b;
+}
+
+long long checked_mul_exp(long long a, long long b) {
+    if (a == 0 || b == 0) return 0;
+    const cpp_int v = cpp_int(a) * cpp_int(b);
+    if (v > std::numeric_limits<long long>::max() ||
+        v < std::numeric_limits<long long>::min()) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
+    return v.convert_to<long long>();
+}
+
+long long checked_mul_exp_cpp(long long a, const cpp_int& b) {
+    if (a == 0 || b == 0) return 0;
+    const cpp_int v = cpp_int(a) * b;
+    if (v > std::numeric_limits<long long>::max() ||
+        v < std::numeric_limits<long long>::min()) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
+    return v.convert_to<long long>();
+}
+
+// mpmath supports arbitrary Python integer decimal exponents; this slice
+// keeps a signed 64-bit binary exponent and bounds the decimal exponent to a
+// range whose binary exponent (about 3.32 * exp) leaves ample headroom.
+const long long kMaxDecimalExponent = 1000000000000000LL;
+
 // libmpf.py:132 _normalize.  bc must be the exact bit length of man.
 Mpf normalize_impl(int sign, const cpp_int& man, long long exp, long long bc, long long prec,
                    Round rnd) {
@@ -82,14 +124,14 @@ Mpf normalize_impl(int sign, const cpp_int& man, long long exp, long long bc, lo
         } else {
             m = -((-m) >> n);
         }
-        e += n;
+        e = checked_add_exp(e, n);
     }
     if (m == 0) return fzero();
     // Strip trailing zero bits.
     if (!boost::multiprecision::bit_test(m, 0)) {
         long long t = static_cast<long long>(boost::multiprecision::lsb(m));
         m >>= t;
-        e += t;
+        e = checked_add_exp(e, t);
     }
     return make_mpf(sign, m, e, bitlen(m));
 }
@@ -589,8 +631,9 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
     if (n == 2) {
         if (s.man == 0) return fzero();
         cpp_int man = s.man * s.man;
-        if (man == 1) return make_mpf(0, cpp_int(1), s.exp + s.exp, 1);
-        return normalize_impl(0, man, s.exp + s.exp, bitlen(man), prec, rnd);
+        const long long exp2 = checked_add_exp(s.exp, s.exp);
+        if (man == 1) return make_mpf(0, cpp_int(1), exp2, 1);
+        return normalize_impl(0, man, exp2, bitlen(man), prec, rnd);
     }
     if (n == -1) return mpf_div(fone(), s, prec, rnd);
     if (n < 0) {
@@ -600,18 +643,20 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
 
     const int result_sign = s.sign & (boost::multiprecision::bit_test(n, 0) ? 1 : 0);
     if (s.man == 1) {
-        return make_mpf(result_sign, cpp_int(1), s.exp * n.convert_to<long long>(), 1);
+        return make_mpf(result_sign, cpp_int(1), checked_mul_exp_cpp(s.exp, n), 1);
     }
     long long bc = s.bc;
     cpp_int man = s.man;
     long long exp = s.exp;
     if (bc < 1000 && n <= cpp_int(999 / bc)) {
         cpp_int m = pow_int(man, n);
-        return normalize_impl(result_sign, m, exp * n.convert_to<long long>(), bitlen(m), prec, rnd);
+        const long long en = checked_mul_exp(exp, n.convert_to<long long>());
+        return normalize_impl(result_sign, m, en, bitlen(m), prec, rnd);
     }
 
     const bool rounds_down = (rnd == RoundNearest) || shifts_down(rnd, result_sign);
-    const long long workprec = prec + 4 * bitlen(n) + 4;
+    const long long workprec = checked_add_exp(
+        checked_mul_exp(4, bitlen(n)), checked_add_exp(prec, 4));
     cpp_int pm = 1;
     long long pe = 0;
     long long pbc = 1;
@@ -620,7 +665,7 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
     while (true) {
         if (boost::multiprecision::bit_test(nn, 0)) {
             pm = pm * man;
-            pe = pe + exp;
+            pe = checked_add_exp(pe, exp);
             pbc = bitlen(pm);
             if (pbc > workprec) {
                 if (rounds_down) {
@@ -628,14 +673,14 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
                 } else {
                     pm = -((-pm) >> (pbc - workprec));
                 }
-                pe += pbc - workprec;
+                pe = checked_add_exp(pe, pbc - workprec);
                 pbc = workprec;
             }
             nn -= 1;
             if (nn == 0) break;
         }
         man = man * man;
-        exp = exp + exp;
+        exp = checked_add_exp(exp, exp);
         ebc = bitlen(man);
         if (ebc > workprec) {
             if (rounds_down) {
@@ -643,7 +688,7 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
             } else {
                 man = -((-man) >> (ebc - workprec));
             }
-            exp += ebc - workprec;
+            exp = checked_add_exp(exp, ebc - workprec);
             ebc = workprec;
         }
         nn >>= 1;
@@ -723,9 +768,13 @@ void to_digits_exp10(const Mpf& s_in, long long dps, char& sign, std::string& di
     }
     static const double blog2_10 = 3.3219280948873626;
     const long long bitprec = static_cast<long long>(dps * blog2_10) + 10;
-    const long long exp_from_1 = s.exp + s.bc;
-    if ((exp_from_1 < 0 ? -exp_from_1 : exp_from_1) > 3500) {
-        const long long expprec = bitlen(cpp_int(s.exp)) + 5;
+    const long long exp_from_1 = checked_add_exp(s.exp, s.bc);
+    cpp_int abs_exp_from_1 = cpp_int(exp_from_1);
+    if (abs_exp_from_1 < 0) abs_exp_from_1 = -abs_exp_from_1;
+    if (abs_exp_from_1 > 3500) {
+        cpp_int abs_sexp = cpp_int(s.exp);
+        if (abs_sexp < 0) abs_sexp = -abs_sexp;
+        const long long expprec = bitlen(abs_sexp) + 5;
         Mpf tmp = from_int(cpp_int(s.exp));
         tmp = mpf_mul(tmp, mpf_ln2(expprec));
         tmp = mpf_div(tmp, mpf_ln10(expprec), expprec);
@@ -810,6 +859,12 @@ std::string round_digits10(bool negative, const std::string& digits_in, long lon
 }  // namespace
 
 std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
+    return to_str(s, dps, strip_zeros, false, 0.0, false, 0.0);
+}
+
+std::string to_str(const Mpf& s, long long dps, bool strip_zeros,
+                   bool has_min_fixed, double min_fixed,
+                   bool has_max_fixed, double max_fixed) {
     if (s.man == 0) {
         if (mpf_eq(s, fzero())) {
             if (dps != 0) return "0.0";
@@ -820,8 +875,12 @@ std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
         if (mpf_eq(s, fnan())) return "nan";
         throw std::domain_error("invalid mpf");
     }
-    const long long min_fixed = std::min(-(dps / 3), -5LL);
-    const long long max_fixed = dps;
+    const double min_fixed_eff = has_min_fixed
+        ? min_fixed
+        : static_cast<double>(std::min(-(dps / 3), -5LL));
+    const double max_fixed_eff = has_max_fixed
+        ? max_fixed
+        : static_cast<double>(dps);
 
     char sign = '\0';
     std::string digits;
@@ -840,7 +899,8 @@ std::string to_str(const Mpf& s, long long dps, bool strip_zeros) {
     exponent += exp_add;
 
     long long split = 1;
-    if (min_fixed < exponent && exponent < max_fixed) {
+    if (min_fixed_eff < static_cast<double>(exponent) &&
+        static_cast<double>(exponent) < max_fixed_eff) {
         if (exponent < 0) {
             digits = std::string(static_cast<std::size_t>(-exponent), '0') + digits;
             split = 1;
@@ -900,7 +960,22 @@ void str_to_man_exp10(const std::string& text, cpp_int& man, long long& exp) {
         if (x.find('e', epos + 1) != std::string::npos) {
             throw std::invalid_argument("couldn't convert a str to mpf");
         }
-        exp = std::strtol(x.substr(epos + 1).c_str(), nullptr, 10);
+        const std::string ex = x.substr(epos + 1);
+        std::size_t k = 0;
+        if (k < ex.size() && (ex[k] == '+' || ex[k] == '-')) ++k;
+        if (k == ex.size()) throw std::invalid_argument("couldn't convert a str to mpf");
+        for (std::size_t j = k; j < ex.size(); ++j) {
+            if (ex[j] < '0' || ex[j] > '9') {
+                throw std::invalid_argument("couldn't convert a str to mpf");
+            }
+        }
+        errno = 0;
+        char* end = nullptr;
+        const long long ev = std::strtoll(ex.c_str(), &end, 10);
+        if (errno == ERANGE || end != ex.c_str() + ex.size() || ev == std::numeric_limits<long long>::min()) {
+            throw BaseCoreError("Float: decimal exponent out of range");
+        }
+        exp = ev;
         x = x.substr(0, epos);
     }
     const std::size_t dot = x.find('.');
@@ -908,7 +983,10 @@ void str_to_man_exp10(const std::string& text, cpp_int& man, long long& exp) {
         std::string a = x.substr(0, dot);
         std::string b = x.substr(dot + 1);
         while (!b.empty() && b[b.size() - 1] == '0') b.erase(b.size() - 1);
-        exp -= static_cast<long long>(b.size());
+        if (b.size() > static_cast<std::size_t>(std::numeric_limits<long long>::max())) {
+            throw BaseCoreError("Float: decimal exponent out of range");
+        }
+        exp = checked_add_exp(exp, -static_cast<long long>(b.size()));
         if (a.empty()) a = "0";
         x = a + b;
     }
@@ -944,6 +1022,9 @@ Mpf from_str(const std::string& text_in, long long prec, Round rnd) {
     cpp_int man = 0;
     long long exp = 0;
     str_to_man_exp10(x, man, exp);
+    if (exp > kMaxDecimalExponent || exp < -kMaxDecimalExponent) {
+        throw BaseCoreError("Float: decimal exponent out of range");
+    }
     const long long abs_exp = exp < 0 ? -exp : exp;
     if (abs_exp > 400) {
         Mpf s = from_int(man, prec + 10);

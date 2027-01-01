@@ -28,6 +28,11 @@ struct BasicCompareLess {
 // (coefficient, rest) like sympy Expr.as_coeff_Mul().
 std::pair<ExprPtr, ExprPtr> as_coeff_mul(const ExprPtr& e);
 
+// Numeric expand() (mul.py: Mul._eval_evalf calls rv.expand() when
+// rv.is_number).  Shared with functions whose eager rules mirror
+// `res.expand(basic=True)` (binomial._eval).
+ExprPtr expand_numeric_expr(const ExprPtr& e);
+
 }  // namespace detail
 }  // namespace symcpp
 

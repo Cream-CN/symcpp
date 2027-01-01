@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/numval_internal.hpp"
@@ -14,6 +15,21 @@ namespace symcpp {
 namespace printing {
 
 namespace {
+
+const unsigned kMaxReprPrintDepth = 512;
+thread_local unsigned t_repr_print_depth = 0;
+
+struct ReprPrintDepthGuard {
+    ReprPrintDepthGuard() {
+        if (t_repr_print_depth >= kMaxReprPrintDepth) {
+            throw BaseCoreError("printing: maximum recursion depth exceeded");
+        }
+        ++t_repr_print_depth;
+    }
+    ~ReprPrintDepthGuard() { --t_repr_print_depth; }
+    ReprPrintDepthGuard(const ReprPrintDepthGuard&) = delete;
+    ReprPrintDepthGuard& operator=(const ReprPrintDepthGuard&) = delete;
+};
 
 std::string py_repr_string(const std::string& s) {
     // Python repr() style for simple identifiers/strings: single quotes.
@@ -44,12 +60,27 @@ std::string py_repr_string(const std::string& s) {
 }
 
 std::string srepr_impl(const ExprPtr& expr) {
+    ReprPrintDepthGuard depth_guard;
     switch (expr->kind()) {
         case NodeKind_Symbol:
             return "Symbol(" +
                    py_repr_string(static_cast<const Symbol&>(*expr).name()) + ")";
         case NodeKind_ImaginaryUnit:
             return "I";
+        case NodeKind_Exp1:
+            return "E";
+        case NodeKind_Pi:
+            return "pi";
+        case NodeKind_ComplexInfinity:
+            return "zoo";
+        case NodeKind_EmptySet:
+            return "EmptySet";
+        case NodeKind_UniversalSet:
+            return "UniversalSet";
+        case NodeKind_BooleanTrue:
+            return "true";
+        case NodeKind_BooleanFalse:
+            return "false";
         case NodeKind_Integer: {
             const Rational& r = static_cast<const Rational&>(*expr);
             return "Integer(" + r.p_str() + ")";
@@ -70,7 +101,27 @@ std::string srepr_impl(const ExprPtr& expr) {
         }
         case NodeKind_Add:
         case NodeKind_Mul:
-        case NodeKind_Pow: {
+        case NodeKind_Pow:
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement: {
             const std::vector<ExprPtr>& a = expr->args();
             std::string out = std::string(expr->type_name()) + "(";
             for (std::size_t i = 0; i < a.size(); ++i) {

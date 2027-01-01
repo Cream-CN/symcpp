@@ -25,12 +25,38 @@ set(SYMCPP_SOURCES
     src/core/mul.cpp
     src/core/power.cpp
     src/core/evalf.cpp
+    src/core/expand.cpp
+    src/core/exprtools_factors.cpp
     src/core/assumptions.cpp
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
     src/core/numeric_sign.cpp
+    src/functions/elementary/exponential.cpp
+    src/functions/combinatorial/factorials.cpp
+    src/logic/boolalg.cpp
+    src/parsing/sympy_parser.cpp
+    src/parsing/sympify.cpp
     src/printing/str.cpp
     src/printing/repr.cpp
+    src/printing/latex.cpp
+    src/ntheory/primetest.cpp
+    src/ntheory/generate.cpp
+    src/ntheory/factor_.cpp
+    src/ntheory/modular.cpp
+    src/ntheory/residue_ntheory.cpp
+    src/ntheory/digits.cpp
+    src/polys/domains/domain.cpp
+    src/polys/domains/pythonrational.cpp
+    src/polys/domains/integerring.cpp
+    src/polys/domains/rationalfield.cpp
+    src/polys/polytools.cpp
+    src/utilities/timeutils.cpp
+    src/utilities/iterables.cpp
+    src/utilities/py_container.cpp
+    src/sets/sets.cpp
+    src/simplify/powsimp.cpp
+    src/simplify/radsimp.cpp
+    src/simplify/simplify.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -70,8 +96,251 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME evalf COMMAND symcpp_evalf_runner
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_evalf.tsv")
 
+    add_executable(symcpp_boolalg_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_boolalg_runner PRIVATE symcpp)
+    target_include_directories(symcpp_boolalg_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME boolalg_golden COMMAND symcpp_boolalg_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_boolalg.tsv")
+
+    add_executable(symcpp_boolalg_api_test tests/boolalg/boolalg_api_test.cpp)
+    target_link_libraries(symcpp_boolalg_api_test PRIVATE symcpp)
+    add_test(NAME boolalg_api COMMAND symcpp_boolalg_api_test)
+
+    add_executable(symcpp_elementary_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_elementary_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_golden COMMAND symcpp_elementary_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary.tsv")
+
+    add_executable(symcpp_elementary_assumptions_runner tests/golden/assumptions_runner.cpp)
+    target_link_libraries(symcpp_elementary_assumptions_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_assumptions COMMAND symcpp_elementary_assumptions_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary_assumptions.tsv")
+
+    add_executable(symcpp_elementary_evalf_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_elementary_evalf_runner PRIVATE symcpp)
+    target_include_directories(symcpp_elementary_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME elementary_evalf COMMAND symcpp_elementary_evalf_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_elementary_evalf.tsv")
+
+    add_executable(symcpp_elementary_api_test tests/elementary/elementary_api_test.cpp)
+    target_link_libraries(symcpp_elementary_api_test PRIVATE symcpp)
+    add_test(NAME elementary_api COMMAND symcpp_elementary_api_test)
+
+    add_executable(symcpp_combinatorial_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_combinatorial_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_golden COMMAND symcpp_combinatorial_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial.tsv")
+
+    add_executable(symcpp_combinatorial_assumptions_runner tests/golden/assumptions_runner.cpp)
+    target_link_libraries(symcpp_combinatorial_assumptions_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_assumptions_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_assumptions COMMAND symcpp_combinatorial_assumptions_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial_assumptions.tsv")
+
+    add_executable(symcpp_combinatorial_evalf_runner tests/golden/runner.cpp)
+    target_link_libraries(symcpp_combinatorial_evalf_runner PRIVATE symcpp)
+    target_include_directories(symcpp_combinatorial_evalf_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME combinatorial_evalf COMMAND symcpp_combinatorial_evalf_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_combinatorial_evalf.tsv")
+
+    add_executable(symcpp_combinatorial_api_test tests/combinatorial/combinatorial_api_test.cpp)
+    target_link_libraries(symcpp_combinatorial_api_test PRIVATE symcpp)
+    add_test(NAME combinatorial_api COMMAND symcpp_combinatorial_api_test)
+
+    add_executable(symcpp_parsing_runner tests/golden/parsing_runner.cpp)
+    target_link_libraries(symcpp_parsing_runner PRIVATE symcpp)
+    target_include_directories(symcpp_parsing_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME parsing_golden COMMAND symcpp_parsing_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_parsing.tsv")
+
+    add_executable(symcpp_parsing_api_test tests/parsing/parsing_api_test.cpp)
+    target_link_libraries(symcpp_parsing_api_test PRIVATE symcpp)
+    add_test(NAME parsing_api COMMAND symcpp_parsing_api_test)
+
+    add_executable(symcpp_ntheory_runner tests/golden/ntheory_runner.cpp)
+    target_link_libraries(symcpp_ntheory_runner PRIVATE symcpp)
+    target_include_directories(symcpp_ntheory_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME ntheory_golden COMMAND symcpp_ntheory_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_ntheory.tsv")
+
+    add_executable(symcpp_ntheory_api_test tests/ntheory/ntheory_api_test.cpp)
+    target_link_libraries(symcpp_ntheory_api_test PRIVATE symcpp)
+    add_test(NAME ntheory_api COMMAND symcpp_ntheory_api_test)
+
+    add_executable(symcpp_domains_runner tests/golden/domains_runner.cpp)
+    target_link_libraries(symcpp_domains_runner PRIVATE symcpp)
+    target_include_directories(symcpp_domains_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME domains_golden COMMAND symcpp_domains_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_domains.tsv")
+
+    add_executable(symcpp_domains_api_test tests/polys/domains_api_test.cpp)
+    target_link_libraries(symcpp_domains_api_test PRIVATE symcpp)
+    add_test(NAME domains_api COMMAND symcpp_domains_api_test)
+
+    add_executable(symcpp_polytools_runner tests/golden/polytools_runner.cpp)
+    target_link_libraries(symcpp_polytools_runner PRIVATE symcpp)
+    target_include_directories(symcpp_polytools_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME polytools_golden COMMAND symcpp_polytools_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_polytools.tsv")
+
+    add_executable(symcpp_polytools_api_test tests/polys/polytools_api_test.cpp)
+    target_link_libraries(symcpp_polytools_api_test PRIVATE symcpp)
+    add_test(NAME polytools_api COMMAND symcpp_polytools_api_test)
+
+    add_executable(symcpp_expand_runner tests/golden/expand_runner.cpp)
+    target_link_libraries(symcpp_expand_runner PRIVATE symcpp)
+    add_test(NAME expand_golden COMMAND symcpp_expand_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_expand.tsv")
+
+    add_executable(symcpp_expand_api_test tests/core/expand_api_test.cpp)
+    target_link_libraries(symcpp_expand_api_test PRIVATE symcpp)
+    add_test(NAME expand_api COMMAND symcpp_expand_api_test)
+
+    add_executable(symcpp_latex_runner tests/golden/latex_runner.cpp)
+    target_link_libraries(symcpp_latex_runner PRIVATE symcpp)
+    target_include_directories(symcpp_latex_runner PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden)
+    add_test(NAME latex_golden COMMAND symcpp_latex_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_latex.tsv")
+    add_test(NAME latex_settings_golden COMMAND symcpp_latex_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_latex_settings.tsv")
+
+    add_executable(symcpp_latex_api_test tests/printing/latex_api_test.cpp)
+    target_link_libraries(symcpp_latex_api_test PRIVATE symcpp)
+    add_test(NAME latex_api COMMAND symcpp_latex_api_test)
+
     add_executable(symcpp_c_smoke tests/capi/smoke.c)
     set_target_properties(symcpp_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
     target_link_libraries(symcpp_c_smoke PRIVATE symcpp_c)
     add_test(NAME capi_smoke COMMAND symcpp_c_smoke)
+
+    add_executable(symcpp_utilities_runner tests/golden/utilities_runner.cpp)
+    target_link_libraries(symcpp_utilities_runner PRIVATE symcpp)
+    add_test(NAME utilities_golden COMMAND symcpp_utilities_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_utilities.tsv")
+
+    add_executable(symcpp_utilities_api_test tests/utilities/utilities_api_test.cpp)
+    target_link_libraries(symcpp_utilities_api_test PRIVATE symcpp)
+    add_test(NAME utilities_api COMMAND symcpp_utilities_api_test)
+
+    add_executable(symcpp_sets_runner tests/golden/sets_runner.cpp)
+    target_link_libraries(symcpp_sets_runner PRIVATE symcpp)
+    add_test(NAME sets_golden COMMAND symcpp_sets_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_sets.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_sets_relations.tsv")
+
+    add_executable(symcpp_sets_api_test tests/sets/sets_api_test.cpp)
+    target_link_libraries(symcpp_sets_api_test PRIVATE symcpp)
+    add_test(NAME sets_api COMMAND symcpp_sets_api_test)
+
+    add_executable(symcpp_simplify_runner tests/golden/simplify_runner.cpp)
+    target_link_libraries(symcpp_simplify_runner PRIVATE symcpp)
+    add_test(NAME simplify_golden COMMAND symcpp_simplify_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_fraction.tsv")
+
+    add_executable(symcpp_simplify_api_test tests/simplify/simplify_api_test.cpp)
+    target_link_libraries(symcpp_simplify_api_test PRIVATE symcpp)
+    add_test(NAME simplify_api COMMAND symcpp_simplify_api_test)
+
+    add_executable(symcpp_simplify_radsimp_runner
+        tests/golden/simplify_radsimp_runner.cpp)
+    target_link_libraries(symcpp_simplify_radsimp_runner PRIVATE symcpp)
+    add_test(NAME simplify_radsimp_golden COMMAND symcpp_simplify_radsimp_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_sqrt.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_sqrt_terms.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_split_surds.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_rad_rationalize.tsv")
+
+    add_executable(symcpp_simplify_radsimp_api_test
+        tests/simplify/simplify_radsimp_api_test.cpp)
+    target_link_libraries(symcpp_simplify_radsimp_api_test PRIVATE symcpp)
+    add_test(NAME simplify_radsimp_api
+        COMMAND symcpp_simplify_radsimp_api_test)
+
+    add_executable(symcpp_simplify_logcombine_runner
+        tests/golden/simplify_logcombine_runner.cpp)
+    target_link_libraries(symcpp_simplify_logcombine_runner PRIVATE symcpp)
+    add_test(NAME simplify_logcombine_golden
+        COMMAND symcpp_simplify_logcombine_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_logcombine.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_inversecombine.tsv")
+
+    add_executable(symcpp_simplify_logcombine_api_test
+        tests/simplify/simplify_logcombine_api_test.cpp)
+    target_link_libraries(symcpp_simplify_logcombine_api_test PRIVATE symcpp)
+    add_test(NAME simplify_logcombine_api
+        COMMAND symcpp_simplify_logcombine_api_test)
+
+    add_executable(symcpp_simplify_signsimp_runner
+        tests/golden/simplify_signsimp_runner.cpp)
+    target_link_libraries(symcpp_simplify_signsimp_runner PRIVATE symcpp)
+    add_test(NAME simplify_signsimp_golden
+        COMMAND symcpp_simplify_signsimp_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_signsimp.tsv")
+
+    add_executable(symcpp_simplify_signsimp_api_test
+        tests/simplify/simplify_signsimp_api_test.cpp)
+    target_link_libraries(symcpp_simplify_signsimp_api_test PRIVATE symcpp)
+    add_test(NAME simplify_signsimp_api
+        COMMAND symcpp_simplify_signsimp_api_test)
+
+    add_executable(symcpp_simplify_fraction_expand_runner
+        tests/golden/simplify_fraction_expand_runner.cpp)
+    target_link_libraries(symcpp_simplify_fraction_expand_runner PRIVATE symcpp)
+    add_test(NAME simplify_fraction_expand_golden
+        COMMAND symcpp_simplify_fraction_expand_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_fraction_expand.tsv")
+
+    add_executable(symcpp_simplify_fraction_expand_api_test
+        tests/simplify/simplify_fraction_expand_api_test.cpp)
+    target_link_libraries(symcpp_simplify_fraction_expand_api_test PRIVATE symcpp)
+    add_test(NAME simplify_fraction_expand_api
+        COMMAND symcpp_simplify_fraction_expand_api_test)
+
+    add_executable(symcpp_simplify_collect_runner
+        tests/golden/simplify_collect_runner.cpp)
+    target_link_libraries(symcpp_simplify_collect_runner PRIVATE symcpp)
+    add_test(NAME simplify_collect_golden
+        COMMAND symcpp_simplify_collect_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect.tsv")
+
+    add_executable(symcpp_simplify_collect_api_test
+        tests/simplify/simplify_collect_api_test.cpp)
+    target_link_libraries(symcpp_simplify_collect_api_test PRIVATE symcpp)
+    add_test(NAME simplify_collect_api
+        COMMAND symcpp_simplify_collect_api_test)
+
+    add_executable(symcpp_simplify_clear_coefficients_runner
+        tests/golden/simplify_clear_coefficients_runner.cpp)
+    target_link_libraries(symcpp_simplify_clear_coefficients_runner PRIVATE symcpp)
+    add_test(NAME simplify_clear_coefficients_golden
+        COMMAND symcpp_simplify_clear_coefficients_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_clear_coefficients.tsv")
+
+    add_executable(symcpp_simplify_clear_coefficients_api_test
+        tests/simplify/simplify_clear_coefficients_api_test.cpp)
+    target_link_libraries(symcpp_simplify_clear_coefficients_api_test PRIVATE symcpp)
+    add_test(NAME simplify_clear_coefficients_api
+        COMMAND symcpp_simplify_clear_coefficients_api_test)
+
+    add_executable(symcpp_simplify_collect_const_runner
+        tests/golden/simplify_collect_const_runner.cpp)
+    target_link_libraries(symcpp_simplify_collect_const_runner PRIVATE symcpp)
+    add_test(NAME simplify_collect_const_golden
+        COMMAND symcpp_simplify_collect_const_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_const.tsv")
+
+    add_executable(symcpp_simplify_collect_const_api_test
+        tests/simplify/simplify_collect_const_api_test.cpp)
+    target_link_libraries(symcpp_simplify_collect_const_api_test PRIVATE symcpp)
+    add_test(NAME simplify_collect_const_api
+        COMMAND symcpp_simplify_collect_const_api_test)
+
+    add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
+    target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
+    add_test(NAME robustness COMMAND symcpp_robustness_test)
 endif()

@@ -7,8 +7,11 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/assumptions.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
+#include "symcpp/sets/sets.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
 #include "core/internal.hpp"
@@ -20,9 +23,29 @@ namespace printing {
 
 namespace {
 
+const unsigned kMaxStrPrintDepth = 512;
+thread_local unsigned t_str_print_depth = 0;
+
+struct StrPrintDepthGuard {
+    StrPrintDepthGuard() {
+        if (t_str_print_depth >= kMaxStrPrintDepth) {
+            throw BaseCoreError("printing: maximum recursion depth exceeded");
+        }
+        ++t_str_print_depth;
+    }
+    ~StrPrintDepthGuard() { --t_str_print_depth; }
+    StrPrintDepthGuard(const StrPrintDepthGuard&) = delete;
+    StrPrintDepthGuard& operator=(const StrPrintDepthGuard&) = delete;
+};
+
 const int kPrecAdd = 40;
 const int kPrecMul = 50;
 const int kPrecPow = 60;
+const int kPrecBitwiseOr = 36;
+const int kPrecBitwiseXor = 37;
+const int kPrecBitwiseAnd = 38;
+const int kPrecBooleanOp = 10;
+const int kPrecNot = 100;
 const int kPrecAtom = 1000;
 
 // `level` is sympy's StrPrinter._print_level: 1 at the root expression and +1
@@ -38,6 +61,62 @@ ExprPtr leading_rational_coeff(const ExprPtr& e) {
         return e->args()[0];
     }
     return one();
+}
+
+bool print_contains_finite_set(const ExprPtr& e) {
+    if (!e) return false;
+    if (e->is_FiniteSet()) return true;
+    if (e->kind() == NodeKind_Integer || e->kind() == NodeKind_Rational ||
+        e->kind() == NodeKind_Float || e->kind() == NodeKind_Symbol) {
+        return false;
+    }
+    const std::vector<ExprPtr>& a = e->args();
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (print_contains_finite_set(a[i])) return true;
+    }
+    return false;
+}
+
+int display_number_cmp(const ExprPtr& a, const ExprPtr& b) {
+    ExprPtr d = sub(a, b);
+    if (ask(d, "zero") == Tri_True) return 0;
+    if (ask(d, "negative") == Tri_True) return -1;
+    if (ask(d, "positive") == Tri_True) return 1;
+    return 2;
+}
+
+bool display_set_arg_less(const ExprPtr& a, const ExprPtr& b) {
+    const bool na = a->is_Number();
+    const bool nb = b->is_Number();
+    if (na && nb) {
+        int c = display_number_cmp(a, b);
+        if (c != 2 && c != 0) return c < 0;
+        return compare(a, b) < 0;
+    }
+    if (na != nb) return na;
+    if (a->is_Interval() && b->is_Interval()) {
+        const Interval& ia = static_cast<const Interval&>(*a);
+        const Interval& ib = static_cast<const Interval&>(*b);
+        int cs = display_number_cmp(ia.start(), ib.start());
+        if (cs != 2 && cs != 0) return cs < 0;
+        int ce = display_number_cmp(ia.end(), ib.end());
+        if (ce != 2 && ce != 0) return ce < 0;
+    }
+    return compare(a, b) < 0;
+}
+
+std::string print_set_tuple(const ExprPtr& expr, int level, bool sort_args) {
+    std::vector<ExprPtr> a = expr->args();
+    if (sort_args) {
+        std::stable_sort(a.begin(), a.end(), display_set_arg_less);
+    }
+    std::string out = std::string(expr->type_name()) + "(";
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (i != 0) out += ", ";
+        out += sstr_impl(a[i], level + 1);
+    }
+    out += ")";
+    return out;
 }
 
 int precedence_of(const ExprPtr& e) {
@@ -62,6 +141,39 @@ int precedence_of(const ExprPtr& e) {
             return kPrecAtom;
         case NodeKind_ImaginaryUnit:
             return kPrecAtom;
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_ComplexInfinity:
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
+            return kPrecAtom;
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
+            return kPrecAtom;
+        case NodeKind_Not:
+            return kPrecNot;
+        case NodeKind_And:
+            return 30;
+        case NodeKind_Or:
+            return 20;
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+            return kPrecBooleanOp;
     }
     return kPrecAtom;
 }
@@ -172,7 +284,25 @@ std::string print_mul(const ExprPtr& expr, int level) {
     if (c->is_Number() && detail::numval_is_negative_expr(c)) {
         sign = "-";
         ExprPtr negc = detail::numval_neg_expr(c);
-        e = mul(std::vector<ExprPtr>{negc, rest});
+        // Rebuild the positive-factor view without re-evaluating Mul: a
+        // numeric coefficient in front of a lone Add must stay unevaluated
+        // so that -2*(y + z) prints as such instead of -(2*y + 2*z).
+        std::vector<ExprPtr> raw;
+        if (!eq(negc, one())) raw.push_back(negc);
+        if (rest->is_Mul()) {
+            const std::vector<ExprPtr>& rest_args = rest->args();
+            raw.insert(raw.end(), rest_args.begin(), rest_args.end());
+        } else if (!eq(rest, one())) {
+            raw.push_back(rest);
+        }
+        if (raw.empty()) {
+            e = one();
+        } else if (raw.size() == 1) {
+            e = raw[0];
+        } else {
+            std::sort(raw.begin(), raw.end(), detail::BasicCompareLess());
+            e = Mul::from_canonical_args(raw);
+        }
     }
 
     std::vector<ExprPtr> args = as_ordered_factors(e);
@@ -324,6 +454,7 @@ std::string print_pow(const ExprPtr& expr, int level) {
 }
 
 std::string sstr_impl(const ExprPtr& expr, int level) {
+    StrPrintDepthGuard depth_guard;
     switch (expr->kind()) {
         case NodeKind_Symbol:
             return static_cast<const Symbol&>(*expr).name();
@@ -364,6 +495,102 @@ std::string sstr_impl(const ExprPtr& expr, int level) {
             return print_mul(expr, level);
         case NodeKind_Pow:
             return print_pow(expr, level);
+        case NodeKind_Exp1:
+            return "E";
+        case NodeKind_Pi:
+            return "pi";
+        case NodeKind_ComplexInfinity:
+            return "zoo";
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial: {
+            const std::vector<ExprPtr>& a = expr->args();
+            std::string out = std::string(expr->type_name()) + "(";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += ")";
+            return out;
+        }
+        case NodeKind_BooleanTrue:
+            return "True";
+        case NodeKind_BooleanFalse:
+            return "False";
+        case NodeKind_FiniteSet: {
+            std::vector<ExprPtr> a = expr->args();
+            std::stable_sort(a.begin(), a.end(), display_set_arg_less);
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (print_contains_finite_set(a[i])) {
+                    return print_set_tuple(expr, level, true);
+                }
+            }
+            std::string out = "{";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += "}";
+            return out;
+        }
+        case NodeKind_Interval: {
+            const Interval& in = static_cast<const Interval&>(*expr);
+            std::string name = "Interval";
+            if (in.left_open() && in.right_open()) {
+                name += ".open";
+            } else if (in.left_open()) {
+                name += ".Lopen";
+            } else if (in.right_open()) {
+                name += ".Ropen";
+            }
+            return name + "(" + sstr_impl(in.start(), level + 1) + ", " +
+                   sstr_impl(in.end(), level + 1) + ")";
+        }
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+            return print_set_tuple(expr, level, true);
+        case NodeKind_Complement:
+            return print_set_tuple(expr, level, false);
+        case NodeKind_EmptySet:
+            return "EmptySet";
+        case NodeKind_UniversalSet:
+            return "UniversalSet";
+        case NodeKind_Not:
+            return "~" + parenthesize(expr->args()[0], kPrecNot, level);
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Xor: {
+            const int prec = expr->kind() == NodeKind_And
+                                 ? kPrecBitwiseAnd
+                                 : (expr->kind() == NodeKind_Or ? kPrecBitwiseOr
+                                                                : kPrecBitwiseXor);
+            const char* sep = expr->kind() == NodeKind_And
+                                  ? " & "
+                                  : (expr->kind() == NodeKind_Or ? " | " : " ^ ");
+            const std::vector<ExprPtr>& a = expr->args();
+            std::vector<std::string> parts;
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                parts.push_back(parenthesize(a[i], prec, level));
+            }
+            return join_strings(parts, sep);
+        }
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE: {
+            const std::vector<ExprPtr>& a = expr->args();
+            std::string out = std::string(expr->type_name()) + "(";
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                if (i != 0) out += ", ";
+                out += sstr_impl(a[i], level + 1);
+            }
+            out += ")";
+            return out;
+        }
     }
     return std::string();
 }

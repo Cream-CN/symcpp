@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/expr.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
@@ -19,6 +20,8 @@
 #include "core/tri_internal.hpp"
 
 namespace symcpp {
+
+bool expr_is_number(const Basic& expr);
 
 const char* tri_str(Tri value) {
     switch (value) {
@@ -273,13 +276,85 @@ void seed_kb(FactKB& kb, const Basic& expr) {
             seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
             return;
         }
-        case NodeKind_Add:
-        case NodeKind_Mul: {
-            // operations.AssocOp: `is_commutative = True`.
+        case NodeKind_Exp1:
+        case NodeKind_Pi: {
+            // NumberSymbol class attributes: real/positive/irrational/
+            // transcendental; the inference rules fill in the rest.
+            const Seed seeds[] = {{f.commutative, Tri_True},
+                                  {f.complex, Tri_True},
+                                  {f.real, Tri_True},
+                                  {f.extended_real, Tri_True},
+                                  {f.finite, Tri_True},
+                                  {f.positive, Tri_True},
+                                  {f.nonzero, Tri_True},
+                                  {f.zero, Tri_False},
+                                  {f.negative, Tri_False},
+                                  {f.irrational, Tri_True},
+                                  {f.transcendental, Tri_True},
+                                  {f.algebraic, Tri_False},
+                                  {f.rational, Tri_False},
+                                  {f.integer, Tri_False},
+                                  {f.noninteger, Tri_True}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial: {
             const Seed seeds[] = {{f.commutative, Tri_True}};
             seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
             return;
         }
+        case NodeKind_ComplexInfinity: {
+            // ComplexInfinity.default_assumptions (collected from the class
+            // attributes and the assumption rules).
+            const Seed seeds[] = {
+                {f.algebraic, Tri_False},          {f.commutative, Tri_True},
+                {f.complex, Tri_False},            {f.composite, Tri_False},
+                {f.even, Tri_False},               {f.extended_negative, Tri_False},
+                {f.extended_nonnegative, Tri_False}, {f.extended_nonpositive, Tri_False},
+                {f.extended_nonzero, Tri_False},   {f.extended_positive, Tri_False},
+                {f.extended_real, Tri_False},      {f.finite, Tri_False},
+                {f.imaginary, Tri_False},          {f.infinite, Tri_True},
+                {f.integer, Tri_False},            {f.irrational, Tri_False},
+                {f.negative, Tri_False},           {f.noninteger, Tri_False},
+                {f.nonnegative, Tri_False},        {f.nonpositive, Tri_False},
+                {f.nonzero, Tri_False},            {f.odd, Tri_False},
+                {f.positive, Tri_False},           {f.prime, Tri_False},
+                {f.rational, Tri_False},           {f.real, Tri_False},
+                {f.transcendental, Tri_False},     {f.zero, Tri_False}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
+        case NodeKind_Add:
+        case NodeKind_Mul:
+        case NodeKind_And:
+        case NodeKind_Or: {
+            // operations.AssocOp / LatticeOp: `is_commutative = True`.
+            const Seed seeds[] = {{f.commutative, Tri_True}};
+            seed_list(kb, seeds, sizeof(seeds) / sizeof(seeds[0]));
+            return;
+        }
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
+            return;
         case NodeKind_Pow: {
             // power.Pow.__new__ stores the flag on the instance:
             //     obj.is_commutative = (base.is_commutative and exp.is_commutative)
@@ -292,6 +367,391 @@ void seed_kb(FactKB& kb, const Basic& expr) {
         }
     }
 }
+
+namespace {
+
+// True when arg is a rational multiple of pi (including pi itself) and the
+// other factors are exact numbers; matches `(arg/pi).is_rational` for the
+// shapes produced by this slice.
+bool arg_is_rational_pi(const ExprPtr& arg) {
+    if (arg->is_Pi()) return true;
+    if (!arg->is_Mul()) return false;
+    int n_pi = 0;
+    const std::vector<ExprPtr>& args = arg->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i]->is_Pi()) {
+            ++n_pi;
+        } else if (!args[i]->is_Rational()) {
+            return false;
+        }
+    }
+    return n_pi == 1;
+}
+
+// True when arg is a rational multiple of pi*I, matching
+// `(arg/(pi*I)).is_rational` in exp._eval_is_algebraic.
+bool arg_is_rational_pi_i(const ExprPtr& arg) {
+    if (!arg->is_Mul()) return false;
+    int n_pi = 0;
+    int n_i = 0;
+    const std::vector<ExprPtr>& args = arg->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i]->is_Pi()) {
+            ++n_pi;
+        } else if (args[i]->is_ImaginaryUnit()) {
+            ++n_i;
+        } else if (!args[i]->is_Rational()) {
+            return false;
+        }
+    }
+    return n_pi == 1 && n_i == 1;
+}
+
+Tri handler_exp_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& arg = expr.args()[0];
+    if (fact == f.zero) {
+        // exp class override: self.exp is S.NegativeInfinity -> False here.
+        return Tri_False;
+    }
+    if (fact == f.finite) {
+        if (ask_fact(*arg, f.finite) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_real) {
+        const Tri er = ask_fact(*arg, f.extended_real);
+        if (er == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.imaginary) == Tri_True) return Tri_False;
+        return er;
+    }
+    if (fact == f.extended_positive) {
+        if (ask_fact(*arg, f.extended_real) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.rational) {
+        const Tri z = ask_fact(*arg, f.zero);
+        if (z == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.rational) == Tri_True && z == Tri_False) return Tri_False;
+        return Tri_Unknown;
+    }
+    if (fact == f.algebraic) {
+        if (arg_is_rational_pi_i(arg)) return Tri_True;
+        if (ask_fact(*arg, f.zero) == Tri_False) {
+            if (ask_fact(*arg, f.algebraic) == Tri_True) return Tri_False;
+            if (arg_is_rational_pi(arg)) return Tri_False;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.complex) {
+        if (ask_fact(*arg, f.complex) == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.extended_negative) == Tri_True) return Tri_True;
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+Tri handler_log_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& arg = expr.args()[0];
+    const ExprPtr shifted = Add::make(
+        std::vector<ExprPtr>{negative_one(), arg});
+    if (fact == f.rational) {
+        const Tri z = ask_fact(*shifted, f.zero);
+        if (z == Tri_True) return Tri_True;
+        if (ask_fact(*arg, f.rational) == Tri_True && z == Tri_False) return Tri_False;
+        return Tri_Unknown;
+    }
+    if (fact == f.algebraic) {
+        if (ask_fact(*shifted, f.zero) == Tri_False &&
+            ask_fact(*arg, f.algebraic) == Tri_True) {
+            return Tri_False;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_real) {
+        return ask_fact(*arg, f.extended_positive);
+    }
+    if (fact == f.complex) {
+        if (ask_fact(*arg, f.complex) == Tri_True &&
+            ask_fact(*arg, f.zero) == Tri_False) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.finite) {
+        if (ask_fact(*arg, f.finite) == Tri_True &&
+            ask_fact(*arg, f.zero) == Tri_False) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.extended_positive) {
+        return ask_fact(*shifted, f.extended_positive);
+    }
+    if (fact == f.zero) {
+        return ask_fact(*shifted, f.zero);
+    }
+    if (fact == f.extended_nonnegative) {
+        return ask_fact(*shifted, f.extended_nonnegative);
+    }
+    return Tri_Unknown;
+}
+
+bool integer_nonnegative(const ExprPtr& x) {
+    const FactIds& f = fact_ids();
+    return ask_fact(*x, f.integer) == Tri_True &&
+           ask_fact(*x, f.nonnegative) == Tri_True;
+}
+
+// Sign of Gamma(p/q) for rational p/q. Returns +1/-1 for finite nonzero
+// values, 0 for poles, and 2 when no sign can be decided.
+int gamma_sign_rational(const cpp_int& p, const cpp_int& q) {
+    if (p > 0) return 1;
+    if (p == 0) return 0;
+    cpp_int rem = p % q;
+    if (rem == 0) return 0;  // negative integer pole
+    cpp_int flo = p / q - 1;  // trunc division rounds toward zero
+    cpp_int n = -flo;
+    return (n % 2 == 0) ? 1 : -1;
+}
+
+// Sign of Gamma(e) for a real numeric expression e; 0 for poles and 2 when
+// unknown or complex.
+int gamma_sign_expr(const ExprPtr& e) {
+    const FactIds& f = fact_ids();
+    if (e->is_Rational()) {
+        const RatData& d = rat_data(e);
+        return gamma_sign_rational(d.p, d.q);
+    }
+    if (ask_fact(*e, f.zero) == Tri_True) return 0;
+    if (ask_fact(*e, f.extended_real) == Tri_False) return 2;
+    if (ask_fact(*e, f.extended_positive) == Tri_True) return 1;
+    if (ask_fact(*e, f.extended_negative) == Tri_True &&
+        ask_fact(*e, f.integer) == Tri_True) {
+        return 0;
+    }
+    return 2;
+}
+
+// Expression._eval_is_extended_positive_negative for a numeric unevaluated
+// function node: +1 positive, -1 negative, 0 zero/infinite or non-real
+// numeric whose evalf(2) has no significance (None upstream), 2 unknown.
+Tri sign_fact_answer(int sign, int fact, const FactIds& f) {
+    if (sign == 2) return Tri_Unknown;
+    if (sign == 0) return Tri_False;
+    if (sign == 1) return (fact == f.extended_positive) ? Tri_True : Tri_False;
+    return (fact == f.extended_positive) ? Tri_False : Tri_True;
+}
+
+int factorial_numeric_sign(const ExprPtr& arg) {
+    const FactIds& f = fact_ids();
+    if (arg->is_Rational()) {
+        const RatData& d = rat_data(arg);
+        if (d.q == 1) return 2;
+        return gamma_sign_rational(d.p + d.q, d.q);
+    }
+    if (ask_fact(*arg, f.extended_real) == Tri_False) return 2;
+    if (ask_fact(*arg, f.extended_positive) == Tri_True) return 1;
+    if (arg->is_Float()) {
+        // Float factorial is auto-evaluated upstream, so this is a boundary.
+        return 2;
+    }
+    return 2;
+}
+
+int rising_falling_numeric_sign(const ExprPtr& x, const ExprPtr& k, bool rising) {
+    const FactIds& f = fact_ids();
+    int s_den;
+    int s_num;
+    if (x->is_Rational() && k->is_Rational()) {
+        const RatData& dx = rat_data(x);
+        const RatData& dk = rat_data(k);
+        cpp_int den = dx.q * dk.q;
+        cpp_int num;
+        if (rising) {
+            // Gamma(x + k) / Gamma(x)
+            num = dx.p * dk.q + dk.p * dx.q;
+            s_den = gamma_sign_rational(dx.p, dx.q);
+        } else {
+            // Gamma(x - k + 1) / Gamma(x + 1)
+            num = dx.p * dk.q - dk.p * dx.q + dx.q * dk.q;
+            s_den = gamma_sign_rational(dx.p + dx.q, dx.q);
+        }
+        s_num = gamma_sign_rational(num, den);
+    } else {
+        if (ask_fact(*x, f.extended_real) == Tri_False ||
+            ask_fact(*k, f.extended_real) == Tri_False) {
+            return 2;
+        }
+        if (rising) {
+            s_num = gamma_sign_expr(add(x, k));
+            s_den = gamma_sign_expr(x);
+        } else {
+            s_num = gamma_sign_expr(add(sub(x, k), one()));
+            s_den = gamma_sign_expr(add(x, one()));
+        }
+    }
+    if (s_num == 2 || s_den == 2) return 2;
+    if (s_num == 0 || s_den == 0) return 0;
+    return s_num * s_den;
+}
+
+// sympy.functions.combinatorial.factorials.factorial._eval_is_*
+Tri handler_factorial_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& x = expr.args()[0];
+    if (fact == f.extended_positive || fact == f.extended_negative) {
+        if (!expr_is_number(expr)) return Tri_Unknown;
+        return sign_fact_answer(factorial_numeric_sign(x), fact, f);
+    }
+    if (fact == f.integer || fact == f.positive) {
+        if (integer_nonnegative(x)) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.even) {
+        if (integer_nonnegative(x)) {
+            return ask_fact(*sub(x, detail::make_int(2)), f.nonnegative);
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.composite) {
+        if (integer_nonnegative(x)) {
+            return ask_fact(*sub(x, detail::make_int(3)), f.nonnegative);
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.real) {
+        if (ask_fact(*x, f.nonnegative) == Tri_True ||
+            ask_fact(*x, f.noninteger) == Tri_True) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+// sympy.functions.combinatorial.factorials.subfactorial._eval_is_*
+Tri handler_subfactorial_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& x = expr.args()[0];
+    if (fact == f.integer || fact == f.nonnegative) {
+        if (integer_nonnegative(x)) return Tri_True;
+        return Tri_Unknown;
+    }
+    if (fact == f.even) {
+        if (ask_fact(*x, f.odd) == Tri_True &&
+            ask_fact(*x, f.nonnegative) == Tri_True) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.odd) {
+        if (ask_fact(*x, f.even) == Tri_True &&
+            ask_fact(*x, f.nonnegative) == Tri_True) {
+            return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+// sympy.functions.combinatorial.factorials.factorial2._eval_is_*
+Tri handler_factorial2_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& n = expr.args()[0];
+    if (fact == f.even) {
+        if (ask_fact(*n, f.integer) == Tri_True) {
+            if (ask_fact(*n, f.odd) == Tri_True) return Tri_False;
+            if (ask_fact(*n, f.even) == Tri_True) {
+                if (ask_fact(*n, f.positive) == Tri_True) return Tri_True;
+                if (ask_fact(*n, f.zero) == Tri_True) return Tri_False;
+            }
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.integer) {
+        if (ask_fact(*n, f.integer) == Tri_True) {
+            if (ask_fact(*add(n, one()), f.nonnegative) == Tri_True) {
+                return Tri_True;
+            }
+            if (ask_fact(*n, f.odd) == Tri_True) {
+                return ask_fact(*add(n, detail::make_int(3)), f.nonnegative);
+            }
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.odd) {
+        if (ask_fact(*n, f.odd) == Tri_True) {
+            return ask_fact(*add(n, detail::make_int(3)), f.nonnegative);
+        }
+        if (ask_fact(*n, f.even) == Tri_True) {
+            if (ask_fact(*n, f.positive) == Tri_True) return Tri_False;
+            if (ask_fact(*n, f.zero) == Tri_True) return Tri_True;
+        }
+        return Tri_Unknown;
+    }
+    if (fact == f.positive) {
+        if (ask_fact(*n, f.integer) == Tri_True) {
+            if (ask_fact(*add(n, one()), f.nonnegative) == Tri_True) {
+                return Tri_True;
+            }
+            if (ask_fact(*n, f.odd) == Tri_True) {
+                return ask_fact(*div(add(n, one()), detail::make_int(2)), f.even);
+            }
+        }
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+// RisingFactorial / FallingFactorial share the same _eval_is_integer.
+Tri handler_rising_falling_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& x = expr.args()[0];
+    const ExprPtr& k = expr.args()[1];
+    if (fact == f.extended_positive || fact == f.extended_negative) {
+        if (!expr_is_number(expr)) return Tri_Unknown;
+        const bool rising = expr.is_RisingFactorial();
+        return sign_fact_answer(rising_falling_numeric_sign(x, k, rising),
+                                fact, f);
+    }
+    if (fact != f.integer) return Tri_Unknown;
+    std::vector<Tri> args;
+    args.push_back(ask_fact(*x, f.integer));
+    args.push_back(ask_fact(*k, f.integer));
+    args.push_back(ask_fact(*k, f.nonnegative));
+    return fuzzy_and(args);
+}
+
+// sympy.functions.combinatorial.factorials.binomial._eval_is_*
+Tri handler_binomial_expr(const Basic& expr, int fact) {
+    const FactIds& f = fact_ids();
+    const ExprPtr& n = expr.args()[0];
+    const ExprPtr& k = expr.args()[1];
+    if (fact == f.integer) {
+        if (ask_fact(*n, f.integer) == Tri_True &&
+            ask_fact(*k, f.integer) == Tri_True) {
+            return Tri_True;
+        }
+        if (ask_fact(*k, f.integer) == Tri_False) return Tri_False;
+        return Tri_Unknown;
+    }
+    if (fact == f.nonnegative) {
+        if (ask_fact(*n, f.integer) == Tri_True &&
+            ask_fact(*k, f.integer) == Tri_True) {
+            if (ask_fact(*n, f.nonnegative) == Tri_True ||
+                ask_fact(*k, f.negative) == Tri_True ||
+                ask_fact(*k, f.even) == Tri_True) {
+                return Tri_True;
+            }
+            if (ask_fact(*k, f.even) == Tri_False) return Tri_False;
+        }
+        return Tri_Unknown;
+    }
+    return Tri_Unknown;
+}
+
+}  // namespace
 
 Tri eval_handler(const Basic& expr, int fact) {
     switch (expr.kind()) {
@@ -311,8 +771,42 @@ Tri eval_handler(const Basic& expr, int fact) {
             return handler_mul(expr, fact);
         case NodeKind_Pow:
             return handler_pow(expr, fact);
+        case NodeKind_Exp:
+            return handler_exp_expr(expr, fact);
+        case NodeKind_Log:
+            return handler_log_expr(expr, fact);
+        case NodeKind_Factorial:
+            return handler_factorial_expr(expr, fact);
+        case NodeKind_Subfactorial:
+            return handler_subfactorial_expr(expr, fact);
+        case NodeKind_Factorial2:
+            return handler_factorial2_expr(expr, fact);
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+            return handler_rising_falling_expr(expr, fact);
+        case NodeKind_Binomial:
+            return handler_binomial_expr(expr, fact);
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_ComplexInfinity:
         case NodeKind_Symbol:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             break;
     }
     return Tri_Unknown;
@@ -341,8 +835,24 @@ Tri remember(signed char* cache, int fact, Tri value) {
 
 }  // namespace
 
+const unsigned kMaxAskDepth = 512;
+thread_local unsigned t_ask_depth = 0;
+
+struct AskDepthGuard {
+    AskDepthGuard() {
+        if (t_ask_depth >= kMaxAskDepth) {
+            throw BaseCoreError("assumptions: maximum recursion depth exceeded");
+        }
+        ++t_ask_depth;
+    }
+    ~AskDepthGuard() { --t_ask_depth; }
+    AskDepthGuard(const AskDepthGuard&) = delete;
+    AskDepthGuard& operator=(const AskDepthGuard&) = delete;
+};
+
 Tri ask_fact(const Basic& expr, int fact) {
     if (fact < 0 || fact >= kFactCount) return Tri_Unknown;
+    AskDepthGuard depth_guard;
 
     // sympy memoizes every answer on the instance (`obj._assumptions`); without
     // that, nested handlers re-derive the same subtree facts exponentially.
@@ -393,12 +903,39 @@ bool expr_is_number(const Basic& expr) {
     // False.
     switch (expr.kind()) {
         case NodeKind_Symbol:
+        case NodeKind_BooleanTrue:
+        case NodeKind_BooleanFalse:
+        case NodeKind_And:
+        case NodeKind_Or:
+        case NodeKind_Not:
+        case NodeKind_Xor:
+        case NodeKind_Implies:
+        case NodeKind_Equivalent:
+        case NodeKind_ITE:
+        case NodeKind_FiniteSet:
+        case NodeKind_Interval:
+        case NodeKind_Union:
+        case NodeKind_Intersection:
+        case NodeKind_Complement:
+        case NodeKind_EmptySet:
+        case NodeKind_UniversalSet:
             return false;
         case NodeKind_Integer:
         case NodeKind_Rational:
         case NodeKind_Float:
         case NodeKind_ImaginaryUnit:
+        case NodeKind_Exp1:
+        case NodeKind_Pi:
+        case NodeKind_ComplexInfinity:
             return true;
+        case NodeKind_Exp:
+        case NodeKind_Log:
+        case NodeKind_Factorial:
+        case NodeKind_Subfactorial:
+        case NodeKind_Factorial2:
+        case NodeKind_RisingFactorial:
+        case NodeKind_FallingFactorial:
+        case NodeKind_Binomial:
         case NodeKind_Add:
         case NodeKind_Mul:
         case NodeKind_Pow: {

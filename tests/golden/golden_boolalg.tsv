@@ -1,0 +1,760 @@
+(true)	True	true
+(false)	False	false
+(and)	True	true
+(and (sym x))	x	Symbol('x')
+(and (sym x) (sym x))	x	Symbol('x')
+(and (sym x) (sym y))	x & y	And(Symbol('x'), Symbol('y'))
+(and (sym y) (sym x))	x & y	And(Symbol('x'), Symbol('y'))
+(and (sym x) (not (sym x)))	x & ~x	And(Symbol('x'), Not(Symbol('x')))
+(and (sym x) (true))	x	Symbol('x')
+(and (sym x) (false))	False	false
+(and (and (sym x) (sym y)) (sym z))	x & y & z	And(Symbol('x'), Symbol('y'), Symbol('z'))
+(and (sym z) (and (sym x) (sym y)))	x & y & z	And(Symbol('x'), Symbol('y'), Symbol('z'))
+(and (int 1) (sym x))	x	Symbol('x')
+(and (int 0) (sym x))	False	false
+(or)	False	false
+(or (sym x))	x	Symbol('x')
+(or (sym x) (sym x))	x	Symbol('x')
+(or (sym x) (sym y))	x | y	Or(Symbol('x'), Symbol('y'))
+(or (sym x) (not (sym x)))	x | ~x	Or(Symbol('x'), Not(Symbol('x')))
+(or (sym x) (true))	True	true
+(or (sym x) (false))	x	Symbol('x')
+(or (or (sym x) (sym y)) (sym z))	x | y | z	Or(Symbol('x'), Symbol('y'), Symbol('z'))
+(not (true))	False	false
+(not (false))	True	true
+(not (sym x))	~x	Not(Symbol('x'))
+(not (not (sym x)))	x	Symbol('x')
+(not (int 0))	True	true
+(not (int 1))	False	false
+(not (int 2))	False	false
+(not (rat 1 2))	False	false
+(not (float 0.0))	True	true
+(not (float 1.5))	False	false
+(not (and (sym x) (sym y)))	~(x & y)	Not(And(Symbol('x'), Symbol('y')))
+(not (or (sym x) (sym y)))	~(x | y)	Not(Or(Symbol('x'), Symbol('y')))
+(not (implies (sym x) (sym y)))	~(Implies(x, y))	Not(Implies(Symbol('x'), Symbol('y')))
+(not (equiv (sym x) (sym y)))	~(Equivalent(x, y))	Not(Equivalent(Symbol('x'), Symbol('y')))
+(not (ite (sym x) (sym y) (sym z)))	~ITE(x, y, z)	Not(ITE(Symbol('x'), Symbol('y'), Symbol('z')))
+(xor)	False	false
+(xor (sym x))	x	Symbol('x')
+(xor (sym x) (sym x))	False	false
+(xor (sym x) (sym y))	x ^ y	Xor(Symbol('x'), Symbol('y'))
+(xor (sym x) (true))	~x	Not(Symbol('x'))
+(xor (sym x) (false))	x	Symbol('x')
+(xor (true) (sym x))	~x	Not(Symbol('x'))
+(xor (sym x) (sym y) (sym z))	x ^ y ^ z	Xor(Symbol('x'), Symbol('y'), Symbol('z'))
+(xor (sym x) (xor (sym y) (sym z)))	x ^ y ^ z	Xor(Symbol('x'), Symbol('y'), Symbol('z'))
+(xor (sym x) (sym y) (not (sym x)))	x ^ y ^ ~x	Xor(Symbol('x'), Symbol('y'), Not(Symbol('x')))
+(xor (not (sym x)) (sym x) (sym y))	x ^ y ^ ~x	Xor(Symbol('x'), Symbol('y'), Not(Symbol('x')))
+(xor-keep (true))	True	true
+(xor-keep (sym x) (true))	x ^ True	Xor(Symbol('x'), true)
+(xor-keep (sym x) (sym y) (true))	x ^ y ^ True	Xor(Symbol('x'), Symbol('y'), true)
+(xor (int 0) (sym x))	x	Symbol('x')
+(xor (int 1) (sym x))	~x	Not(Symbol('x'))
+(xor (int 2) (sym x))	~x	Not(Symbol('x'))
+(nand (sym x) (sym y))	~(x & y)	Not(And(Symbol('x'), Symbol('y')))
+(nand (sym x) (true))	~x	Not(Symbol('x'))
+(nand (sym x) (false))	True	true
+(nand (sym x))	~x	Not(Symbol('x'))
+(nor (sym x) (sym y))	~(x | y)	Not(Or(Symbol('x'), Symbol('y')))
+(nor (sym x) (true))	False	false
+(nor (sym x) (false))	~x	Not(Symbol('x'))
+(nor (sym x))	~x	Not(Symbol('x'))
+(xnor (sym x) (sym y))	~(x ^ y)	Not(Xor(Symbol('x'), Symbol('y')))
+(xnor (sym x) (true))	x	Symbol('x')
+(xnor (sym x) (false))	~x	Not(Symbol('x'))
+(xnor (sym x))	~x	Not(Symbol('x'))
+(exclusive (sym x) (sym y))	~(x & y)	Not(And(Symbol('x'), Symbol('y')))
+(exclusive (sym x) (sym y) (sym z))	~(x & y) & ~(x & z) & ~(y & z)	And(Not(And(Symbol('x'), Symbol('y'))), Not(And(Symbol('x'), Symbol('z'))), Not(And(Symbol('y'), Symbol('z'))))
+(exclusive (false) (true) (true))	False	false
+(exclusive (true) (true))	False	false
+(exclusive (sym x))	True	true
+(implies (sym x) (sym y))	Implies(x, y)	Implies(Symbol('x'), Symbol('y'))
+(implies (sym x) (sym x))	True	true
+(implies (sym x) (sym z))	Implies(x, z)	Implies(Symbol('x'), Symbol('z'))
+(implies (true) (sym x))	x	Symbol('x')
+(implies (false) (sym x))	True	true
+(implies (sym x) (true))	True	true
+(implies (sym x) (false))	~x	Not(Symbol('x'))
+(implies (true) (false))	False	false
+(implies (false) (false))	True	true
+(implies (int 0) (sym x))	True	true
+(implies (int 1) (sym x))	x	Symbol('x')
+(implies (sym x) (int 0))	~x	Not(Symbol('x'))
+(implies (sym x) (int 2))	True	true
+(implies (rat 1 2) (sym x))	x	Symbol('x')
+(implies (float 0.0) (sym x))	True	true
+(equiv (sym x) (sym y))	Equivalent(x, y)	Equivalent(Symbol('x'), Symbol('y'))
+(equiv (sym x) (sym y) (sym z))	Equivalent(x, y, z)	Equivalent(Symbol('x'), Symbol('y'), Symbol('z'))
+(equiv (sym x) (true))	x	Symbol('x')
+(equiv (sym x) (false))	~x	Not(Symbol('x'))
+(equiv (sym x) (sym x))	True	true
+(equiv (sym x))	True	true
+(equiv)	True	true
+(equiv (true) (false))	False	false
+(equiv (sym x) (sym y) (true))	x & y	And(Symbol('x'), Symbol('y'))
+(equiv (sym x) (sym y) (false))	~x & ~y	And(Not(Symbol('x')), Not(Symbol('y')))
+(equiv (sym x) (sym y) (true) (false))	False	false
+(equiv (int 0) (sym x))	~x	Not(Symbol('x'))
+(equiv (int 1) (sym x))	x	Symbol('x')
+(equiv (int 2) (sym x))	x	Symbol('x')
+(ite (sym x) (sym y) (sym z))	ITE(x, y, z)	ITE(Symbol('x'), Symbol('y'), Symbol('z'))
+(ite (true) (sym x) (sym y))	x	Symbol('x')
+(ite (false) (sym x) (sym y))	y	Symbol('y')
+(ite (sym x) (sym y) (sym y))	y	Symbol('y')
+(ite (sym x) (true) (false))	x	Symbol('x')
+(ite (sym x) (false) (true))	~x	Not(Symbol('x'))
+(ite (sym x) (true) (sym y))	ITE(x, True, y)	ITE(Symbol('x'), true, Symbol('y'))
+(ite (sym x) (false) (sym y))	ITE(x, False, y)	ITE(Symbol('x'), false, Symbol('y'))
+(ite (sym x) (sym y) (true))	ITE(x, y, True)	ITE(Symbol('x'), Symbol('y'), true)
+(and (sym z) (or (sym x) (sym y)))	z & (x | y)	And(Symbol('z'), Or(Symbol('x'), Symbol('y')))
+(or (sym z) (and (sym x) (sym y)))	z | (x & y)	Or(Symbol('z'), And(Symbol('x'), Symbol('y')))
+(and (sym z) (xor (sym x) (sym y)))	z & (x ^ y)	And(Symbol('z'), Xor(Symbol('x'), Symbol('y')))
+(or (sym z) (xor (sym x) (sym y)))	z | (x ^ y)	Or(Symbol('z'), Xor(Symbol('x'), Symbol('y')))
+(xor (sym z) (or (sym x) (sym y)))	z ^ (x | y)	Xor(Symbol('z'), Or(Symbol('x'), Symbol('y')))
+(xor (sym z) (and (sym x) (sym y)))	z ^ (x & y)	Xor(Symbol('z'), And(Symbol('x'), Symbol('y')))
+(and (implies (sym x) (sym y)) (sym z))	z & (Implies(x, y))	And(Symbol('z'), Implies(Symbol('x'), Symbol('y')))
+(or (equiv (sym x) (sym y)) (sym z))	z | (Equivalent(x, y))	Or(Symbol('z'), Equivalent(Symbol('x'), Symbol('y')))
+(and (ite (sym x) (sym y) (sym z)) (sym w))	w & ITE(x, y, z)	And(Symbol('w'), ITE(Symbol('x'), Symbol('y'), Symbol('z')))
+(not (implies (sym x) (sym y)))	~(Implies(x, y))	Not(Implies(Symbol('x'), Symbol('y')))
+(not (ite (sym x) (sym y) (sym z)))	~ITE(x, y, z)	Not(ITE(Symbol('x'), Symbol('y'), Symbol('z')))
+(implies (and (sym x) (sym y)) (sym z))	Implies(x & y, z)	Implies(And(Symbol('x'), Symbol('y')), Symbol('z'))
+(equiv (or (sym x) (sym y)) (and (sym z) (sym w)))	Equivalent(w & z, x | y)	Equivalent(And(Symbol('w'), Symbol('z')), Or(Symbol('x'), Symbol('y')))
+(ite (and (sym x) (sym y)) (or (sym z) (sym w)) (not (sym x)))	ITE(x & y, w | z, ~x)	ITE(And(Symbol('x'), Symbol('y')), Or(Symbol('w'), Symbol('z')), Not(Symbol('x')))
+(not (I))	~I	Not(I)
+(xor (I) (sym x))	I ^ x	Xor(I, Symbol('x'))
+(equiv (I) (sym x))	Equivalent(I, x)	Equivalent(I, Symbol('x'))
+(implies (sym x) (I))	Implies(x, I)	Implies(Symbol('x'), I)
+(implies (I) (sym x))	Implies(I, x)	Implies(I, Symbol('x'))
+(to-nnf (not (and (and (true) (sym x)) (or (sym x) (false)))))	~x	Not(Symbol('x'))
+(to-nnf (not (or (sym x) (sym y))))	~x & ~y	And(Not(Symbol('x')), Not(Symbol('y')))
+(to-nnf (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(to-nnf (equiv (sym x) (sym y)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(to-nnf (xor (sym x) (sym y)))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf (xor (sym x) (sym y) (sym z)))	(x | y | z) & (x | ~y | ~z) & (y | ~x | ~z) & (z | ~x | ~y)	And(Or(Symbol('x'), Symbol('y'), Symbol('z')), Or(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), Or(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf (ite (sym x) (sym y) (sym z)))	(x | z) & (y | ~x)	And(Or(Symbol('x'), Symbol('z')), Or(Symbol('y'), Not(Symbol('x'))))
+(to-nnf (xor (sym x) (not (sym x))))	True	true
+(to-nnf-dnf (xor (sym x) (sym y)))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(to-nnf-dnf (xor (sym x) (sym y) (sym z)))	(x & y & z) | (x & ~y & ~z) | (y & ~x & ~z) | (z & ~x & ~y)	Or(And(Symbol('x'), Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf-dnf (xor (sym x) (not (sym x))))	True	true
+(to-nnf-dnf (not (equiv (sym x) (sym y))))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf-cnf (xor (sym x) (sym y)))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf-cnf (xor (sym x) (sym y) (sym z)))	(x | y | z) & (x | ~y | ~z) & (y | ~x | ~z) & (z | ~x | ~y)	And(Or(Symbol('x'), Symbol('y'), Symbol('z')), Or(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), Or(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf-nosimp (not (or (sym x) (sym y))))	~x & ~y	And(Not(Symbol('x')), Not(Symbol('y')))
+(to-nnf-nosimp-dnf (xor (sym x) (sym y) (sym z)))	(x & y & z) | (x & ~y & ~z) | (y & ~x & ~z) | (z & ~x & ~y)	Or(And(Symbol('x'), Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(to-nnf-nosimp-cnf (xor (sym x) (sym y) (sym z)))	(x | y | z) & (x | ~y | ~z) & (y | ~x | ~z) & (z | ~x | ~y)	And(Or(Symbol('x'), Symbol('y'), Symbol('z')), Or(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), Or(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(to-cnf (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(to-dnf (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(to-cnf (equiv (sym x) (sym y)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(to-dnf (equiv (sym x) (sym y)))	(x & y) | (x & ~x) | (y & ~y) | (~x & ~y)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Not(Symbol('x'))), And(Symbol('y'), Not(Symbol('y'))), And(Not(Symbol('x')), Not(Symbol('y'))))
+(to-cnf (ite (sym x) (sym y) (sym z)))	(x | z) & (y | ~x)	And(Or(Symbol('x'), Symbol('z')), Or(Symbol('y'), Not(Symbol('x'))))
+(to-dnf (ite (sym x) (sym y) (sym z)))	(x & y) | (y & z) | (x & ~x) | (z & ~x)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('x'))), And(Symbol('z'), Not(Symbol('x'))))
+(to-cnf (xor (sym x) (sym y)))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(to-dnf (xor (sym x) (sym y)))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(to-cnf (or (sym x) (and (sym y) (sym z))))	(x | y) & (x | z)	And(Or(Symbol('x'), Symbol('y')), Or(Symbol('x'), Symbol('z')))
+(to-dnf (and (sym x) (or (sym y) (sym z))))	(x & y) | (x & z)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(to-cnf-simp (or (sym x) (and (sym y) (sym z))))	(x | y) & (x | z)	And(Or(Symbol('x'), Symbol('y')), Or(Symbol('x'), Symbol('z')))
+(to-dnf-simp (and (sym x) (or (sym y) (sym z))))	(x & y) | (x & z)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(to-anf (not (sym x)))	x ^ True	Xor(Symbol('x'), true)
+(to-anf (not (or (sym x) (sym y))))	x ^ y ^ True ^ (x & y)	Xor(Symbol('x'), Symbol('y'), true, And(Symbol('x'), Symbol('y')))
+(to-anf (and (sym x) (or (sym y) (sym z))))	(x & y) ^ (x & z) ^ (x & y & z)	Xor(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')), And(Symbol('x'), Symbol('y'), Symbol('z')))
+(to-anf (or (sym x) (and (sym y) (sym z))))	x ^ (y & z) ^ (x & y & z)	Xor(Symbol('x'), And(Symbol('y'), Symbol('z')), And(Symbol('x'), Symbol('y'), Symbol('z')))
+(to-anf (implies (sym x) (sym y)))	x ^ True ^ (x & y)	Xor(Symbol('x'), true, And(Symbol('x'), Symbol('y')))
+(to-anf (equiv (sym x) (sym y)))	x ^ y ^ True	Xor(Symbol('x'), Symbol('y'), true)
+(to-anf (xor (sym x) (sym y)))	x ^ y	Xor(Symbol('x'), Symbol('y'))
+(to-anf (xor (sym x) (sym y) (sym z)))	x ^ y ^ z	Xor(Symbol('x'), Symbol('y'), Symbol('z'))
+(to-anf (ite (sym x) (sym y) (sym z)))	z ^ (x & y) ^ (x & z)	Xor(Symbol('z'), And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(to-anf-shallow (and (sym x) (or (sym y) (sym z))))	x & (y | z)	And(Symbol('x'), Or(Symbol('y'), Symbol('z')))
+(to-anf-shallow (not (and (sym x) (sym y))))	True ^ (x & y)	Xor(true, And(Symbol('x'), Symbol('y')))
+(elim-impl (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(elim-impl-dnf (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(elim-impl-cnf (equiv (sym x) (sym y)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(distribute-and-over-or (or (sym x) (and (sym y) (sym z))))	(x | y) & (x | z)	And(Or(Symbol('x'), Symbol('y')), Or(Symbol('x'), Symbol('z')))
+(distribute-or-over-and (and (sym x) (or (sym y) (sym z))))	(x & y) | (x & z)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(distribute-xor-over-and (and (sym x) (xor (sym y) (sym z))))	(x & y) ^ (x & z)	Xor(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(distribute-and-over-or (and (or (sym x) (and (sym y) (sym z))) (sym w)))	w & (x | y) & (x | z)	And(Symbol('w'), Or(Symbol('x'), Symbol('y')), Or(Symbol('x'), Symbol('z')))
+(distribute-or-over-and (or (and (sym x) (or (sym y) (sym z))) (sym w)))	w | (x & y) | (x & z)	Or(Symbol('w'), And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(distribute-xor-over-and (xor (and (sym x) (xor (sym y) (sym z))) (sym w)))	w ^ (x & y) ^ (x & z)	Xor(Symbol('w'), And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')))
+(simplify-logic (or (and (not (sym x)) (not (sym y))) (and (and (not (sym x)) (not (sym y))) (sym z))))	~x & ~y	And(Not(Symbol('x')), Not(Symbol('y')))
+(simplify-logic (and (and (sym x) (sym y)) (and (sym x) (not (sym y)))))	False	false
+(simplify-logic (and (or (sym x) (sym y)) (or (sym x) (not (sym y)))))	x	Symbol('x')
+(simplify-logic-cnf (and (or (sym x) (sym y)) (or (sym x) (not (sym y)))))	x	Symbol('x')
+(simplify-logic-cnf (or (sym x) (sym y)))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic (and (sym x) (not (sym x))))	False	false
+(simplify-logic (or (sym x) (not (sym x))))	True	true
+(simplify-logic (xor (sym x) (sym y)))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(simplify-logic (equiv (sym x) (sym y)))	(x & y) | (~x & ~y)	Or(And(Symbol('x'), Symbol('y')), And(Not(Symbol('x')), Not(Symbol('y'))))
+(simplify-logic (implies (sym x) (sym y)))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(simplify-logic (ite (sym x) (sym y) (sym z)))	(x & y) | (z & ~x)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('z'), Not(Symbol('x'))))
+(simplify-logic-cnf (equiv (sym x) (sym y)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(simplify-logic-dnf (equiv (sym x) (sym y)))	(x & y) | (~x & ~y)	Or(And(Symbol('x'), Symbol('y')), And(Not(Symbol('x')), Not(Symbol('y'))))
+(simplify-logic-cnf (xor (sym x) (sym y)))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(simplify-logic-dnf (xor (sym x) (sym y)))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(simplify-logic (or (and (sym x) (sym y)) (and (not (sym x)) (sym y)) (and (sym x) (not (sym y)))))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic (or (and (sym x) (sym y)) (and (not (sym x)) (not (sym y)))))	(x & y) | (~x & ~y)	Or(And(Symbol('x'), Symbol('y')), And(Not(Symbol('x')), Not(Symbol('y'))))
+(simplify-logic-cnf (or (and (sym x) (sym y)) (and (not (sym x)) (not (sym y)))))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(simplify-logic-dnf (and (or (sym x) (sym y)) (or (not (sym x)) (not (sym y)))))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(simplify-logic-dc (or (sym x) (sym y)) (sym y))	x	Symbol('x')
+(simplify-logic-dc-cnf (or (sym x) (sym y)) (sym y))	x	Symbol('x')
+(simplify-logic-dc-dnf (or (sym x) (sym y)) (sym y))	x	Symbol('x')
+(simplify-logic-dc (or (and (sym x) (not (sym y))) (and (sym x) (sym y))) (or (and (sym x) (not (sym y))) (and (sym x) (sym y))))	False	false
+(simplify-logic (and (sym x) (or (sym y) (and (not (sym y)) (sym z)))))	x & (y | z)	And(Symbol('x'), Or(Symbol('y'), Symbol('z')))
+(simplify-logic (or (and (sym x) (sym y)) (and (not (sym x)) (sym z)) (and (sym y) (sym z))))	(x & y) | (z & ~x)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('z'), Not(Symbol('x'))))
+(simplify-logic (or (and (not (sym x)) (not (sym y)) (not (sym z))) (and (not (sym x)) (not (sym y)) (sym z))))	~x & ~y	And(Not(Symbol('x')), Not(Symbol('y')))
+(simplify-logic (xor (sym x) (sym y) (sym z)))	(x & y & z) | (x & ~y & ~z) | (y & ~x & ~z) | (z & ~x & ~y)	Or(And(Symbol('x'), Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(simplify-logic (or (implies (sym x) (sym y)) (equiv (sym x) (sym z))))	y | z | ~x	Or(Symbol('y'), Symbol('z'), Not(Symbol('x')))
+(simplify-logic-cnf (or (implies (sym x) (sym y)) (equiv (sym x) (sym z))))	y | z | ~x	Or(Symbol('y'), Symbol('z'), Not(Symbol('x')))
+(simplify-logic-dnf (or (implies (sym x) (sym y)) (equiv (sym x) (sym z))))	y | z | ~x	Or(Symbol('y'), Symbol('z'), Not(Symbol('x')))
+(simplify-logic-cnf (and (sym x) (sym y)))	x & y	And(Symbol('x'), Symbol('y'))
+(simplify-logic-dnf (or (sym x) (sym y)))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic-cnf (and (or (sym x) (sym y)) (sym z)))	z & (x | y)	And(Symbol('z'), Or(Symbol('x'), Symbol('y')))
+(simplify-logic (ite (sym x) (true) (sym y)))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic-cnf (ite (sym x) (true) (sym y)))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic-dnf (ite (sym x) (true) (sym y)))	x | y	Or(Symbol('x'), Symbol('y'))
+(simplify-logic (ite (sym x) (sym y) (false)))	x & y	And(Symbol('x'), Symbol('y'))
+(simplify-logic-cnf (ite (sym x) (sym y) (false)))	x & y	And(Symbol('x'), Symbol('y'))
+(simplify-logic-dnf (ite (sym x) (sym y) (false)))	x & y	And(Symbol('x'), Symbol('y'))
+(simplify-logic (ite (true) (sym x) (sym y)))	x	Symbol('x')
+(simplify-logic (ite (false) (sym x) (sym y)))	y	Symbol('y')
+(simplify-logic (ite (sym x) (true) (false)))	x	Symbol('x')
+(simplify-logic (ite (sym x) (false) (true)))	~x	Not(Symbol('x'))
+(simplify-logic (ite (sym x) (sym y) (sym y)))	y	Symbol('y')
+(or (sym y) (sym x) (sym y))	x | y	Or(Symbol('x'), Symbol('y'))
+(ite (or (sym w)) (nand (sym w) (sym w) (sym x)) (implies (sym w) (sym y)))	ITE(w, ~(w & x), Implies(w, y))	ITE(Symbol('w'), Not(And(Symbol('w'), Symbol('x'))), Implies(Symbol('w'), Symbol('y')))
+(to-nnf (ite (or (sym w)) (nand (sym w) (sym w) (sym x)) (implies (sym w) (sym y))))	~w | ~x	Or(Not(Symbol('w')), Not(Symbol('x')))
+(nor (nor (sym x)) (not (int 0)) (implies (sym x) (sym y)))	False	false
+(to-nnf-dnf (nor (nor (sym x)) (not (int 0)) (implies (sym x) (sym y))))	False	false
+(sym x)	x	Symbol('x')
+(to-nnf-cnf (sym x))	x	Symbol('x')
+(xnor (or (sym y) (sym z) (sym z)))	~(y | z)	Not(Or(Symbol('y'), Symbol('z')))
+(to-cnf (xnor (or (sym y) (sym z) (sym z))))	~y & ~z	And(Not(Symbol('y')), Not(Symbol('z')))
+(sym x)	x	Symbol('x')
+(to-dnf (sym x))	x	Symbol('x')
+(xnor (sym y))	~y	Not(Symbol('y'))
+(and (sym z) (int 1) (sym y))	y & z	And(Symbol('y'), Symbol('z'))
+(simplify-logic (and (sym z) (int 1) (sym y)))	y & z	And(Symbol('y'), Symbol('z'))
+(xor)	False	false
+(simplify-logic-cnf (xor))	False	false
+(nor (equiv (sym x) (int 1)) (and (int 0)))	~x	Not(Symbol('x'))
+(not (not (int 1)))	True	true
+(to-nnf (not (not (int 1))))	True	true
+(implies (sym y) (sym y))	True	true
+(to-nnf-dnf (implies (sym y) (sym y)))	True	true
+(nor (implies (sym x) (equiv (sym x) (sym y))) (xnor (sym z) (not (sym x))))	~((Implies(x, Equivalent(x, y))) | ~(z ^ ~x))	Not(Or(Implies(Symbol('x'), Equivalent(Symbol('x'), Symbol('y'))), Not(Xor(Symbol('z'), Not(Symbol('x'))))))
+(to-nnf-cnf (nor (implies (sym x) (equiv (sym x) (sym y))) (xnor (sym z) (not (sym x)))))	x & (x | y) & (x | ~z) & (z | ~x) & (~x | ~y)	And(Symbol('x'), Or(Symbol('x'), Symbol('y')), Or(Symbol('x'), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x'))), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(sym z)	z	Symbol('z')
+(to-cnf (sym z))	z	Symbol('z')
+(ite (sym w) (sym w) (sym y))	ITE(w, w, y)	ITE(Symbol('w'), Symbol('w'), Symbol('y'))
+(to-dnf (ite (sym w) (sym w) (sym y)))	w | (w & y) | (w & ~w) | (y & ~w)	Or(Symbol('w'), And(Symbol('w'), Symbol('y')), And(Symbol('w'), Not(Symbol('w'))), And(Symbol('y'), Not(Symbol('w'))))
+(xnor (sym x) (sym y) (sym z))	~(x ^ y ^ z)	Not(Xor(Symbol('x'), Symbol('y'), Symbol('z')))
+(xnor (sym x) (sym x))	True	true
+(simplify-logic (xnor (sym x) (sym x)))	True	true
+(false)	False	false
+(xor (sym z))	z	Symbol('z')
+(or (equiv (true) (sym z)) (nor (sym y) (sym y)) (true))	True	true
+(to-nnf (or (equiv (true) (sym z)) (nor (sym y) (sym y)) (true)))	True	true
+(sym y)	y	Symbol('y')
+(to-nnf-dnf (sym y))	y	Symbol('y')
+(sym x)	x	Symbol('x')
+(to-nnf-cnf (sym x))	x	Symbol('x')
+(sym x)	x	Symbol('x')
+(to-cnf (sym x))	x	Symbol('x')
+(nor (sym x) (sym x))	~x	Not(Symbol('x'))
+(to-dnf (nor (sym x) (sym x)))	~x	Not(Symbol('x'))
+(xnor (sym z) (sym y) (sym x))	~(x ^ y ^ z)	Not(Xor(Symbol('x'), Symbol('y'), Symbol('z')))
+(to-anf (xnor (sym z) (sym y) (sym x)))	x ^ y ^ z ^ True	Xor(Symbol('x'), Symbol('y'), Symbol('z'), true)
+(sym x)	x	Symbol('x')
+(sym y)	y	Symbol('y')
+(simplify-logic-cnf (sym y))	y	Symbol('y')
+(and)	True	true
+(xor (implies (sym x) (sym y)))	Implies(x, y)	Implies(Symbol('x'), Symbol('y'))
+(to-nnf (xor (implies (sym x) (sym y))))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(sym y)	y	Symbol('y')
+(to-nnf-dnf (sym y))	y	Symbol('y')
+(nand (not (nor (sym y) (sym y) (false))) (and (not (sym x)) (nor (sym x)) (implies (sym y) (sym x))))	~(y & ~x & (Implies(y, x)))	Not(And(Symbol('y'), Not(Symbol('x')), Implies(Symbol('y'), Symbol('x'))))
+(to-nnf-cnf (nand (not (nor (sym y) (sym y) (false))) (and (not (sym x)) (nor (sym x)) (implies (sym y) (sym x)))))	x | ~y | (y & ~x)	Or(Symbol('x'), Not(Symbol('y')), And(Symbol('y'), Not(Symbol('x'))))
+(equiv (nor (xnor (false)) (nor (sym y) (sym x))) (sym y))	~y	Not(Symbol('y'))
+(to-cnf (equiv (nor (xnor (false)) (nor (sym y) (sym x))) (sym y)))	~y	Not(Symbol('y'))
+(sym y)	y	Symbol('y')
+(to-dnf (sym y))	y	Symbol('y')
+(equiv (equiv (sym x) (sym x)) (sym x))	x	Symbol('x')
+(to-anf (equiv (equiv (sym x) (sym x)) (sym x)))	x	Symbol('x')
+(not (sym y))	~y	Not(Symbol('y'))
+(simplify-logic (not (sym y)))	~y	Not(Symbol('y'))
+(xnor (nand (sym x) (int 0)) (and (false) (sym w)))	False	false
+(xor (xor (sym x) (sym x) (sym x)) (sym y))	x ^ y	Xor(Symbol('x'), Symbol('y'))
+(xnor (false) (sym y))	~y	Not(Symbol('y'))
+(to-nnf (xnor (false) (sym y)))	~y	Not(Symbol('y'))
+(and (nor (sym z)) (sym y) (nor (sym y) (sym y)))	y & ~y & ~z	And(Symbol('y'), Not(Symbol('y')), Not(Symbol('z')))
+(to-nnf-dnf (and (nor (sym z)) (sym y) (nor (sym y) (sym y))))	False	false
+(equiv (or))	True	true
+(to-nnf-cnf (equiv (or)))	True	true
+(sym y)	y	Symbol('y')
+(to-cnf (sym y))	y	Symbol('y')
+(xor (sym x) (and (nor (sym y) (sym z)) (xnor (sym x) (sym x) (int 0))) (int 0))	x ^ ~(y | z)	Xor(Symbol('x'), Not(Or(Symbol('y'), Symbol('z'))))
+(to-dnf (xor (sym x) (and (nor (sym y) (sym z)) (xnor (sym x) (sym x) (int 0))) (int 0)))	(x & y) | (x & z) | (~x & ~y & ~z)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')), And(Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z'))))
+(sym z)	z	Symbol('z')
+(to-anf (sym z))	z	Symbol('z')
+(and (sym z) (nand (sym y) (false)))	z	Symbol('z')
+(nor (not (sym y)) (nand (sym x) (sym y)))	~(~y | ~(x & y))	Not(Or(Not(Symbol('y')), Not(And(Symbol('x'), Symbol('y')))))
+(simplify-logic-cnf (nor (not (sym y)) (nand (sym x) (sym y))))	x & y	And(Symbol('x'), Symbol('y'))
+(nand (sym y))	~y	Not(Symbol('y'))
+(sym y)	y	Symbol('y')
+(to-nnf (sym y))	y	Symbol('y')
+(xnor (equiv (xnor (sym y) (sym z) (sym y)) (sym y)))	~(Equivalent(y, ~z))	Not(Equivalent(Symbol('y'), Not(Symbol('z'))))
+(to-nnf-dnf (xnor (equiv (xnor (sym y) (sym z) (sym y)) (sym y))))	(y | ~z) & (z | ~y)	And(Or(Symbol('y'), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('y'))))
+(xnor (sym z) (sym x))	~(x ^ z)	Not(Xor(Symbol('x'), Symbol('z')))
+(to-nnf-cnf (xnor (sym z) (sym x)))	(x | ~z) & (z | ~x)	And(Or(Symbol('x'), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x'))))
+(not (equiv (implies (sym z) (sym y)) (not (int 1))))	Implies(z, y)	Implies(Symbol('z'), Symbol('y'))
+(to-cnf (not (equiv (implies (sym z) (sym y)) (not (int 1)))))	y | ~z	Or(Symbol('y'), Not(Symbol('z')))
+(and (nand (or (sym x)) (xor (sym y) (sym y)) (xor)) (equiv (or (sym z))))	True	true
+(to-dnf (and (nand (or (sym x)) (xor (sym y) (sym y)) (xor)) (equiv (or (sym z)))))	True	true
+(sym x)	x	Symbol('x')
+(to-anf (sym x))	x	Symbol('x')
+(and (equiv) (equiv (sym z) (true)) (equiv (sym z)))	z	Symbol('z')
+(simplify-logic (and (equiv) (equiv (sym z) (true)) (equiv (sym z))))	z	Symbol('z')
+(xor (sym x) (sym x))	False	false
+(simplify-logic-cnf (xor (sym x) (sym x)))	False	false
+(sym x)	x	Symbol('x')
+(ite (implies (sym x) (sym z)) (and (sym x)) (nor (sym y) (sym x)))	ITE(Implies(x, z), x, ~(x | y))	ITE(Implies(Symbol('x'), Symbol('z')), Symbol('x'), Not(Or(Symbol('x'), Symbol('y'))))
+(to-nnf (ite (implies (sym x) (sym z)) (and (sym x)) (nor (sym y) (sym x))))	(x | (x & ~z)) & (z | ~x | (~x & ~y))	And(Or(Symbol('x'), And(Symbol('x'), Not(Symbol('z')))), Or(Symbol('z'), Not(Symbol('x')), And(Not(Symbol('x')), Not(Symbol('y')))))
+(nand (xor (true) (sym y)))	y	Symbol('y')
+(to-nnf-dnf (nand (xor (true) (sym y))))	y	Symbol('y')
+(sym x)	x	Symbol('x')
+(to-nnf-cnf (sym x))	x	Symbol('x')
+(nand (sym x))	~x	Not(Symbol('x'))
+(to-cnf (nand (sym x)))	~x	Not(Symbol('x'))
+(int 0)	0	Integer(0)
+(to-dnf (int 0))	0	Integer(0)
+(equiv (sym x) (sym z))	Equivalent(x, z)	Equivalent(Symbol('x'), Symbol('z'))
+(to-anf (equiv (sym x) (sym z)))	x ^ z ^ True	Xor(Symbol('x'), Symbol('z'), true)
+(and (xnor (sym y) (sym y)) (not (sym y)))	~y	Not(Symbol('y'))
+(simplify-logic (and (xnor (sym y) (sym y)) (not (sym y))))	~y	Not(Symbol('y'))
+(int 0)	0	Integer(0)
+(simplify-logic-cnf (int 0))	0	Integer(0)
+(true)	True	true
+(or (or (sym y)))	y	Symbol('y')
+(to-nnf (or (or (sym y))))	y	Symbol('y')
+(sym z)	z	Symbol('z')
+(to-nnf-dnf (sym z))	z	Symbol('z')
+(or (or (sym x) (sym z)) (xor (sym x) (sym y)))	x | z | (x ^ y)	Or(Symbol('x'), Symbol('z'), Xor(Symbol('x'), Symbol('y')))
+(to-nnf-cnf (or (or (sym x) (sym z)) (xor (sym x) (sym y))))	x | z | ((x | y) & (~x | ~y))	Or(Symbol('x'), Symbol('z'), And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y')))))
+(or (not (sym y)) (int 0) (sym z))	z | ~y	Or(Symbol('z'), Not(Symbol('y')))
+(to-cnf (or (not (sym y)) (int 0) (sym z)))	z | ~y	Or(Symbol('z'), Not(Symbol('y')))
+(sym x)	x	Symbol('x')
+(to-dnf (sym x))	x	Symbol('x')
+(nand (not (sym x)) (false) (sym y))	True	true
+(to-anf (nand (not (sym x)) (false) (sym y)))	True	true
+(equiv (sym z) (sym x) (sym z))	Equivalent(x, z)	Equivalent(Symbol('x'), Symbol('z'))
+(simplify-logic (equiv (sym z) (sym x) (sym z)))	(x & z) | (~x & ~z)	Or(And(Symbol('x'), Symbol('z')), And(Not(Symbol('x')), Not(Symbol('z'))))
+(sym y)	y	Symbol('y')
+(sym x)	x	Symbol('x')
+(implies (nand (or (sym x) (sym x) (sym z)) (not (sym y))) (sym z))	Implies(~(~y & (x | z)), z)	Implies(Not(And(Not(Symbol('y')), Or(Symbol('x'), Symbol('z')))), Symbol('z'))
+(to-nnf (implies (nand (or (sym x) (sym x) (sym z)) (not (sym y))) (sym z)))	z | (~y & (x | z))	Or(Symbol('z'), And(Not(Symbol('y')), Or(Symbol('x'), Symbol('z'))))
+(sym z)	z	Symbol('z')
+(to-nnf-dnf (sym z))	z	Symbol('z')
+(xor)	False	false
+(to-nnf-cnf (xor))	False	false
+(and (sym y))	y	Symbol('y')
+(to-cnf (and (sym y)))	y	Symbol('y')
+(implies (xor (sym y) (sym y)) (sym y))	True	true
+(to-dnf (implies (xor (sym y) (sym y)) (sym y)))	True	true
+(not (sym x))	~x	Not(Symbol('x'))
+(to-anf (not (sym x)))	x ^ True	Xor(Symbol('x'), true)
+(sym x)	x	Symbol('x')
+(simplify-logic (sym x))	x	Symbol('x')
+(sym y)	y	Symbol('y')
+(sym y)	y	Symbol('y')
+(or (sym y) (sym y))	y	Symbol('y')
+(to-nnf (or (sym y) (sym y)))	y	Symbol('y')
+(or (sym z) (xnor (sym z) (sym y)) (sym x))	x | z | ~(y ^ z)	Or(Symbol('x'), Symbol('z'), Not(Xor(Symbol('y'), Symbol('z'))))
+(to-nnf-dnf (or (sym z) (xnor (sym z) (sym y)) (sym x)))	x | z | (y & z) | (~y & ~z)	Or(Symbol('x'), Symbol('z'), And(Symbol('y'), Symbol('z')), And(Not(Symbol('y')), Not(Symbol('z'))))
+(xnor (equiv (sym x) (sym w)) (equiv (sym w)) (xnor (int 0) (sym z)))	~z ^ (Equivalent(w, x))	Xor(Not(Symbol('z')), Equivalent(Symbol('w'), Symbol('x')))
+(to-nnf-cnf (xnor (equiv (sym x) (sym w)) (equiv (sym w)) (xnor (int 0) (sym z))))	(z | ((w | x) & (~w | ~x))) & (~z | ((w | ~x) & (x | ~w)))	And(Or(Symbol('z'), And(Or(Symbol('w'), Symbol('x')), Or(Not(Symbol('w')), Not(Symbol('x'))))), Or(Not(Symbol('z')), And(Or(Symbol('w'), Not(Symbol('x'))), Or(Symbol('x'), Not(Symbol('w'))))))
+(or (int 1))	True	true
+(to-cnf (or (int 1)))	True	true
+(nor (equiv (xor (sym y))))	False	false
+(to-dnf (nor (equiv (xor (sym y)))))	False	false
+(implies (nand (sym z) (sym y)) (sym x))	Implies(~(y & z), x)	Implies(Not(And(Symbol('y'), Symbol('z'))), Symbol('x'))
+(equiv (sym x) (sym x) (sym y))	Equivalent(x, y)	Equivalent(Symbol('x'), Symbol('y'))
+(not (sym y))	~y	Not(Symbol('y'))
+(simplify-logic-cnf (not (sym y)))	~y	Not(Symbol('y'))
+(sym y)	y	Symbol('y')
+(xor (nor (implies (sym x) (sym z)) (sym y) (sym y)) (implies (sym x) (nor (sym z))))	(Implies(x, ~z)) ^ ~(y | (Implies(x, z)))	Xor(Implies(Symbol('x'), Not(Symbol('z'))), Not(Or(Symbol('y'), Implies(Symbol('x'), Symbol('z')))))
+(to-nnf (xor (nor (implies (sym x) (sym z)) (sym y) (sym y)) (implies (sym x) (nor (sym z)))))	(y | z | ~x | (x & z)) & (~x | ~z | (x & ~y & ~z))	And(Or(Symbol('y'), Symbol('z'), Not(Symbol('x')), And(Symbol('x'), Symbol('z'))), Or(Not(Symbol('x')), Not(Symbol('z')), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z')))))
+(xnor (sym z))	~z	Not(Symbol('z'))
+(to-nnf-dnf (xnor (sym z)))	~z	Not(Symbol('z'))
+(xnor (sym y) (sym x) (sym x))	~y	Not(Symbol('y'))
+(to-nnf-cnf (xnor (sym y) (sym x) (sym x)))	~y	Not(Symbol('y'))
+(ite (sym x) (sym x) (equiv))	ITE(x, x, True)	ITE(Symbol('x'), Symbol('x'), true)
+(to-cnf (ite (sym x) (sym x) (equiv)))	x | ~x	Or(Symbol('x'), Not(Symbol('x')))
+(sym y)	y	Symbol('y')
+(to-dnf (sym y))	y	Symbol('y')
+(equiv (ite (sym y) (ite (sym y) (sym y) (sym x)) (ite (sym y) (sym x) (sym y))))	True	true
+(to-anf (equiv (ite (sym y) (ite (sym y) (sym y) (sym x)) (ite (sym y) (sym x) (sym y)))))	True	true
+(equiv (equiv (true) (sym z)))	True	true
+(equiv (sym w) (sym z))	Equivalent(w, z)	Equivalent(Symbol('w'), Symbol('z'))
+(not (sym x))	~x	Not(Symbol('x'))
+(sym w)	w	Symbol('w')
+(to-nnf (sym w))	w	Symbol('w')
+(sym w)	w	Symbol('w')
+(to-nnf-dnf (sym w))	w	Symbol('w')
+(implies (nor (sym x) (sym x) (sym x)) (implies (false) (sym y)))	True	true
+(to-nnf-cnf (implies (nor (sym x) (sym x) (sym x)) (implies (false) (sym y))))	True	true
+(and (ite (sym x) (sym x) (int 1)))	ITE(x, x, True)	ITE(Symbol('x'), Symbol('x'), true)
+(to-cnf (and (ite (sym x) (sym x) (int 1))))	x | ~x	Or(Symbol('x'), Not(Symbol('x')))
+(sym z)	z	Symbol('z')
+(to-dnf (sym z))	z	Symbol('z')
+(implies (sym z) (sym z))	True	true
+(to-anf (implies (sym z) (sym z)))	True	true
+(nor (equiv (sym y)))	False	false
+(simplify-logic (nor (equiv (sym y))))	False	false
+(ite (sym x) (nand (sym y) (sym x) (sym y)) (ite (sym x) (sym x) (sym x)))	ITE(x, ~(x & y), x)	ITE(Symbol('x'), Not(And(Symbol('x'), Symbol('y'))), Symbol('x'))
+(simplify-logic-cnf (ite (sym x) (nand (sym y) (sym x) (sym y)) (ite (sym x) (sym x) (sym x))))	x & ~y	And(Symbol('x'), Not(Symbol('y')))
+(xnor (sym w))	~w	Not(Symbol('w'))
+(ite (true) (sym x) (sym x))	x	Symbol('x')
+(to-nnf (ite (true) (sym x) (sym x)))	x	Symbol('x')
+(xnor (not (sym y)) (sym y))	~(y ^ ~y)	Not(Xor(Symbol('y'), Not(Symbol('y'))))
+(to-nnf-dnf (xnor (not (sym y)) (sym y)))	False	false
+(nor (equiv (nand (sym z) (sym y)) (xnor (sym y)) (ite (sym y) (sym y) (sym z))) (nor (implies (sym z) (sym x)) (ite (true) (sym y) (sym x))))	~(~(y | (Implies(z, x))) | (Equivalent(~y, ITE(y, y, z), ~(y & z))))	Not(Or(Not(Or(Symbol('y'), Implies(Symbol('z'), Symbol('x')))), Equivalent(Not(Symbol('y')), ITE(Symbol('y'), Symbol('y'), Symbol('z')), Not(And(Symbol('y'), Symbol('z'))))))
+(to-nnf-cnf (nor (equiv (nand (sym z) (sym y)) (xnor (sym y)) (ite (sym y) (sym y) (sym z))) (nor (implies (sym z) (sym x)) (ite (true) (sym y) (sym x)))))	(x | y | ~z) & (y | (y & z) | (~y & (y | ~z)))	And(Or(Symbol('x'), Symbol('y'), Not(Symbol('z'))), Or(Symbol('y'), And(Symbol('y'), Symbol('z')), And(Not(Symbol('y')), Or(Symbol('y'), Not(Symbol('z'))))))
+(implies (int 1) (sym x))	x	Symbol('x')
+(to-cnf (implies (int 1) (sym x)))	x	Symbol('x')
+(sym z)	z	Symbol('z')
+(to-dnf (sym z))	z	Symbol('z')
+(equiv (sym z) (implies (sym x) (sym x)))	z	Symbol('z')
+(to-anf (equiv (sym z) (implies (sym x) (sym x))))	z	Symbol('z')
+(implies (nor (sym x) (sym z)) (nand (sym w) (sym w)))	Implies(~(x | z), ~w)	Implies(Not(Or(Symbol('x'), Symbol('z'))), Not(Symbol('w')))
+(and (sym x))	x	Symbol('x')
+(simplify-logic-cnf (and (sym x)))	x	Symbol('x')
+(not (sym z))	~z	Not(Symbol('z'))
+(and (sym z) (sym w) (sym x))	w & x & z	And(Symbol('w'), Symbol('x'), Symbol('z'))
+(to-nnf (and (sym z) (sym w) (sym x)))	w & x & z	And(Symbol('w'), Symbol('x'), Symbol('z'))
+(not (int 1))	False	false
+(to-nnf-dnf (not (int 1)))	False	false
+(xor (sym w) (or (sym w) (equiv (sym w) (sym y)) (not (sym z))))	w ^ (w | ~z | (Equivalent(w, y)))	Xor(Symbol('w'), Or(Symbol('w'), Not(Symbol('z')), Equivalent(Symbol('w'), Symbol('y'))))
+(to-nnf-cnf (xor (sym w) (or (sym w) (equiv (sym w) (sym y)) (not (sym z)))))	(w | ~z | ((w | ~y) & (y | ~w))) & (~w | (z & ~w & (w | y) & (~w | ~y)))	And(Or(Symbol('w'), Not(Symbol('z')), And(Or(Symbol('w'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('w'))))), Or(Not(Symbol('w')), And(Symbol('z'), Not(Symbol('w')), Or(Symbol('w'), Symbol('y')), Or(Not(Symbol('w')), Not(Symbol('y'))))))
+(nor (or (sym z) (sym y) (sym x)) (or (xor (sym z) (sym y) (sym x)) (sym y)))	~(x | y | z | (x ^ y ^ z))	Not(Or(Symbol('x'), Symbol('y'), Symbol('z'), Xor(Symbol('x'), Symbol('y'), Symbol('z'))))
+(to-cnf (nor (or (sym z) (sym y) (sym x)) (or (xor (sym z) (sym y) (sym x)) (sym y))))	~x & ~y & ~z & (x | y | ~z) & (x | z | ~y) & (y | z | ~x) & (~x | ~y | ~z)	And(Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z')), Or(Symbol('x'), Symbol('y'), Not(Symbol('z'))), Or(Symbol('x'), Symbol('z'), Not(Symbol('y'))), Or(Symbol('y'), Symbol('z'), Not(Symbol('x'))), Or(Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z'))))
+(not (and (sym x)))	~x	Not(Symbol('x'))
+(to-dnf (not (and (sym x))))	~x	Not(Symbol('x'))
+(sym x)	x	Symbol('x')
+(to-anf (sym x))	x	Symbol('x')
+(xnor (not (sym x)) (sym y) (ite (not (sym y)) (nor (sym x)) (ite (sym y) (int 1) (false))))	~(y ^ ~x ^ ITE(~y, ~x, y))	Not(Xor(Symbol('y'), Not(Symbol('x')), ITE(Not(Symbol('y')), Not(Symbol('x')), Symbol('y'))))
+(simplify-logic (xnor (not (sym x)) (sym y) (ite (not (sym y)) (nor (sym x)) (ite (sym y) (int 1) (false)))))	x | ~y	Or(Symbol('x'), Not(Symbol('y')))
+(ite (sym w) (nor (sym z) (sym y)) (false))	ITE(w, ~(y | z), False)	ITE(Symbol('w'), Not(Or(Symbol('y'), Symbol('z'))), false)
+(nand (sym y) (sym x) (sym x))	~(x & y)	Not(And(Symbol('x'), Symbol('y')))
+(nor (not (sym x)))	x	Symbol('x')
+(to-nnf (nor (not (sym x))))	x	Symbol('x')
+(and)	True	true
+(to-nnf-dnf (and))	True	true
+(xnor (implies (not (sym y)) (equiv (sym y) (sym y))) (or (nor (sym y) (sym y)) (sym x)))	x | ~y	Or(Symbol('x'), Not(Symbol('y')))
+(to-nnf-cnf (xnor (implies (not (sym y)) (equiv (sym y) (sym y))) (or (nor (sym y) (sym y)) (sym x))))	x | ~y	Or(Symbol('x'), Not(Symbol('y')))
+(sym x)	x	Symbol('x')
+(to-cnf (sym x))	x	Symbol('x')
+(sym z)	z	Symbol('z')
+(to-dnf (sym z))	z	Symbol('z')
+(implies (sym z) (implies (ite (sym x) (sym x) (sym x)) (equiv)))	True	true
+(to-anf (implies (sym z) (implies (ite (sym x) (sym x) (sym x)) (equiv))))	True	true
+(ite (sym x) (not (sym x)) (implies (sym x) (sym y)))	ITE(x, ~x, Implies(x, y))	ITE(Symbol('x'), Not(Symbol('x')), Implies(Symbol('x'), Symbol('y')))
+(simplify-logic (ite (sym x) (not (sym x)) (implies (sym x) (sym y))))	~x	Not(Symbol('x'))
+(int 1)	1	Integer(1)
+(not (implies (int 1) (sym y)))	~y	Not(Symbol('y'))
+(implies (sym z) (ite (sym x) (equiv (sym y) (sym y)) (nand (sym x))))	Implies(z, ITE(x, True, ~x))	Implies(Symbol('z'), ITE(Symbol('x'), true, Not(Symbol('x'))))
+(to-nnf (implies (sym z) (ite (sym x) (equiv (sym y) (sym y)) (nand (sym x)))))	True	true
+(equiv (sym z) (sym z))	True	true
+(to-nnf-dnf (equiv (sym z) (sym z)))	True	true
+(or (sym z) (nand (xor (sym x) (sym x))) (nand (sym y) (implies (sym z) (sym y)) (ite (sym x) (int 0) (sym z))))	True	true
+(to-nnf-cnf (or (sym z) (nand (xor (sym x) (sym x))) (nand (sym y) (implies (sym z) (sym y)) (ite (sym x) (int 0) (sym z)))))	True	true
+(equiv)	True	true
+(to-cnf (equiv))	True	true
+(false)	False	false
+(to-dnf (false))	False	false
+(or (implies (sym x) (sym x)) (nand (sym z) (sym x)))	True	true
+(to-anf (or (implies (sym x) (sym x)) (nand (sym z) (sym x))))	True	true
+(nand (nor (sym x) (sym y)) (sym x))	~(x & ~(x | y))	Not(And(Symbol('x'), Not(Or(Symbol('x'), Symbol('y')))))
+(simplify-logic (nand (nor (sym x) (sym y)) (sym x)))	True	true
+(implies (xnor (sym w)) (equiv (sym z) (sym y)))	Implies(~w, Equivalent(y, z))	Implies(Not(Symbol('w')), Equivalent(Symbol('y'), Symbol('z')))
+(not (nor (sym x) (sym z)))	x | z	Or(Symbol('x'), Symbol('z'))
+(implies (not (sym y)) (and (sym y) (int 0) (sym x)))	y	Symbol('y')
+(to-nnf (implies (not (sym y)) (and (sym y) (int 0) (sym x))))	y	Symbol('y')
+(equiv (not (sym y)) (sym z))	Equivalent(z, ~y)	Equivalent(Symbol('z'), Not(Symbol('y')))
+(to-nnf-dnf (equiv (not (sym y)) (sym z)))	(y | z) & (~y | ~z)	And(Or(Symbol('y'), Symbol('z')), Or(Not(Symbol('y')), Not(Symbol('z'))))
+(equiv (implies (nor (sym x) (sym z)) (sym z)))	True	true
+(to-nnf-cnf (equiv (implies (nor (sym x) (sym z)) (sym z))))	True	true
+(xnor (xnor (sym z) (ite (sym y) (sym x) (false))) (int 1))	~(z ^ ITE(y, x, False))	Not(Xor(Symbol('z'), ITE(Symbol('y'), Symbol('x'), false)))
+(to-cnf (xnor (xnor (sym z) (ite (sym y) (sym x) (false))) (int 1)))	(y | ~z) & (x | ~y | ~z) & (z | ~x | ~y)	And(Or(Symbol('y'), Not(Symbol('z'))), Or(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))
+(xnor (false) (xor (and (sym y) (sym z) (sym z))))	~(y & z)	Not(And(Symbol('y'), Symbol('z')))
+(to-dnf (xnor (false) (xor (and (sym y) (sym z) (sym z)))))	~y | ~z	Or(Not(Symbol('y')), Not(Symbol('z')))
+(equiv)	True	true
+(nor (sym x) (not (sym z)))	~(x | ~z)	Not(Or(Symbol('x'), Not(Symbol('z'))))
+(simplify-logic (nor (sym x) (not (sym z))))	z & ~x	And(Symbol('z'), Not(Symbol('x')))
+(sym x)	x	Symbol('x')
+(simplify-logic-cnf (sym x))	x	Symbol('x')
+(nand (not (implies (sym x) (sym y))) (nand (nor (sym x) (sym x))) (equiv (ite (sym y) (sym y) (sym x)) (and (sym x))))	~(x & ~(Implies(x, y)) & (Equivalent(x, ITE(y, y, x))))	Not(And(Symbol('x'), Not(Implies(Symbol('x'), Symbol('y'))), Equivalent(Symbol('x'), ITE(Symbol('y'), Symbol('y'), Symbol('x')))))
+(xor (equiv (sym x) (sym x)))	True	true
+(to-nnf (xor (equiv (sym x) (sym x))))	True	true
+(nand (or (sym x)) (implies (sym x) (sym z)) (nand (sym y) (sym z)))	~(x & (Implies(x, z)) & ~(y & z))	Not(And(Symbol('x'), Implies(Symbol('x'), Symbol('z')), Not(And(Symbol('y'), Symbol('z')))))
+(to-nnf-dnf (nand (or (sym x)) (implies (sym x) (sym z)) (nand (sym y) (sym z))))	~x | (y & z) | (x & ~z)	Or(Not(Symbol('x')), And(Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('z'))))
+(int 1)	1	Integer(1)
+(to-nnf-cnf (int 1))	1	Integer(1)
+(nor (not (sym y)))	y	Symbol('y')
+(to-cnf (nor (not (sym y))))	y	Symbol('y')
+(implies (sym y) (false))	~y	Not(Symbol('y'))
+(to-dnf (implies (sym y) (false)))	~y	Not(Symbol('y'))
+(implies (sym z) (sym y))	Implies(z, y)	Implies(Symbol('z'), Symbol('y'))
+(to-anf (implies (sym z) (sym y)))	z ^ True ^ (y & z)	Xor(Symbol('z'), true, And(Symbol('y'), Symbol('z')))
+(or (nand (int 0) (sym x) (sym y)) (sym y) (sym y))	True	true
+(simplify-logic (or (nand (int 0) (sym x) (sym y)) (sym y) (sym y)))	True	true
+(sym z)	z	Symbol('z')
+(simplify-logic-cnf (sym z))	z	Symbol('z')
+(and (sym y))	y	Symbol('y')
+(ite (sym x) (xor (sym x) (sym z)) (ite (sym z) (sym z) (sym x)))	ITE(x, x ^ z, ITE(z, z, x))	ITE(Symbol('x'), Xor(Symbol('x'), Symbol('z')), ITE(Symbol('z'), Symbol('z'), Symbol('x')))
+(to-nnf (ite (sym x) (xor (sym x) (sym z)) (ite (sym z) (sym z) (sym x))))	(x | z) & (~x | ((x | z) & (~x | ~z)))	And(Or(Symbol('x'), Symbol('z')), Or(Not(Symbol('x')), And(Or(Symbol('x'), Symbol('z')), Or(Not(Symbol('x')), Not(Symbol('z'))))))
+(nor (xnor (false) (sym y)) (int 0))	y	Symbol('y')
+(to-nnf-dnf (nor (xnor (false) (sym y)) (int 0)))	y	Symbol('y')
+(sym z)	z	Symbol('z')
+(to-nnf-cnf (sym z))	z	Symbol('z')
+(not (sym x))	~x	Not(Symbol('x'))
+(to-cnf (not (sym x)))	~x	Not(Symbol('x'))
+(xnor (nor (sym z) (sym x)) (or (sym z) (sym w) (sym w)))	~((w | z) ^ ~(x | z))	Not(Xor(Or(Symbol('w'), Symbol('z')), Not(Or(Symbol('x'), Symbol('z')))))
+(to-dnf (xnor (nor (sym z) (sym x)) (or (sym z) (sym w) (sym w))))	(w & ~x & ~z) | (x & ~w & ~z) | (z & ~w & ~z) | (z & ~x & ~z)	Or(And(Symbol('w'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('x'), Not(Symbol('w')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('w')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('x')), Not(Symbol('z'))))
+(xor (nor (implies (sym x) (sym z)) (sym y)) (xor (sym z)))	z ^ ~(y | (Implies(x, z)))	Xor(Symbol('z'), Not(Or(Symbol('y'), Implies(Symbol('x'), Symbol('z')))))
+(to-anf (xor (nor (implies (sym x) (sym z)) (sym y)) (xor (sym z))))	x ^ z ^ (x & y) ^ (x & z) ^ (x & y & z)	Xor(Symbol('x'), Symbol('z'), And(Symbol('x'), Symbol('y')), And(Symbol('x'), Symbol('z')), And(Symbol('x'), Symbol('y'), Symbol('z')))
+(and (false))	False	false
+(simplify-logic (and (false)))	False	false
+(xnor (implies (sym z) (sym z)) (ite (nand (sym y) (sym y) (sym z)) (nor (sym x)) (sym z)))	ITE(~(y & z), ~x, z)	ITE(Not(And(Symbol('y'), Symbol('z'))), Not(Symbol('x')), Symbol('z'))
+(sym y)	y	Symbol('y')
+(int 1)	1	Integer(1)
+(to-nnf (int 1))	1	Integer(1)
+(sym x)	x	Symbol('x')
+(to-nnf-dnf (sym x))	x	Symbol('x')
+(nand (sym w))	~w	Not(Symbol('w'))
+(to-nnf-cnf (nand (sym w)))	~w	Not(Symbol('w'))
+(nor (nor (true) (sym z) (sym x)) (sym y) (and))	False	false
+(to-cnf (nor (nor (true) (sym z) (sym x)) (sym y) (and)))	False	false
+(xnor (xor (sym y) (sym x) (int 0)) (nand (sym x)))	~(x ^ y ^ ~x)	Not(Xor(Symbol('x'), Symbol('y'), Not(Symbol('x'))))
+(to-dnf (xnor (xor (sym y) (sym x) (int 0)) (nand (sym x))))	(x & y) | (y & ~x) | (x & ~x & ~y)	Or(And(Symbol('x'), Symbol('y')), And(Symbol('y'), Not(Symbol('x'))), And(Symbol('x'), Not(Symbol('x')), Not(Symbol('y'))))
+(equiv (sym z) (sym y))	Equivalent(y, z)	Equivalent(Symbol('y'), Symbol('z'))
+(and (sym x) (sym x))	x	Symbol('x')
+(simplify-logic (and (sym x) (sym x)))	x	Symbol('x')
+(xnor (not (int 1)) (sym x) (sym y))	~(x ^ y)	Not(Xor(Symbol('x'), Symbol('y')))
+(simplify-logic-cnf (xnor (not (int 1)) (sym x) (sym y)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(equiv (nor (sym x)) (sym z))	Equivalent(z, ~x)	Equivalent(Symbol('z'), Not(Symbol('x')))
+(and (true) (sym y))	y	Symbol('y')
+(to-nnf (and (true) (sym y)))	y	Symbol('y')
+(nor (sym z))	~z	Not(Symbol('z'))
+(to-nnf-dnf (nor (sym z)))	~z	Not(Symbol('z'))
+(equiv (nand (sym x) (sym y)) (nand (sym x) (sym x)) (sym y))	Equivalent(y, ~x, ~(x & y))	Equivalent(Symbol('y'), Not(Symbol('x')), Not(And(Symbol('x'), Symbol('y'))))
+(to-nnf-cnf (equiv (nand (sym x) (sym y)) (nand (sym x) (sym x)) (sym y)))	(y | (x & y)) & (~x | ~y)	And(Or(Symbol('y'), And(Symbol('x'), Symbol('y'))), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(xnor (not (sym z)) (sym x))	~(x ^ ~z)	Not(Xor(Symbol('x'), Not(Symbol('z'))))
+(to-cnf (xnor (not (sym z)) (sym x)))	(x | z) & (~x | ~z)	And(Or(Symbol('x'), Symbol('z')), Or(Not(Symbol('x')), Not(Symbol('z'))))
+(sym x)	x	Symbol('x')
+(to-dnf (sym x))	x	Symbol('x')
+(xor (nand (sym x)) (sym x))	x ^ ~x	Xor(Symbol('x'), Not(Symbol('x')))
+(xor (sym y) (sym y))	False	false
+(simplify-logic (xor (sym y) (sym y)))	False	false
+(xor (int 0) (nand (sym z) (sym y) (sym y)) (or (true) (sym z) (sym x)))	y & z	And(Symbol('y'), Symbol('z'))
+(simplify-logic-cnf (xor (int 0) (nand (sym z) (sym y) (sym y)) (or (true) (sym z) (sym x))))	y & z	And(Symbol('y'), Symbol('z'))
+(and (sym y) (sym z))	y & z	And(Symbol('y'), Symbol('z'))
+(or (sym w) (sym y))	w | y	Or(Symbol('w'), Symbol('y'))
+(to-nnf (or (sym w) (sym y)))	w | y	Or(Symbol('w'), Symbol('y'))
+(xnor (implies (sym x) (false)) (xor (sym y)))	~(y ^ ~x)	Not(Xor(Symbol('y'), Not(Symbol('x'))))
+(to-nnf-dnf (xnor (implies (sym x) (false)) (xor (sym y))))	(x & ~y) | (y & ~x)	Or(And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(xor (false) (xnor (sym y)))	~y	Not(Symbol('y'))
+(to-nnf-cnf (xor (false) (xnor (sym y))))	~y	Not(Symbol('y'))
+(sym z)	z	Symbol('z')
+(to-cnf (sym z))	z	Symbol('z')
+(xnor (ite (sym y) (sym z) (sym y)))	~ITE(y, z, y)	Not(ITE(Symbol('y'), Symbol('z'), Symbol('y')))
+(to-dnf (xnor (ite (sym y) (sym z) (sym y))))	~y | (y & ~y) | (y & ~z) | (~y & ~z)	Or(Not(Symbol('y')), And(Symbol('y'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('z'))), And(Not(Symbol('y')), Not(Symbol('z'))))
+(ite (not (implies (sym y) (sym x))) (xor (equiv (sym y) (sym z))) (equiv (equiv (sym y)) (sym x)))	ITE(~(Implies(y, x)), Equivalent(y, z), x)	ITE(Not(Implies(Symbol('y'), Symbol('x'))), Equivalent(Symbol('y'), Symbol('z')), Symbol('x'))
+(nand (sym z))	~z	Not(Symbol('z'))
+(simplify-logic (nand (sym z)))	~z	Not(Symbol('z'))
+(nand (sym z) (int 0))	True	true
+(simplify-logic-cnf (nand (sym z) (int 0)))	True	true
+(sym y)	y	Symbol('y')
+(sym x)	x	Symbol('x')
+(to-nnf (sym x))	x	Symbol('x')
+(xor (xor (sym x)) (nand (xnor (sym y) (sym z) (sym x)) (sym z)))	x ^ ~(z & ~(x ^ y ^ z))	Xor(Symbol('x'), Not(And(Symbol('z'), Not(Xor(Symbol('x'), Symbol('y'), Symbol('z'))))))
+(to-nnf-dnf (xor (xor (sym x)) (nand (xnor (sym y) (sym z) (sym x)) (sym z))))	(x & z & ((x & y & ~z) | (x & z & ~y) | (y & z & ~x) | (~x & ~y & ~z))) | (~x & (~z | (x & y & z) | (x & ~y & ~z) | (y & ~x & ~z) | (z & ~x & ~y)))	Or(And(Symbol('x'), Symbol('z'), Or(And(Symbol('x'), Symbol('y'), Not(Symbol('z'))), And(Symbol('x'), Symbol('z'), Not(Symbol('y'))), And(Symbol('y'), Symbol('z'), Not(Symbol('x'))), And(Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z'))))), And(Not(Symbol('x')), Or(Not(Symbol('z')), And(Symbol('x'), Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))))))
+(nor (int 1) (nand (sym y) (sym z)) (xor))	False	false
+(to-nnf-cnf (nor (int 1) (nand (sym y) (sym z)) (xor)))	False	false
+(equiv (sym w))	True	true
+(to-cnf (equiv (sym w)))	True	true
+(implies (or (equiv) (and)) (sym x))	x	Symbol('x')
+(to-dnf (implies (or (equiv) (and)) (sym x)))	x	Symbol('x')
+(not (xnor (sym z) (sym y) (sym y)))	z	Symbol('z')
+(to-anf (not (xnor (sym z) (sym y) (sym y))))	z	Symbol('z')
+(or (equiv (sym x) (sym y)) (and (sym y) (int 1) (sym y)))	y | (Equivalent(x, y))	Or(Symbol('y'), Equivalent(Symbol('x'), Symbol('y')))
+(simplify-logic (or (equiv (sym x) (sym y)) (and (sym y) (int 1) (sym y))))	y | ~x	Or(Symbol('y'), Not(Symbol('x')))
+(sym y)	y	Symbol('y')
+(simplify-logic-cnf (sym y))	y	Symbol('y')
+(sym y)	y	Symbol('y')
+(equiv (int 0) (and))	False	false
+(to-nnf (equiv (int 0) (and)))	False	false
+(xor)	False	false
+(to-nnf-dnf (xor))	False	false
+(and (xnor (sym x) (sym y)) (xor (sym y) (sym z)) (and (sym x)))	x & (y ^ z) & ~(x ^ y)	And(Symbol('x'), Xor(Symbol('y'), Symbol('z')), Not(Xor(Symbol('x'), Symbol('y'))))
+(to-nnf-cnf (and (xnor (sym x) (sym y)) (xor (sym y) (sym z)) (and (sym x))))	x & (y | z) & (x | ~y) & (y | ~x) & (~y | ~z)	And(Symbol('x'), Or(Symbol('y'), Symbol('z')), Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))), Or(Not(Symbol('y')), Not(Symbol('z'))))
+(or (sym x) (sym x))	x	Symbol('x')
+(to-cnf (or (sym x) (sym x)))	x	Symbol('x')
+(implies (sym y) (sym y))	True	true
+(to-dnf (implies (sym y) (sym y)))	True	true
+(xor (sym y) (sym y))	False	false
+(to-anf (xor (sym y) (sym y)))	False	false
+(xor)	False	false
+(simplify-logic (xor))	False	false
+(xnor (sym x))	~x	Not(Symbol('x'))
+(simplify-logic-cnf (xnor (sym x)))	~x	Not(Symbol('x'))
+(sym y)	y	Symbol('y')
+(implies (nand (int 1) (sym x)) (nand (sym x) (sym x)))	True	true
+(to-nnf (implies (nand (int 1) (sym x)) (nand (sym x) (sym x))))	True	true
+(implies (sym y) (xnor (sym x) (or (sym y) (sym y)) (sym x)))	Implies(y, ~y)	Implies(Symbol('y'), Not(Symbol('y')))
+(to-nnf-dnf (implies (sym y) (xnor (sym x) (or (sym y) (sym y)) (sym x))))	~y	Not(Symbol('y'))
+(sym x)	x	Symbol('x')
+(to-nnf-cnf (sym x))	x	Symbol('x')
+(xor)	False	false
+(to-cnf (xor))	False	false
+(sym x)	x	Symbol('x')
+(to-dnf (sym x))	x	Symbol('x')
+(sym x)	x	Symbol('x')
+(to-anf (sym x))	x	Symbol('x')
+(or (sym y) (true))	True	true
+(simplify-logic (or (sym y) (true)))	True	true
+(sym y)	y	Symbol('y')
+(simplify-logic-cnf (sym y))	y	Symbol('y')
+(or)	False	false
+(nand (or (sym x) (or (sym z))) (xnor (nand (sym y)) (nor (sym y) (sym z)) (nor (sym x))) (xnor (and) (sym y) (and (sym z))))	~((x | z) & (y ^ z) & ~(~x ^ ~y ^ ~(y | z)))	Not(And(Or(Symbol('x'), Symbol('z')), Xor(Symbol('y'), Symbol('z')), Not(Xor(Not(Symbol('x')), Not(Symbol('y')), Not(Or(Symbol('y'), Symbol('z')))))))
+(to-nnf (nand (or (sym x) (or (sym z))) (xnor (nand (sym y)) (nor (sym y) (sym z)) (nor (sym x))) (xnor (and) (sym y) (and (sym z)))))	(~x & ~z) | ((y | ~z) & (z | ~y)) | ((y | z | ~x) & (x | y | (~y & ~z)) & (~x | ~y | (~y & ~z)))	Or(And(Not(Symbol('x')), Not(Symbol('z'))), And(Or(Symbol('y'), Not(Symbol('z'))), Or(Symbol('z'), Not(Symbol('y')))), And(Or(Symbol('y'), Symbol('z'), Not(Symbol('x'))), Or(Symbol('x'), Symbol('y'), And(Not(Symbol('y')), Not(Symbol('z')))), Or(Not(Symbol('x')), Not(Symbol('y')), And(Not(Symbol('y')), Not(Symbol('z'))))))
+(ite (sym w) (nor (sym y) (sym x)) (sym z))	ITE(w, ~(x | y), z)	ITE(Symbol('w'), Not(Or(Symbol('x'), Symbol('y'))), Symbol('z'))
+(to-nnf-dnf (ite (sym w) (nor (sym y) (sym x)) (sym z)))	(w | z) & (~w | (~x & ~y))	And(Or(Symbol('w'), Symbol('z')), Or(Not(Symbol('w')), And(Not(Symbol('x')), Not(Symbol('y')))))
+(xor (sym x) (nand (sym x) (sym z) (sym z)))	x ^ ~(x & z)	Xor(Symbol('x'), Not(And(Symbol('x'), Symbol('z'))))
+(to-nnf-cnf (xor (sym x) (nand (sym x) (sym z) (sym z))))	~x | (x & z)	Or(Not(Symbol('x')), And(Symbol('x'), Symbol('z')))
+(sym x)	x	Symbol('x')
+(to-cnf (sym x))	x	Symbol('x')
+(sym x)	x	Symbol('x')
+(to-dnf (sym x))	x	Symbol('x')
+(sym y)	y	Symbol('y')
+(ite (sym x) (sym z) (sym y))	ITE(x, z, y)	ITE(Symbol('x'), Symbol('z'), Symbol('y'))
+(simplify-logic (ite (sym x) (sym z) (sym y)))	(x & z) | (y & ~x)	Or(And(Symbol('x'), Symbol('z')), And(Symbol('y'), Not(Symbol('x'))))
+(sym x)	x	Symbol('x')
+(equiv)	True	true
+(sym y)	y	Symbol('y')
+(to-nnf (sym y))	y	Symbol('y')
+(sym y)	y	Symbol('y')
+(to-nnf-dnf (sym y))	y	Symbol('y')
+(equiv (sym w))	True	true
+(to-nnf-cnf (equiv (sym w)))	True	true
+(or (nor (sym x) (equiv (true))) (sym y))	y	Symbol('y')
+(to-cnf (or (nor (sym x) (equiv (true))) (sym y)))	y	Symbol('y')
+(or (int 0) (equiv))	True	true
+(to-dnf (or (int 0) (equiv)))	True	true
+(not (int 0))	True	true
+(to-anf (not (int 0)))	True	true
+(equiv (implies (sym z) (sym y)) (nand (sym z) (sym x) (sym z)))	Equivalent(Implies(z, y), ~(x & z))	Equivalent(Implies(Symbol('z'), Symbol('y')), Not(And(Symbol('x'), Symbol('z'))))
+(simplify-logic (equiv (implies (sym z) (sym y)) (nand (sym z) (sym x) (sym z))))	~z | (x & ~y) | (y & ~x)	Or(Not(Symbol('z')), And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('x'))))
+(nand (sym x) (sym z) (int 0))	True	true
+(simplify-logic-cnf (nand (sym x) (sym z) (int 0)))	True	true
+(xor (xor (sym x) (sym y)) (ite (true) (sym y) (sym x)))	x	Symbol('x')
+(or (ite (sym x) (sym z) (sym y)))	ITE(x, z, y)	ITE(Symbol('x'), Symbol('z'), Symbol('y'))
+(to-nnf (or (ite (sym x) (sym z) (sym y))))	(x | y) & (z | ~x)	And(Or(Symbol('x'), Symbol('y')), Or(Symbol('z'), Not(Symbol('x'))))
+(implies (xnor (sym y)) (xor (sym y)))	Implies(~y, y)	Implies(Not(Symbol('y')), Symbol('y'))
+(to-nnf-dnf (implies (xnor (sym y)) (xor (sym y))))	y	Symbol('y')
+(nand (sym x))	~x	Not(Symbol('x'))
+(to-nnf-cnf (nand (sym x)))	~x	Not(Symbol('x'))
+(sym x)	x	Symbol('x')
+(to-cnf (sym x))	x	Symbol('x')
+(equiv (implies (ite (sym x) (sym z) (sym x)) (xnor (sym y) (sym z))) (sym x))	Equivalent(x, Implies(ITE(x, z, x), ~(y ^ z)))	Equivalent(Symbol('x'), Implies(ITE(Symbol('x'), Symbol('z'), Symbol('x')), Not(Xor(Symbol('y'), Symbol('z')))))
+(to-dnf (equiv (implies (ite (sym x) (sym z) (sym x)) (xnor (sym y) (sym z))) (sym x)))	(x & ~x) | (x & ~z) | (x & y & z) | (x & ~x & ~z) | (x & ~y & ~z) | (x & y & z & ~y) | (x & y & z & ~z) | (x & y & ~x & ~z) | (x & z & ~x & ~y) | (x & z & ~y & ~z) | (x & y & z & ~x & ~y) | (x & y & z & ~x & ~z) | (x & y & z & ~y & ~z) | (x & y & ~x & ~y & ~z) | (x & z & ~x & ~y & ~z)	Or(And(Symbol('x'), Not(Symbol('x'))), And(Symbol('x'), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Symbol('z')), And(Symbol('x'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('x'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Symbol('z'), Not(Symbol('y'))), And(Symbol('x'), Symbol('y'), Symbol('z'), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('x'), Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))), And(Symbol('x'), Symbol('z'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Symbol('z'), Not(Symbol('x')), Not(Symbol('y'))), And(Symbol('x'), Symbol('y'), Symbol('z'), Not(Symbol('x')), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Symbol('z'), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('x'), Symbol('y'), Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z'))), And(Symbol('x'), Symbol('z'), Not(Symbol('x')), Not(Symbol('y')), Not(Symbol('z'))))
+(ite (sym y) (sym z) (true))	ITE(y, z, True)	ITE(Symbol('y'), Symbol('z'), true)
+(to-anf (ite (sym y) (sym z) (true)))	y ^ True ^ (y & z)	Xor(Symbol('y'), true, And(Symbol('y'), Symbol('z')))
+(sym z)	z	Symbol('z')
+(simplify-logic (sym z))	z	Symbol('z')
+(implies (not (sym y)) (ite (true) (sym y) (sym z)))	Implies(~y, y)	Implies(Not(Symbol('y')), Symbol('y'))
+(simplify-logic-cnf (implies (not (sym y)) (ite (true) (sym y) (sym z))))	y	Symbol('y')
+(xor (sym z))	z	Symbol('z')
+(implies (sym y) (sym y))	True	true
+(to-nnf (implies (sym y) (sym y)))	True	true
+(xnor (ite (sym y) (sym x) (sym y)) (sym y))	~(y ^ ITE(y, x, y))	Not(Xor(Symbol('y'), ITE(Symbol('y'), Symbol('x'), Symbol('y'))))
+(to-nnf-dnf (xnor (ite (sym y) (sym x) (sym y)) (sym y)))	(y & (x | ~y)) | (~y & (~x | ~y))	Or(And(Symbol('y'), Or(Symbol('x'), Not(Symbol('y')))), And(Not(Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y')))))
+(nand (nand (xnor (false) (sym y)) (equiv (sym x) (sym y))))	~y & (Equivalent(x, y))	And(Not(Symbol('y')), Equivalent(Symbol('x'), Symbol('y')))
+(to-nnf-cnf (nand (nand (xnor (false) (sym y)) (equiv (sym x) (sym y)))))	~y & (x | ~y) & (y | ~x)	And(Not(Symbol('y')), Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(implies (implies (sym y) (sym y)) (equiv (sym y) (sym y)))	True	true
+(to-cnf (implies (implies (sym y) (sym y)) (equiv (sym y) (sym y))))	True	true
+(nand (not (sym x)) (not (sym y)))	~(~x & ~y)	Not(And(Not(Symbol('x')), Not(Symbol('y'))))
+(to-dnf (nand (not (sym x)) (not (sym y))))	x | y	Or(Symbol('x'), Symbol('y'))
+(sym z)	z	Symbol('z')
+(to-anf (sym z))	z	Symbol('z')
+(equiv (and))	True	true
+(xor (sym x) (sym y))	x ^ y	Xor(Symbol('x'), Symbol('y'))
+(simplify-logic-cnf (xor (sym x) (sym y)))	(x | y) & (~x | ~y)	And(Or(Symbol('x'), Symbol('y')), Or(Not(Symbol('x')), Not(Symbol('y'))))
+(nor (implies (not (sym x)) (sym y)) (sym y))	~(y | (Implies(~x, y)))	Not(Or(Symbol('y'), Implies(Not(Symbol('x')), Symbol('y'))))
+(nand (sym y))	~y	Not(Symbol('y'))
+(to-nnf (nand (sym y)))	~y	Not(Symbol('y'))
+(implies (and (sym x) (sym y)) (and (sym z)))	Implies(x & y, z)	Implies(And(Symbol('x'), Symbol('y')), Symbol('z'))
+(to-nnf-dnf (implies (and (sym x) (sym y)) (and (sym z))))	z | ~x | ~y	Or(Symbol('z'), Not(Symbol('x')), Not(Symbol('y')))
+(not (nand (and (sym z) (sym x)) (and (sym y)) (xor (true))))	x & y & z	And(Symbol('x'), Symbol('y'), Symbol('z'))
+(to-nnf-cnf (not (nand (and (sym z) (sym x)) (and (sym y)) (xor (true)))))	x & y & z	And(Symbol('x'), Symbol('y'), Symbol('z'))
+(xor (sym y) (xor))	y	Symbol('y')
+(to-cnf (xor (sym y) (xor)))	y	Symbol('y')
+(ite (sym y) (sym y) (sym x))	ITE(y, y, x)	ITE(Symbol('y'), Symbol('y'), Symbol('x'))
+(to-dnf (ite (sym y) (sym y) (sym x)))	y | (x & y) | (x & ~y) | (y & ~y)	Or(Symbol('y'), And(Symbol('x'), Symbol('y')), And(Symbol('x'), Not(Symbol('y'))), And(Symbol('y'), Not(Symbol('y'))))
+(sym w)	w	Symbol('w')
+(nand (sym y))	~y	Not(Symbol('y'))
+(nor (not (sym y)) (nor (not (sym x))))	~(x | ~y)	Not(Or(Symbol('x'), Not(Symbol('y'))))
+(simplify-logic-cnf (nor (not (sym y)) (nor (not (sym x)))))	y & ~x	And(Symbol('y'), Not(Symbol('x')))
+(sym z)	z	Symbol('z')
+(nor (sym y) (sym y))	~y	Not(Symbol('y'))
+(to-nnf (nor (sym y) (sym y)))	~y	Not(Symbol('y'))
+(equiv (nor (int 1) (sym w) (sym w)))	True	true
+(to-nnf-dnf (equiv (nor (int 1) (sym w) (sym w))))	True	true
+(nand (nor (sym x)))	x	Symbol('x')
+(to-nnf-cnf (nand (nor (sym x))))	x	Symbol('x')
+(equiv (equiv (sym y) (sym x)) (nand (int 0) (int 0)))	Equivalent(x, y)	Equivalent(Symbol('x'), Symbol('y'))
+(to-cnf (equiv (equiv (sym y) (sym x)) (nand (int 0) (int 0))))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(nand (or (and (sym z) (sym x)) (equiv (sym x))) (xnor (int 0) (xor) (sym z)) (equiv (implies (sym y) (sym w)) (sym x)))	~(~z & (Equivalent(x, Implies(y, w))))	Not(And(Not(Symbol('z')), Equivalent(Symbol('x'), Implies(Symbol('y'), Symbol('w')))))
+(to-dnf (nand (or (and (sym z) (sym x)) (equiv (sym x))) (xnor (int 0) (xor) (sym z)) (equiv (implies (sym y) (sym w)) (sym x))))	z | (w & ~x) | (x & ~x) | (~x & ~y) | (w & y & ~w) | (x & y & ~w) | (y & ~w & ~y)	Or(Symbol('z'), And(Symbol('w'), Not(Symbol('x'))), And(Symbol('x'), Not(Symbol('x'))), And(Not(Symbol('x')), Not(Symbol('y'))), And(Symbol('w'), Symbol('y'), Not(Symbol('w'))), And(Symbol('x'), Symbol('y'), Not(Symbol('w'))), And(Symbol('y'), Not(Symbol('w')), Not(Symbol('y'))))
+(ite (equiv (sym x) (sym x) (sym y)) (xor (sym y) (sym y)) (nor (sym y)))	ITE(Equivalent(x, y), False, ~y)	ITE(Equivalent(Symbol('x'), Symbol('y')), false, Not(Symbol('y')))
+(to-anf (ite (equiv (sym x) (sym x) (sym y)) (xor (sym y) (sym y)) (nor (sym y))))	x ^ (x & y)	Xor(Symbol('x'), And(Symbol('x'), Symbol('y')))
+(sym x)	x	Symbol('x')
+(simplify-logic (sym x))	x	Symbol('x')
+(nand (xor (equiv (sym y) (sym x) (sym y)) (sym z) (or (sym y) (sym x))) (not (sym y)))	~(~y & (z ^ (Equivalent(x, y)) ^ (x | y)))	Not(And(Not(Symbol('y')), Xor(Symbol('z'), Equivalent(Symbol('x'), Symbol('y')), Or(Symbol('x'), Symbol('y')))))
+(simplify-logic-cnf (nand (xor (equiv (sym y) (sym x) (sym y)) (sym z) (or (sym y) (sym x))) (not (sym y))))	y | z	Or(Symbol('y'), Symbol('z'))
+(false)	False	false
+(xor (int 1))	True	true
+(to-nnf (xor (int 1)))	True	true
+(sym z)	z	Symbol('z')
+(to-nnf-dnf (sym z))	z	Symbol('z')
+(and (int 0))	False	false
+(to-nnf-cnf (and (int 0)))	False	false
+(sym x)	x	Symbol('x')
+(to-cnf (sym x))	x	Symbol('x')
+(implies (not (int 0)) (sym x))	x	Symbol('x')
+(to-dnf (implies (not (int 0)) (sym x)))	x	Symbol('x')
+(nor (ite (sym z) (sym z) (sym w)))	~ITE(z, z, w)	Not(ITE(Symbol('z'), Symbol('z'), Symbol('w')))
+(or (sym z))	z	Symbol('z')
+(simplify-logic (or (sym z)))	z	Symbol('z')
+(implies (nand (sym x)) (xor (equiv (sym x))))	True	true
+(simplify-logic-cnf (implies (nand (sym x)) (xor (equiv (sym x)))))	True	true
+(xnor (xnor (false) (true) (sym z)) (sym z))	True	true
+(implies (sym x) (true))	True	true
+(to-nnf (implies (sym x) (true)))	True	true
+(equiv (xor))	True	true
+(to-nnf-dnf (equiv (xor)))	True	true
+(ite (sym x) (sym x) (sym x))	x	Symbol('x')
+(to-nnf-cnf (ite (sym x) (sym x) (sym x)))	x	Symbol('x')
+(and (sym y) (equiv (nand (false))))	y	Symbol('y')
+(to-cnf (and (sym y) (equiv (nand (false)))))	y	Symbol('y')
+(ite (sym y) (int 0) (sym y))	ITE(y, False, y)	ITE(Symbol('y'), false, Symbol('y'))
+(to-dnf (ite (sym y) (int 0) (sym y)))	y & ~y	And(Symbol('y'), Not(Symbol('y')))
+(sym z)	z	Symbol('z')
+(to-anf (sym z))	z	Symbol('z')
+(equiv (implies (sym z) (sym x)))	True	true
+(simplify-logic (equiv (implies (sym z) (sym x))))	True	true
+(xnor (sym y) (sym x))	~(x ^ y)	Not(Xor(Symbol('x'), Symbol('y')))
+(simplify-logic-cnf (xnor (sym y) (sym x)))	(x | ~y) & (y | ~x)	And(Or(Symbol('x'), Not(Symbol('y'))), Or(Symbol('y'), Not(Symbol('x'))))
+(xnor (xor (sym z) (sym y) (sym x)))	~(x ^ y ^ z)	Not(Xor(Symbol('x'), Symbol('y'), Symbol('z')))
+(equiv (equiv (sym y) (sym x)))	True	true
+(to-nnf (equiv (equiv (sym y) (sym x))))	True	true
+(sym z)	z	Symbol('z')
+(to-nnf-dnf (sym z))	z	Symbol('z')

@@ -22,33 +22,49 @@
 | `sympy/core/basic.py` | `include/symcpp/core/basic.hpp` | `src/core/basic.cpp` | 切片完成 |
 | `sympy/core/singleton.py` | `include/symcpp/core/singleton.hpp` | `src/core/singleton.cpp` | 切片完成 |
 | `sympy/core/symbol.py` | `include/symcpp/core/symbol.hpp` | `src/core/symbol.cpp` | 切片完成（无假设关键字） |
-| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit） |
+| `sympy/core/numbers.py` | `include/symcpp/core/numbers.hpp` | `src/core/numbers.cpp` | 切片完成（Integer/Rational/ImaginaryUnit/Exp1/Pi/ComplexInfinity） |
 | `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
+| `sympy/core/exprtools.py`（`Factors` 切片） | （内部，无公共头） | `src/core/exprtools_factors.cpp`、`src/core/exprtools_factors.hpp` | 切片完成（`Factors` 构造、`as_expr`/`mul`/`div`、`as_base_exp`/`as_coeff_Add`/`extract_additively`/`_keep_coeff` 内部子集；供 `collect_const` 等后续使用） |
 | `sympy/core/add.py` | `include/symcpp/core/add.hpp` | `src/core/add.cpp` | 切片完成 |
-| `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并） |
+| `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并、`Exp.as_base_exp()` 参与的 `exp` 因子指数收集） |
 | `sympy/core/power.py` | `include/symcpp/core/power.hpp` | `src/core/power.cpp` | 切片完成（含 _eval_power / _eval_expand_power_base） |
 | `sympy/printing/str.py`、`precedence.py` | `include/symcpp/printing/str.hpp` | `src/printing/str.cpp` | 切片完成 |
 | `sympy/printing/repr.py` | `include/symcpp/printing/repr.hpp` | `src/printing/repr.cpp` | 切片完成 |
+| `sympy/printing/latex.py`、`precedence.py`（LaTeX 切线）、`conventions.py`（super/subscript） | `include/symcpp/printing/latex.hpp`（`LatexSettings`、`LatexPrinter`、`latex`） | `src/printing/latex.cpp` | 切片完成（当前已实现的数值/符号/Add/Mul/Pow/exp/log/阶乘组合/布尔节点；含 mode、mul_symbol、根号/分数折叠、希腊字母与修饰符、super/subscript、min/max 等设置） |
 | `sympy/core/sorting.py` | （内部） | `src/core/expr.cpp`（`detail::sort_key_cmp`） | 切片完成（default_sort_key） |
 | C ABI 出口（新增） | `include/symcpp/symcpp.h` | `src/capi/symcpp_c.cpp` | 切片完成 |
-| `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`） |
-| `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、数值 `expand()` 管线、`_eval_evalf` 链） |
+| `sympy/core/assumptions.py`、`assumptions_generated.py`、`facts.py`、`logic.py` | `include/symcpp/core/assumptions.hpp` | `src/core/assumptions.cpp`、`assumptions_handlers.cpp`、`assumptions_rules.cpp` | 切片完成（种子 + 规则闭包 + 各节点 `_eval_is_*`；含 Exp1/Pi 种子与 exp/log 假设处理器） |
+| `sympy/core/evalf.py` | `include/symcpp/core/evalf.hpp` | `src/core/evalf.cpp` | 切片完成（`evalf`/`N`、`evalf_add`/`evalf_mul`/`evalf_pow`、`evalf_exp`/`evalf_log`、Exp1/Pi 表项、数值 `expand()` 管线、`_eval_evalf` 链） |
+| `sympy/functions/elementary/exponential.py`（exp/log 切片） | `include/symcpp/functions/elementary/exponential.hpp` | `src/functions/elementary/exponential.cpp` | 切片完成（`exp`/`log` 类、`eval` 构造规则、eager expansion 的常用分支） |
+| `sympy/functions/combinatorial/factorials.py`（factorials 切片） | `include/symcpp/functions/combinatorial/factorials.hpp` | `src/functions/combinatorial/factorials.cpp` | 切片完成（`factorial`/`subfactorial`/`factorial2`/`RisingFactorial(rf)`/`FallingFactorial(ff)`/`binomial`；`ComplexInfinity` 节点与算术吸收） |
+| `sympy/logic/boolalg.py`（命题逻辑切片） | `include/symcpp/logic/boolalg.hpp` | `src/logic/boolalg.cpp` | 切片完成（布尔节点、NNF/CNF/DNF/ANF、真值表、Quine-McCluskey SOP/POS、`simplify_logic`、`gateinputcount`；打印器与假设接入见对应实现） |
+| `sympy/parsing/sympy_parser.py`、`sympy/core/sympify.py` | `include/symcpp/parsing/sympify.hpp` | `src/parsing/sympy_parser.cpp`、`src/parsing/sympify.cpp`、`src/parsing/sympy_global_names.hpp`（生成表） | 切片完成（Python 风格 tokenizer、12 个 token 变换、`parse_expr`、`sympify` 字符串/数值/ExprPtr 重载、C ABI 解析入口） |
+| `sympy/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.py` 与 `sympy/functions/combinatorial/numbers.py` 中 moved functions | `include/symcpp/ntheory/{primetest,generate,factor,modular,residue_ntheory,digits,ntheory}.hpp` | `src/ntheory/{primetest,generate,factor_,modular,residue_ntheory,digits}.cpp`、`src/ntheory/ntheory_internal.hpp` | 切片完成（素数判定/生成、分解、除数与算术函数、同余、二次剩余与原根、数字进制；公共整数 API 为 `long long`） |
+| `sympy/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,integerring,rationalfield,pythonrational,pythonintegerring,pythonrationalfield}.py`、`sympy/external/pythonmpq.py`、`sympy/polys/polyerrors.py` | `include/symcpp/polys/domains/{domain,ring,field,simpledomain,characteristiczero,compositedomain,conjugatedomain,domainelement,groundtypes,pythonrational,integerring,rationalfield}.hpp`、`include/symcpp/polys/domains.hpp`、`include/symcpp/polys/polyerrors.hpp` | `src/polys/domains/{domain,pythonrational,integerring,rationalfield}.cpp`、`src/polys/domains/domains_internal.hpp` | 切片完成（Domain 层次与标志、ZZ/QQ、PythonRational、Ring/Field 默认算法及错误类型；元素为 64 位存储） |
+| `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
+| `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
+| `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`collect_const`（含自动/显式因子目标、`Numbers=False`、`Factors` 因子映射与未求值负号分组）；`clear_coefficients`（含 `as_content_primitive` 有理内容递归提取、`Add.primitive()` 与 `signsimp` 符号规范化）；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
-- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float；Infinity、NaN、
-  ComplexInfinity（zoo）仍未覆盖（非有限 Float 输入不支持）。
+- `numbers.py` 已覆盖 Integer / Rational / ImaginaryUnit / Float / Exp1(E) / Pi(pi) /
+  ComplexInfinity(zoo)；Infinity、NaN 仍未覆盖（非有限 Float 输入不支持）。
+  `zoo` 的 `Add`/`Mul`/`Pow` 常用规则已接入（有限项吸收、`1/zoo=0`、`zoo**n`），
+  但上游结果为 `nan` 的 `zoo + zoo`、`zoo * 0` 在当前切片抛 `BaseCoreError`。
 - `symbol.py` 仅覆盖无假设的普通 Symbol；`Dummy`、`Wild`、假设系统未覆盖。
-- `power.py`：`0**负数`（`zoo`）按未实现处理并抛出领域错误；Float/Infinity/NaN
-  指数未覆盖。已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
+- `power.py`：已按冻结源码移植 Rational/Integer/NegativeOne/ImaginaryUnit 的
   `_eval_power`、`Mul._eval_power` / `_eval_expand_power_base`，包含负底数分数幂、
-  复数 `I` 提取、负指数自动有理化与数值有理幂合并。
+  复数 `I` 提取、负指数自动有理化与数值有理幂合并；`0**负数`（Rational/Float
+  负指数）返回 `zoo`，`zoo**正数` 为 `zoo`、`zoo**负数` 为 `0`、`zoo**0` 为 `1`。
+  Float/Infinity/NaN 指数仍未完全覆盖。
 - `mul.py` 中的 `Integer._eval_power` 因子分解使用 32768 以内试除；超出范围的
   剩余合因子会作为一个因子保留（当前 golden 与补充随机差分用例均为小整数）。
 - `add.py` / `mul.py`：仅可交换表达式；非交换部分、Order 项、求值开关未覆盖。
-- 打印器：仅上述节点；`sstr` 为 `StrPrinter` 语义，`srepr` 为 `ReprPrinter` 语义。
+- 打印器：仅上述节点；`sstr` 为 `StrPrinter` 语义，`srepr` 为 `ReprPrinter` 语义，
+  `latex` 为 `LatexPrinter` 语义（当前节点切线见 `printing.latex` 条目）。
 - `assumptions.py`：规则表（30 个 fact / 482 条 alpha / 37 条 beta / 480 条 prereq）
   由 `tools/gen_assumptions.py` 从 `assumptions_generated.py` 离线生成，不在运行时
   依赖 Python。`FactKB._tell` 在遇到冲突时保留先写入的值，不抛
@@ -58,28 +74,905 @@
 - 数值节点（纯 Integer/Rational 构成的 Add/Mul/Pow）的符号由
   `src/core/numeric_sign.cpp` 的 128 位定点有理区间算术给出，而不是 SymPy 的
   `evalf(2)` + `pure_complex`：区间跨零、|指数| > 32、根次 > 16 时返回 Unknown。
+  该区间算术现已扩展到 Exp1/Pi/exp/log（使用 mpf 双向舍入生成区间）。
 - `pow._eval_is_extended_real` / `_eval_is_imaginary` 的 `arg(base)` 只解析本切片能
   精确命名的辐角（实数的 0/π、`±I`、以及它们的有理幂与乘积），其余仍返回 Unknown。
 - `exprtools._monotonic_sign`（`is_monotonic` 相关事实）未移植：在无假设符号域内
   SymPy 对这些表达式一律返回 None，与当前行为等价。
 - Symbol 仍不支持假设关键字（`Symbol("x", positive=True)`），因此带假设的符号域
   暂不可表达。
-- `evalf.py`：覆盖内置节点（Integer / Rational / Float / ImaginaryUnit / Symbol /
-  Add / Mul / Pow）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
-  `n == 1 and isinstance(self, Number)` 特例未实现；函数类（sin、exp 等）的
+- `evalf.py`：覆盖内置节点（Integer / Rational / Float / ImaginaryUnit / Exp1 / Pi /
+  Symbol / Add / Mul / Pow / exp / log）；`subs`、`quad`、`verbose` 未移植，`chop` 仅接受 bool；
+  `n == 1 and isinstance(self, Number)` 特例未实现；其余函数类（sin、cos 等）的
   evalf 表项属于后续接口。
-- 非有限值（NaN / Infinity / ComplexInfinity）节点缺失处，evalf 走向需要这些值的
-  分支时抛 `BaseCoreError`（如 `evalf_mul` 的 special 分支、`0**负数` / `0**复数` 等）；
-  `strict=True` 且精度不足时抛 `PrecisionExhausted`。
+- 非有限值（Infinity / NaN 节点缺失处，以及 `zoo+zoo` / `zoo*0` 这类上游结果为
+  `nan` 的分支）抛 `BaseCoreError`；`strict=True` 且精度不足时抛
+  `PrecisionExhausted`。
 - `Mul._eval_evalf` 结尾的 `rv.expand()` 按 `Expr.expand` 移植了数值版管线
   （multinomial → power_base → power_exp → mul 循环），指数超过 10000 时抛
   `BaseCoreError`；`as_real_imag` 的近似按扩展实数判定处理。
 - `core.add` / `core.mul` 的展平按 SymPy `flatten` 的 work list（`seq.extend` /
-  `seq.append`）队列顺序遍历，保证 Float 系数累加/累乘的舍入顺序一致；`core.power`
+  `seq.append`）队列顺序遍历，保证 Float 系数累加/累乘的舍入顺序一致；`exp`
+  因子按上游 `ExpBase.as_base_exp()` 以 `(exp(1), arg)` 进入 `Mul` 的指数收集，
+  因而构造时即等价于 SymPy 的 `exp(-x)*exp(x) -> 1`、`exp(x)*exp(x) ->
+  exp(2*x)`，而 `exp(x)*exp(y)` 仍保持乘积（不同指数项不合并）；`core.power`
   的 `Add._eval_power` 覆盖数值纯复底数 `expt == -1` 的
   `_unevaluated_Mul(r - i*I, 1/(r**2 + i**2))` 分支（`q == 2` 的勾股化简仍留给
   `evalf_pow`）。
+- `functions.elementary` 当前仅覆盖 `exp` / `log` / `Exp1` / `Pi` 切片：
+  `trigonometric.py`、`hyperbolic.py`、`piecewise.py`、`complexes.py`、
+  `miscellaneous.py`、`integers.py`、`_trigonometric_special.py` 与 `Function` /
+  `Application` 基础设施尚未移植。`log(0)` 目前仍抛 `BaseCoreError`（尚未切到上游
+  返回 `zoo` 的行为）；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
+  按上游 `eval` 路径实现，其余分支保持未求值；`log` 的复数代数化仅覆盖
+  `r ± r*I`（`log(2+2*I)` 等）的 `atan_table` 特例，其他有理复数的辐角表待后续补齐。
 - C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
+- C ABI 新增 `sym_exp1`、`sym_pi`、`sym_exp`、`sym_log`，以及既有接口对
+  Exp1/Pi/exp/log 的打印、求值与假设支持。
+- `functions.combinatorial` 当前是 factorials 切片：`factorial`、`subfactorial`、
+  `factorial2`、`RisingFactorial`/`rf`、`FallingFactorial`/`ff`、`binomial`
+  的构造规则、打印、C ABI 与假设处理器已接入；`numbers.py` 中的 `bernoulli`、
+  `fibonacci`、`harmonic`、`partition` 等 combinatorics 数字函数尚未移植。
+  切片边界：
+  - `binomial` 在 `k.is_number` 但非整数的 gamma 比值分支保持未求值；
+    `binomial(n, k)` 的 `n.is_number` 展开（含 `expand(basic=True)` 数值展开）已实现。
+  - 非半整数有理数/浮点参数的 `factorial` evalf（gamma 乘积/递推）未实现；
+    `factorial(1/2 + m)` 走 `sqrt(pi)` 精确系数路径。
+  - 含 Float 参数的函数自动 evalf（`Function._new_` 的 Float auto-eval）未实现；
+    `factorial2` 对非整数/负偶数抛 `BaseCoreError`（上游 ValueError 文案一致）。
+  - `RisingFactorial`/`FallingFactorial` 整数阶绝对值超过 10000 抛
+    `BaseCoreError("...: integer order is too large in this slice")`。
+  - `zoo` 已作为 `ComplexInfinity` 单例接入 Add/Mul/Pow/evalf/假设/打印；
+    `zoo+zoo`、`zoo*0` 上游为 `nan`，本切片抛 `BaseCoreError`；无穷/NaN 常量仍未实现。
+  - 数值 `factorial`/`RisingFactorial`/`FallingFactorial` 的
+    `extended_positive`/`extended_negative` 假设按上游 evalf(2) 语义补齐：
+    有理 `factorial` 用 Gamma 区间符号，`rf`/`ff` 用 Gamma 比值符号；复数结果返回 None。
+- C ABI 新增 `sym_zoo`、`sym_factorial`、`sym_subfactorial`、`sym_factorial2`、
+  `sym_rising_factorial`、`sym_falling_factorial`、`sym_binomial`。
+- `printing.latex` 当前是核心节点切线：覆盖已实现的 Integer/Rational/Float、Symbol、
+  I/E/pi/zoo、Add/Mul/Pow、exp/log、factorial/subfactorial/factorial2/rf/ff/binomial、
+  BooleanTrue/False/And/Or/Not/Xor/Implies/Equivalent/ITE，以及上游 `LatexPrinter`
+  影响这些节点的设置（`mode`、`itex`、`fold_short_frac`、`fold_frac_powers`、
+  `root_notation`、`ln_notation`、`mul_symbol`、`imaginary_unit`、
+  `decimal_separator`、`parenthesize_super`、`full_prec`、`min`/`max`、
+  `long_frac_ratio`、`symbol_names`、`disable_split_super_sub`、`order`）。
+  切片边界：
+  - `symbol_names` 在 C++ 中用 `std::map<std::string, std::string>` 按
+    `Symbol.name()` 索引（上游是 `{Symbol: str}` 字典）；命中时直接输出原样 LaTeX。
+  - `order="old"` 的 `_compare_pretty` 仅移植了有理数值比较 + `Basic.compare`
+    排序，未完整移植上游 wildcard `p1*p2**p3` 规则；默认排序与 `order="none"`
+    已逐字节比对通过。
+  - `inv_trig_style`、`diff_operator`、`fold_func_brackets` 在设置结构中保留以保持
+    参数表一致，但三角/反三角/导数等节点尚未移植，当前节点不触发这些分支。
+  - 上游 `fraction(expr, exact=True)` 中 `Mul(..., evaluate=False)` 与
+    `Pow(..., evaluate=False)` 的打印形状在打印器内部用 `Mul::from_canonical_args`
+    / `Pow::from_canonical_args` 保留；公共表达式构造仍走规范化求值。
+  - 通用 `_print_Function` 派发（函数类 `_print_<name>` 查表、三角/双曲/逆三角风格、
+    `\operatorname` 函数名表）随三角函数等 Function 切片一起补齐；当前未识别的节点
+    走 `_print_Basic` 的 `\operatorname{类名}\left(...\right)` 回退（如 ITE）。
+  - C ABI 新增 `sym_latex(expr)`（默认 `LatexSettings`，等价于 `latex(expr)`）；
+    其余设置通过 C++ `LatexSettings` 传入。
+- `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
+  `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
+  `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
+  假设，`BooleanTrue/False` 等其余布尔节点无种子假设。
+- `logic.boolalg` 的打印遵循上游 `StrPrinter`/`ReprPrinter`：`True`/`False`、`~x`、
+  `&`/`|`/`^` 的优先级与括号规则、`Implies(x, y)`/`Equivalent(x, y)`/`ITE(x, y, z)`
+  函数式打印；`Nand`/`Nor`/`Xnor`/`Exclusive` 无持久节点，构造时求值为 `Not(And/Or/Xor)`。
+- `logic.boolalg` 的 C++ 接口中 `conjuncts`/`disjuncts` 以规范参数顺序返回 `vector`
+  （上游为 `frozenset`），`to_int_repr` 返回 `vector<set<int>>`；`SOPform/POSform`
+  通过 `BoolInput` 同时支持整数下标、位列表与 partial `{变量: 位}`；`truth_table` 返回
+  `vector<TruthTableRow>`，保留上游 `xreplace` 的字面量结果类型差异
+  （布尔函数为 `BooleanAtom`，整数算术为 `Integer`）。
+- `logic.boolalg` 的 C ABI 覆盖布尔常量/节点构造、谓词、NNF/CNF/DNF/ANF 转换、
+  `simplify_logic`、`conjuncts`/`disjuncts`、`gateinputcount`、`truth_table`、
+  `term_to_integer`/`integer_to_term`、整数下标的 `sym_sop_form`/`sym_pos_form`、
+  `sym_anf_form`/`sym_anf_coeffs` 与 `sym_bool_minterm`/`maxterm`/`monomial`；
+  `BoolInput` 的位列表/partial 变体只保留 C++ 接口。
+- `parsing.sympify` 当前切片：
+  - 公共入口位于 `symcpp::parsing`，并在 `symcpp` 根命名空间导出
+    `using parsing::parse_expr; using parsing::sympify;`。包含
+    `ParseError`、`SympifyError`、12 个 `Transformation` 枚举（与上游顺序一致）、
+    `standard_transformations()`（5 个）、`implicit_transformations()`（前 6 个，对应
+    `transformations="implicit"`）、`all_transformations()`（12 个）、
+    `transformation_name()`、`ParseOptions`、`SympifyOptions`，以及
+    `parse_expr` / `sympify` 的字符串、`ExprPtr`、`const char*`、`double`、`bool`
+    与整数模板重载。
+  - 与上游一致的变换管线：字符串去 `\n` 仅发生在 `sympify`；`parse_expr` 默认
+    standard 变换，`evaluate` 与 `local_dict` 可配置；`sympify` 支持
+    `convert_xor=True`（默认）、`rational=True`、`local_dict`、`evaluate=True`。
+    整数（含 `unsigned long long` 最大范围）、十六/八/二进制与下划线字面量、
+    Float、`j/J` 虚数后缀、重复小数 `1.2[3]`、阶乘记号、`^` 转换、隐式乘法/函数应用、
+    函数指数、等式转换与有理化按冻结源码移植。
+  - 全局名表由 `tools/gen_parsing_globals.py` 用 AST 从冻结 `sympy/__init__.py`
+    的 `__all__` 提取（924 个名字），并用 Python `unicodedata` 生成 31 个不拆分
+    的希腊小写名，写入 `src/parsing/sympy_global_names.hpp`；运行时不依赖 Python。
+  - 切片边界：
+    - `evaluate=False`、自定义 `global_dict`、关键字参数、元组/列表/字典/属性访问、
+      切片、比较与关系式运算符、条件表达式与赋值语句不支持，统一抛
+      `ParseError`（字符串 `sympify` 包装为 `SympifyError`）。
+    - `Lambda` 变换可改写记号，但 `Lambda` 求值未实现；`ConvertEqualsSigns` 可生成
+      `Eq(...)` 调用，但关系式/`Eq` 求值未实现；未定义 `Function`、未移植的 SymPy
+      可调用全局（如 `sin`、`max` 等，除非后续切片接入）与未实现的内置调用报
+      `ParseError`。裸 `true`/`false` 解析为 `BooleanTrue`/`BooleanFalse`；
+      布尔节点参数可传 Python 风格的 `True`/`False`。
+    - Python `and`/`or` 采用 eager 求值并返回操作数（与 Python 的短路副作用/错误
+      分支不同）；`not` 返回 Python bool 值，只可在布尔调用参数中使用；顶层
+      Python bool 结果（如 `parse_expr("not x")`、顶层 `True`/`False`）或顶层字符串
+      字面量因没有对应 `Expr` 节点而抛 `ParseError`。
+    - `~` 对 Integer 为 Python 位运算 `-p-1`，其他节点为 `Not`；`&`/`|` 两侧均为
+      Integer 时做补码位运算（任意宽度 `cpp_int`），否则构造 `And`/`Or`；`^` 仅在
+      未启用 `ConvertXor` 时做整数异或或 `Xor`。`//`/`%` 仅支持整数并实现 Python
+      的 floor/mod 语义，除零抛 `ParseError`；`/` 走 SymPy 除法。
+    - 数字字面量拒绝前导零与非法下划线；有理字符串指数限制在 ±1,000,000 以防
+      DoS；任意大整数通过 `cpp_int` 保持。`parse_expr` 不剥离顶层换行，括号内
+      换行忽略；`sympify` 按上游剥离全部 `\n`（因此 `"x\ny"` 变为 `Symbol('xy')`）。
+    - 字符串字面量支持单双引号、三引号、`r/u/b` 前缀与 Python 转义，`f` 前缀明确
+      拒绝；`b` 前缀只产生解码后的字符串 token，不区分 Python `bytes` 类型。
+    - `oo`/`nan`/`Infinity`/`NegativeInfinity`/`ComplexInfinity`/`NaN` 节点尚缺失，
+      裸用或调用明确报 `ParseError`；`log(0)` 目前仍继承 `functions.elementary` 切片
+      抛 `BaseCoreError` 的边界，上游 `log(zoo)`、`exp(Float)`、`log(Float)`、
+      `sqrt(complex Float)` 等自动数值求值未接入，解析 golden 随机语料因此只覆盖
+      已移植的符号/精确算术与函数构造。`Integer(Float)`、`Rational(Float)` 在本切片
+      明确拒绝。
+    - `split_symbols` 的 ASCII 数字聚合成 `Number`，Unicode 十进制数字暂不聚合；
+      已知全局名/希腊小写名按生成表不拆分（如 `xI` 保持 `Symbol('xI')`）。
+    - parser/变换/求值器带线程局部递归深度上限 512，极深括号、一元链与嵌套调用
+      抛 `ParseError("parsing: maximum recursion depth exceeded ...")`；与其余切片
+      相同，极深 `ExprPtr` 的析构仍受共享指针递归释放限制。
+  - C ABI 新增 `sym_sympify(text)`、`sym_parse_expr(text)` 与
+    `sym_parse_expr_ex(text, flags)`，flags 位 `SYM_PARSE_IMPLICIT`、
+    `SYM_PARSE_CONVERT_XOR`、`SYM_PARSE_RATIONAL` 按此顺序追加对应变换；
+    空指针/未知 flag 返回 `SYM_ERR_INVALID_ARGUMENT`，解析失败返回
+    `SYM_ERR_DOMAIN`。
+
+- `ntheory` 当前切片（`sympy/ntheory/` 基础模块 + moved combinatorial numbers）：
+  - 覆盖入口：`is_square`/`mr`/`isprime`/`is_mersenne_prime`；
+    `prime`/`primepi`/`nextprime`/`prevprime`/`primerange`/`primorial`/
+    `composite`/`compositepi`；`factorint`/`primefactors`/`divisors`/
+    `proper_divisors`/`divisor_count`/`proper_divisor_count`/`divisor_sigma`/
+    `multiplicity`/`multiplicity_in_factorial`/`totient`/`reduced_totient`/
+    `primenu`/`primeomega`/`mobius`/`core`/`is_perfect`/`is_abundant`/
+    `is_deficient`/`is_amicable`/`is_carmichael`/`abundance`/`dra`/`drm`；
+    `symmetric_residue`/`crt`/`solve_congruence`；`n_order`/`primitive_root`/
+    `is_primitive_root`/`legendre_symbol`/`jacobi_symbol`/`quadratic_residues`/
+    `is_quad_residue`/`sqrt_mod`/`sqrt_mod_iter`；`digits`/`count_digits`/
+    `is_palindromic`。
+  - 所有公共整数接口使用 `long long`，内部大整数仅用 Boost `cpp_int`；公共头不暴露
+    Boost。超出 64 位范围时抛 `BaseCoreError`（例如 `primorial`、`factorint` 的
+    `LLONG_MIN` 等极端输入、素数表超上限）。`factorint` 返回 `std::map`，键按升序
+    规范化（负数含 `-1` 键；`0 -> {0:1}`、`1 -> {}`），与 Python dict 的插入顺序
+    语义不同但查询结果等价。
+  - `tests/golden/gen_ntheory.py` 与 `tests/golden/ntheory_runner.cpp` 覆盖 golden
+    607 条（curated + `--random 20`，默认 `--random 30`、seed `20261227`）；
+    `tests/ntheory/ntheory_api_test.cpp` 覆盖 106 条 API/异常检查。
+  - 未纳入本切片的高级模块：`ecm`、`qs`/`qs_factor`、`elliptic_curve.py`、
+    `continued_fraction`、`partitions_`/`npartitions`、`egyptian_fraction`、
+    `bbp_pi`、`multinomial`（`binomial_coefficients` 等）、`is_gaussian_prime`、
+    `nthroot_mod`/`is_nthpow_residue`、`discrete_log`、`quadratic_congruence`/
+    `polynomial_congruence`、公共 `perfect_power`/`pollard_rho`/`pollard_pm1`、
+    `factorrat`/`mersenne_prime_exponent`/`cycle_length`/`randprime`/`Sieve`/
+    `sieve`/`factor_cache`、`smoothness`。
+  - 已知边界：素数筛缓存上限 `kSieveLimit = 20000000`，`prime`/`primepi` 超过该
+    上限抛 `BaseCoreError`；`composite` 顺序扫描上限 5,000,000；`primerange`
+    需要显式有限上界；`primorial` 结果必须能装入 `long long`；`isprime` 对
+    signed 64 位使用确定性 7 基数 Miller-Rabin；`factorint` 先试除到 1000，再用
+    确定性 Pollard Rho（`c=1..1999`、每轮迭代上限 200000），极端困难半素数可能
+    在迭代上限内未分解而抛 `BaseCoreError`；`is_perfect` 只按偶数完美数公式判定，
+    奇数完美数在切片值域内返回 false。
+  - `symmetric_residue` 复刻 Python `%` 与 `a <= m//2` 的 tie 规则（支持负模数）；
+    `crt`/`solve_congruence` 支持负模数并按上游探针复刻合并模数符号规则；
+    `crt(..., check=false)` 保留参数，但非互素时也走通用合并路径（不保证复刻
+    SymPy unchecked `gf_crt` 的未定义行为）；`solve_congruence` 空输入在 C++ 抛
+    `BaseCoreError`（SymPy 空迭代器无定义结果）。
+  - `sqrt_mod` 保留上游按因子顺序迭代后的选择规则（不保证最小非负根，例如
+    `sqrt_mod(4, 12) == 4`）；公开 `sqrt_mod_iter` 返回排序去重后的全部根（上游
+    为生成器顺序）；`sqrt_mod`/`primitive_root` 以 bool 返回是否存在（对应 SymPy
+    返回 `None`）；`drm` 严格复刻上游 `while n > b` 行为（因此 `drm(10, 10) == 10`）；
+    `count_digits` 保留首次出现顺序。
+  - C ABI 新增 `sym_ntheory_*` 整数接口（见 `symcpp.h`）：数值接口返回 `long long`，
+    失败返回 0/-1 并设置 `sym_last_status()`；布尔接口返回 1/0/-1；可选结果接口
+    `sym_ntheory_primitive_root`/`sym_ntheory_sqrt_mod` 返回 1（找到）、0（无解）、
+    -1（错误）；数组接口传入 `out`/`capacity`，返回总元素数并填充前
+    `min(capacity, count)` 项，`capacity == 0` 可查询数量；`factorint` 使用
+    prime/exponent 双数组；C ABI 的 `sym_ntheory_digits` 不暴露带最小位数的重载。
+- `polys.domains` 当前切片（`sympy.polys.domains` 基础域与错误类型）：
+  - 公共类型：`Domain`/`TypedDomain<Er>`/`Ring<Er>`/`Field<Er>`、`DomainElement`、
+    `SimpleDomain`/`CharacteristicZero`/`ConjugateDomain`/`CompositeDomain` 标记与
+    基础类、`PythonRational`、`IntegerRing`（`ZZ`）、`RationalField`（`QQ`）以及
+    `symcpp::polys::polyerrors.hpp` 中的 `BasePolynomialError`/`ExactQuotientFailed`/
+    `CoercionFailed`/`NotInvertible`/`NotReversible`/`DomainError`/
+    `UnificationFailed` 等异常；根命名空间提供 `symcpp::ZZ`/`symcpp::QQ` 别名。
+  - `ZZ` 元素是 signed 64 位 `long long`，`QQ` 元素是归一化 `PythonRational`
+    （分子分母均为 signed 64 位、分母 > 0、gcd=1）。与冻结 SymPy 一致：整数除法
+    采用 Python 向下取整 `//` 与按除数符号取余 `%`；`gcd`/`lcm` 非负；`gcdex`
+    返回 `(s, t, g)` 且满足 `a*s + b*t == g`（复刻 `sympy.external.ntheory.gcdext`
+    的零值与符号规则）；`QQ.gcd/lcm/gcdex` 复刻 Field 的清分母算法；`ZZ.sqrt` 为
+    floor isqrt，`ZZ.exsqrt`/`QQ.exsqrt` 非完全平方返回 false（对应 SymPy `None`）；
+    `canonical_unit` 负数返回 -1、其余返回 1；`ZZ.from_sympy` 接受 Integer、分母为
+    1 的 Rational 与可精确表示整数的 Float，`QQ.from_sympy` 接受 Rational（含
+    Integer）并由 Float 的 mpf 精确二进制值转有理数。
+  - 存储边界：超出 signed 64 位范围（含 `LLONG_MIN` 取负/绝对值、加减乘、`pow`
+    溢出、`lcm` 溢出、`factorial(21)`、QQ 运算/幂溢出、分子分母不匹配 64 位）抛
+    `BaseCoreError`；非精确整除抛 `ExactQuotientFailed`（文案与上游一致，如
+    `"2 does not divide 5 in ZZ"`）；零因子/不可逆元素抛相应多项式异常。与上游
+    任意精度不同，本切片不会自动升格到大整数：例如 `ZZ.gcd(LLONG_MIN, 0)` 抛
+    `BaseCoreError`；QQ `Float` 值超出 64 位分子分母范围同样抛 `BaseCoreError`。
+  - `ZZ.pow` 只接受非负指数（SymPy 对负指数会得到 Python float，不属于域元素），
+    负指数抛 `DomainError`；`QQ.sqrt` 未实现（上游同样未实现；请用 `QQ.exsqrt`），
+    抛 `DomainError`；`Float` 非有限值未接入（Infinity/NaN 尚未移植），非有限输入
+    抛 `CoercionFailed` 或 `BaseCoreError`。
+  - 明确列为后续切片的域：有限域 `GF`/`FF`、实数/复数域 `RR`/`CC`、代数数域
+    `AlgebraicField`/`CyclotomicField`、高斯域 `ZZ_I`/`QQ_I`、多项式环/分式域
+    `PolynomialRing`/`FractionField`、符号域 `EX`/`EXRAW`、`inject`/`poly_ring`/
+    `frac_field`/`old_poly_ring` 等复合构造。`Domain` 已预留对应标志位并默认 false，
+    `CompositeDomain` 仅提供基础抽象接口，`unify` 当前只支持 ZZ/QQ。
+  - `tests/golden/gen_domains.py` 与 `tests/golden/domains_runner.cpp` 覆盖 golden
+    488 条；`tests/polys/domains_api_test.cpp` 覆盖 150 条 API/异常检查。云电脑
+    普通构建 CTest 24/24、ASan/UBSan 构建同样需通过；构建缓存与 `__pycache__`
+    在提交前清理。
+  - C ABI 新增 `sym_domain_*`（84 个声明，见 `symcpp.h`）：`sym_domain_t` 为库持有
+    的 ZZ/QQ 单例句柄；元数据/标志查询返回 1/0/-1；`sym_domain_zz_*` 与
+    `sym_domain_qq_*` 覆盖算术、除法、`gcdex`、平方根、符号谓词与表达式转换；
+    QQ 使用 `sym_poly_qq_t{numerator, denominator}` 归一化对；转换接口
+    （`*_from_expr`、`*_convert_from_*`）返回 1 成功、0 CoercionFailed、-1 错误；
+    数值接口失败返回 0 并设置 `sym_last_status()`；结构体/指针参数为空返回
+    `SYM_ERR_INVALID_ARGUMENT`。
+
+- `polys.polytools` 当前切片（`sympy.polys.polytools` 首切片，稀疏多变量多项式）：
+  - 公共类型：`Poly`（值语义，内部 `std::shared_ptr<PolyData>` 共享不可变数据，
+    `PolyData`/`PolyAccess` 仅在实现中定义，公共头不暴露 Boost）、`PolyOrExpr`
+    （`eval` 的 Poly/Expr 双重返回，对应上游 `Poly.count_roots` 之外的
+    `Poly.eval` 行为）、`poly()` 包装函数；异常复用
+    `sympy/polys/polyerrors.py` 的 `ExactQuotientFailed`/`DomainError`/
+    `OperationNotSupported`/`MultivariatePolynomialError`/`GeneratorsNeeded`/
+    `GeneratorsError`/`OptionError`/`CoercionFailed`/`PolynomialError`。
+  - 存储与域：支持 `ZZ`/`QQ`（字符串别名 `Z`/`Q`，空串自动按系数是否为整数
+    选择）；系数内部统一为 64 位 `PythonRational`，公开 Expr 出入口用
+    `Integer`/`Rational`；按 `gens` 顺序的指数向量存储稀疏项，项序为 lex
+    降序（即上游 DMP 默认字典表示）。`from_expr` 接受
+    `Integer/Rational/Symbol/Add/Mul/Pow` 组成的表达式，其中幂必须是非负整数
+    指数；解析阶段直接在项图上做分配乘法和幂展开，不先构造展开后的 Expr。
+    空 `gens` 时按上游 `_parse_expr` 的符号排序自动收集：`x,y,z` 优先，随后
+    `p..w`，再 `a..o`；显式重复/空生成元、缺失生成元、非生成元符号、负幂、
+    符号幂、无效域字符串分别抛出对应异常。`from_dict` 要求非空 `gens`、指数
+    向量长度匹配且非负，重复键覆盖合并；`from_expr`/`from_dict` 的显式 `ZZ`
+    遇分数系数抛 `CoercionFailed`（消息 `expected an integer, got 1/2`）。
+  - `Poly` 打印复刻 `StrPrinter._print_Poly`：系数在前（`1/2*x + 1`）而非
+    核心 `sstr` 的 `x/2 + 1`，单项式按生成元顺序拼接（如 `Poly(x*y+y,y,x)`
+    输出 `Poly(y*x + y, y, x, domain='ZZ')`），零多项式输出
+    `Poly(0, x, domain='ZZ')`。`eq`/`operator==`/`!=` 比较 `gens`、`domain`
+    与项表；`eq(Expr)` 尝试按当前 gens/domain 重新构造再比较；`hash()` 对
+    domain/gens/项表做确定性混合。
+  - 项视图精确复刻上游零多项式特例：`terms()`/`coeffs()`/`monoms()`/`all_*`
+    在零多项式上返回单项零项 `[((0,..), 0)]`/`[0]`/`[(0,..)]`，但
+    `as_dict()` 为空、`length() == 0`；`degree()` 返回 -1（对应 `-oo`），
+    `total_degree() == 0`，`degree_list()` 为全 -1，`LC()/TC() == 0`，
+    `LM()` 为零向量，`homogeneous_order()` 以 `bool + out` 返回并区分
+    `None`（非齐次）与 `-oo`（零多项式，out == -1）；`is_monic/is_primitive`
+    对零为 false，`is_ground/is_linear/is_quadratic/is_monomial/is_homogeneous/
+    is_sqf` 对零为 true。`is_linear` 判 `total_degree <= 1`、`is_quadratic`
+    判 `total_degree <= 2`；`TC()` 是零单项式 `(0,...,0)` 的系数（缺失为 0）。
+  - 算术与域提升：`add/sub/mul/neg/abs/sqr/pow`、`add_ground/sub_ground/
+    mul_ground`；两侧 `gens` 不同时按自动生成元顺序取并集并嵌入；`ZZ` 与 `QQ`
+    混合提升为 `QQ`，ground 运算遇分数系数提升为 `QQ`；`pow(n<0)` 抛
+    `DomainError`（上游负幂会落入有理函数，本切片不支持）。
+  - 除法：`div/rem/quo/exquo` 走与上游 `dmp_rr_div`/`dmp_ff_div` 同构的递归
+    主变量除法（每层首项系数作为剩余变量的多项式做递归除法，余式非零时停止），
+    因此多元结果与普通稀疏单项除法不同：例如
+    `(x**2*y + x*y**2 + y) / (x*y + 1)` 得 `q=x`、`r=x*y**2 - x + y`（而非
+    `q=x+y`）。`auto=true` 且域为 `ZZ` 时按上游 `Poly.div/rem/quo/exquo`
+    的回退规则：`div` 仅当商和余式都能退回 `ZZ` 才返回 `ZZ` 对，否则两者都退
+    回 `QQ`；`rem` 只看余式能否退回 `ZZ`；`quo`/`exquo` 只看商。零除抛
+    `DomainError("polynomial division")`；`exquo` 非整除抛
+    `ExactQuotientFailed`，消息为 `"<g> does not divide <f>"`。
+  - `gcd/lcm/cofactors`：当前切片只支持单变量（多元非零输入抛
+    `OperationNotSupported`；零多项式参与时 `gcd` 在多元场景也可返回规范化后的
+    另一个操作数，`lcm` 有零即零）。非零 `ZZ`：`gcd` 为内容 gcd 乘本原部分并
+    取正首项，`lcm` 取正首项；`QQ`：结果均 monic。零输入细节：`ZZ` 的 `0` 与
+    `g` 的 gcd 保留 `g` 的内容并在首项为负时取反（`gcd(0, 2*x-2)=2*x-2`），
+    `QQ` 的零与 `g` 的 gcd 为 `g.monic()`；`cofactors` 返回 `(cff, cfg)`，零
+    情形按 `h = gcd(f,g)`、`cff = f/h`、`cfg = g/h` 计算（如
+    `cofactors(0, 2*x-2)` 在 `QQ` 下为 `(0, 2)`）。
+  - 规范化：`content` 对 `ZZ` 取系数绝对值的 gcd，对 `QQ` 取分子绝对值 gcd
+    除以分母 lcm；`primitive` 返回 `(content, f/content)`，保留原始首项符号，
+    零多项式返回 `(0, 0)`；`monic(auto=true)` 在 `ZZ` 先升到 `QQ` 再除 LC，
+    `monic(auto=false)` 在 `ZZ` 下要求 LC 整除全部系数，否则抛
+    `ExactQuotientFailed`；零多项式 `monic(true)` 在 `ZZ` 返回 `QQ` 零、
+    `monic(false)` 保持 `QQ` 零；`primitive` 后 `is_primitive` 与上游一致按
+    内容是否为 1 判定。
+  - 微积分/代入/齐次化/平方自由/结式：`diff()` 默认对第 0 生成元求一阶导，
+    `diff(gen, times)` 支持生成元索引或名称；上游 Python 的
+    `f.diff(x, 2)` 会把 `2` 当作第二个生成元，本 C++ 接口显式用
+    `times` 参数，golden 生成器用 `diff((x, 2))` 对齐语义。`eval(gen, value,
+    auto)` 部分代入返回 `Poly`（去掉该生成元），全部代入返回 `Expr`；`ZZ` 遇
+    分数代值在 `auto=true` 时提升为 `QQ`，`auto=false` 抛
+    `DomainError("Cannot evaluate at 1/2 in ZZ")`。`homogenize(s)` 在 `s` 不在
+    gens 时追加生成元并按总次数补幂；`s` 已在 gens 时直接改该生成元指数并
+    **按字典键覆盖**（复刻上游 `DOM.homogenize` 的 dict 碰撞行为，例如
+    `Poly(x**2+1,x).homogenize(x) == Poly(x**2,x)`）。`sqf_part` 对非零单变量
+    按 `gcd(f, f')` 取平方自由部分（`ZZ` 取本原部分，`QQ` 取 monic），常量
+    得 1，零得零；`is_sqf` 对零/常量/单项式直接 true（包括多元单项式），其余
+    非零多元抛 `OperationNotSupported`。`resultant` 单变量 Sylvester 行列式，
+    任一为零得 0、两常量得 1；`discriminant` 单变量公式
+    `(-1)^(n(n-1)/2) * Res(f,f')/LC(f)`，零/常量得 0、线性得 1；多元分别抛
+    `MultivariatePolynomialError`。
+  - 明确未纳入本切片的 `polytools` 能力：复合多项式环域（如 `ZZ[y]`）及任意
+    `gens` 之外符号作系数、`Float`/`RR`/`CC`/有限域/模数/代数扩张域、`factor`/
+    `factor_list`/`cancel`/`apart`/`GroebnerBasis`/根隔离与区间/`nroots`/
+    `intervals`/`sturm`、多元 `gcd/lcm/cofactors/sqf_part/is_sqf`（非平凡）与
+    多元结式/判别式、顶层表达式返回重载（`gcd(expr, expr)`、`factor(expr)`
+    等；当前提供 `Poly` 方法、`poly()` 与 C ABI）、非交换/假设参数选项。
+  - `tests/golden/gen_polytools.py` 与 `tests/golden/polytools_runner.cpp` 覆盖
+    golden 689 条；`tests/polys/polytools_api_test.cpp` 覆盖 169 条 API/异常
+    检查；`tests/capi/smoke.c` 追加 `sym_poly_*` C ABI 烟测。云电脑普通构建
+    CTest 与 ASan/UBSan 构建均需通过；构建缓存与冻结 SymPy 的 `__pycache__`
+    在提交前清理。
+  - C ABI 新增 `sym_poly_*`（见 `symcpp.h`）：`sym_poly_t` 为不透明多项式句柄
+    （`sym_poly_free` 释放）；`sym_poly_from_expr`/`sym_poly_from_dict`/
+    `sym_poly_zero`/`sym_poly_one` 构造，`sym_poly_str`/`as_expr`/`domain_name`/
+    `lc`/`tc`/`content` 查询，数值/布尔谓词返回 `long long`/`1,0,-1` 并设置
+    `sym_last_status()`；`sym_poly_div`/`cofactors`/`primitive`/`eval` 用输出
+    参数返回多结果（`eval` 恰好一个输出句柄非空）；其余算术、除法族、`gcd`/
+    `lcm`、`monic`/`diff`/`homogenize`/`sqf_part`/`resultant`/`discriminant`
+    返回新句柄或 `NULL`；空指针参数统一映射为 `SYM_ERR_INVALID_ARGUMENT`。
+
+- `core.expand` 当前切片（`sympy/core/expr.py::Expr.expand`、`sympy/core/function.py`
+  包装器、`Mul._eval_expand_mul`、`Pow._eval_expand_*`、`exp`/`log` 的展开钩子、
+  `binomial._eval_expand_func`、`radsimp.fraction`）：
+  - 公开头 `include/symcpp/core/expand.hpp`：`ExpandOptions` 对应
+    `deep/power_base/power_exp/mul/log/multinomial/basic/func/force/factor/exact/frac/numer/denom/modulus`；
+    `expand(expr, options)`、`expand(expr)` 及 `expand_mul/expand_multinomial/
+    expand_log/expand_power_base/expand_power_exp/expand_func`。`modulus <= 0`
+    或空表达式抛 `BaseCoreError`；`modulus` 对 `Float` 系数抛明确域错误（当前切片
+    不移除 Float 系数取模）。`complex`/`trig`/`subproduct` hints 因对应函数类未
+    移植未暴露；`basic` 为签名兼容空操作。
+  - 主循环复刻 `Expr.expand`：先按排序后的 hint 执行一次（`mul` 排在 `multinomial`
+    后），再做 `multinomial -> mul -> log` 直到不动点；`frac`/`numer`/`denom`
+    预处理走 `fraction(expr, exact)`；`modulus` 后处理对所有项（含独立常数项）
+    的数值系数按 `coeff % modulus` 归约并丢弃零项。
+  - `expand_mul`：整数/有理/符号 Mul 展开、`frac` 分子分母拆解、幂与加法乘积
+    分发；`expand_multinomial`：纯有理复数 `(a+bi)**n` 快速路径与一般多项式/加法
+    二项式展开（用阶乘/二项式系数实现 multinomial）；`expand_power_base` 按
+    `Pow._eval_expand_power_base` 处理 `force` 与正性假设；`expand_power_exp`
+    对 `Power(Add)` 的 `Exp`/数字底/一般底拆分；`expand_log` 支持
+    `force/factor` 及整数 perfect_power/factorint 展开；`expand_func` 支持
+    `binomial(x, k)` 展开为下降阶乘/分母。
+  - 修复 `src/core/mul.cpp` 以对齐上游 `Mul.flatten`：数值底非有理指数走
+    `num_exp`（同指数合并如 `2**x*3**x -> 6**x`，不同指数保持 `2**x*2**y` 乘积），
+    符号幂按 `_gather_if_needed` / `_gather` 按“指数系数 × 指数项”分组，不再把
+    同底任意指数无条件相加（如 `x**y*x**z` 保持分离）。该修复是
+    `expand(2**(x+y)) -> 2**x*2**y` 与 `expand_power_exp` 等价的前提，既有 26 项
+    CTest 回归与新增 2 项 expand 测试全部通过。
+  - 明确未纳入本切片的边界：`expand_log(factor=False)` 对“整系数 log 的乘除比值”
+    的上游 `_handleMul` 特殊替换未实现（普通 `factor=False` 保持不分解，`factor=True`
+    可分解）；`modulus` 的 Float 系数、超出 64 位范围的 `factorint`（`factor=True`
+    时仅有 perfect_power 根搜索兜底）未覆盖；`complex`/`trig`/`subproduct` hints
+    未暴露。
+  - `tests/golden/gen_expand.py` 与 `tests/golden/expand_runner.cpp` 覆盖 golden
+    442 条（默认展开、选项矩阵、包装器、modulus/frac/numer/denom、随机差分）；
+    `tests/core/expand_api_test.cpp` 覆盖 43 条 API/异常检查；C ABI 新增
+    `sym_expand`/`sym_expand_with_options`/六个 `sym_expand_*` 包装器与
+    `sym_expand_options_t`，`tests/capi/smoke.c` 追加烟测。云电脑普通 CTest 与
+    ASan/UBSan 构建需通过；构建缓存与冻结 SymPy `__pycache__` 提交前清理。
+
+- `utilities` 当前切片（`sympy/utilities/{iterables,memoization,timeutils}.py`，边界补齐后）：
+  - `include/symcpp/utilities/iterables.hpp` + `src/utilities/iterables.cpp`：
+    - 基础序列：`is_palindromic`（含负切片索引）、`flatten`（同构嵌套
+      `std::vector` 无限层级，递归深度上限 512）、`flatten_levels<Levels>`（编译期
+      层级推导，`Levels=0` 返回原序列，负数 `static_assert`）、`unflatten`、
+      `reshape(seq, ReshapeTemplate)`（`ReshapeTemplate` 支持 `COUNT/LIST/TUPLE/SET`
+      节点与嵌套模板；`ReshapedValue<T>` 保留 `LIST/TUPLE/SET/LEAF` 类型；错误文案与
+      上游一致，零计数/负计数/不整除/根为 COUNT/递归深度超限抛 `UtilitiesError`）、
+      `group`/`group_counts`、`variations`、`subsets`、`cartes`、`prefixes`/
+      `postfixes`、`common_prefix`/`common_suffix`、`take`、`uniq`、`has_dups`/
+      `has_variety`、`rotate_left`/`rotate_right`、`least_rotation`、`minlex`、
+      `runs`、`rotations`、`sift`/`sift_binary`、`dict_merge`、`topological_sort`；
+      组合递归函数（`combinations_rec`、`combinations_with_replacement_rec`、
+      `permutations_rec`、`product_rec`、`cartesian_rec`）统一带递归深度守卫
+      （上限 512），对抗性深递归抛 `UtilitiesError("maximum recursion depth exceeded")`。
+    - 图与多重集：迭代式 Tarjan `strongly_connected_components(vertices, edges)` 与
+      `connected_components(vertices, edges)`（保持上游分量顺序；未知边端点抛
+      `UtilitiesError("edge endpoint not in vertex set")`，长链图不依赖 C++ 调用栈）；
+      `multiset(seq)`（首次出现顺序）、`roundrobin(seqs)`、`sequence_partitions(l,n)`
+      与 `sequence_partitions_empty(l,n)`（非空分区在 `n > len(l)` 时提前剪枝，避免
+      不可行分支的指数回溯；递归深度上限 512）。
+    - 整数分区与多重集排列：`PartitionInfo{count, parts}`、`partitions(n[,m[,k]])`、
+      `partitions_with_size(...)`（map 按 key 升序，非法参数返回单个空 map/count 0）、
+      `ordered_partitions(n,m=-1,sort=true)`、`binary_partitions(n)`（每个结果独立
+      拷贝，溢出防护）；`multiset_combinations(m,n)`、`multiset_permutations(m[,size])`、
+      `permute_signs(t)`（符号按上游 `pop()` 顺序，首非零元素变化最快）、
+      `signed_permutations(t)`；负数 n 抛 `UtilitiesError("n cannot be negative")`。
+    - 输出捕获：`capture(func)` 用 `std::cout.rdbuf` 捕获写入 `std::cout` 的文本，
+      返回 `std::string`；`func` 抛异常时恢复原缓冲区并原样重抛。仅捕获 C++
+      `std::cout`（不重定向 C stdio/文件描述符；全局流缓冲非线程安全）。
+    - 语义记录：上游 `binary_partitions` 与 `ordered_partitions` 的 m 分支会 yield
+      同一个可变 list 引用（直接 `list(...)` 收集得到引用别名，全部指向最终状态）；
+      C++ 返回独立值，与上游逐项快照 `[p[:] for p in ...]` 一致；golden 生成器按
+      快照记录。`sequence_partitions` 增加了对不可行 `n > len(l)` 的前置剪枝（输出
+      集合与上游一致，但避免上游同款的组合爆炸）。
+  - `include/symcpp/utilities/py_container.hpp` + `src/utilities/py_container.cpp`：
+    - 自研 `PyValue`（别名 `PyContainer`），模拟 Python 异构嵌套值：
+      `NONE/BOOL/INT(64 位)/FLOAT/STRING/LIST/TUPLE/SET`；隐式标量构造与
+      `none()/boolean()/integer()/real()/string()/list()/tuple()/set()` 工厂；
+      `kind()`、`is_*`、检查式 `as_bool/as_int/as_float/as_string`（类型不符或
+      越界抛 `UtilitiesError`）、容器 `size/empty/items/at/operator[]/front/back`。
+    - 值语义与写时复制：复制共享不可变序列快照；`append/extend/add/clear` 仅对
+      list/set 开放，写入时替换新快照而不影响旧副本；`set(...)` 按首次出现顺序做
+      结构化去重（不要求元素可哈希，因此允许嵌套 list/set 的集合，这是对 Python
+      `set` 可哈希限制的模型扩展）；空 set 的 `repr()` 为 `set()`。
+    - `str()`/`repr()` 输出 Python 风格文本：None/True/False、整数、17 位精度
+      浮点（整数值补 `.0`，nan/inf/-inf）、字符串按 Python 规则选择单/双引号并
+      转义反斜杠、所选引号与 `\n`/`\r`/`\t`、list 的 `[]`、tuple 的 `()` 与单元素尾逗号、
+      set 的 `{}`；比较为**严格 kind-sensitive 结构比较**（容器按元素字典序），
+      不做 Python 的 bool/int/float 跨类型数值提升，NaN 视为等于 NaN 以保持有序
+      容器/算法确定性；比较与 `repr`/`str` 递归深度上限 512，超限抛
+      `UtilitiesError("maximum recursion depth exceeded")`。
+    - 与上游序列函数的异构接入：`flatten(PyValue)` / `flatten(PyValue, levels)`
+      （levels=0 原样返回，levels>0 逐层展开，负数报错）、`unflatten(PyValue, n)`、
+      `reshape(PyValue, PyValue)`（保留最外层 list/tuple/set 类型以及模板内嵌套
+      LIST/TUPLE/SET 类型；模板计数把 bool 当作 int（True=1、False=0），与 Python
+      `isinstance(bool, int)` 一致；`ReshapeTemplate` 可桥接到 PyValue 重载）、
+      `is_palindromic(PyValue, i, j)`；顶层字符串按 Python 可迭代对象逐字符处理
+      （`flatten("ab") -> ['a','b']`，嵌套字符串仍为标量）；`reshape` 对顶层
+      字符串复刻 Python `str(list)` 的结果（返回字符串值而非容器）。非 ASCII 的
+      字符串字符遍历按 UTF-8 字节进行（Python 按 Unicode 码点），属已记录边界。
+  - `include/symcpp/utilities/numbering.hpp`：`NumberedSymbols(prefix, start, exclude)`
+    与 `numbered_symbols(...)`；`next()`、`take(n)`、`prefix()`、`next_index()`、
+    `overflowed()`；使用 `Symbol::make` 与结构相等 `eq` 跳过 `exclude`，`start` 可为
+    负数，`long long` 索引递增到 `LLONG_MAX` 后下一次调用抛
+    `UtilitiesError("numbered_symbols index overflow")`（排除最大索引时同样抛错）。
+  - `include/symcpp/utilities/memoization.hpp`：`recurrence_memo(initial, f)` 与
+    `assoc_recurrence_memo(base, f)` 对应上游装饰器；提供 `cache_length()`、
+    `fetch_item()`、`fetch_range()`（递归缓存）及 `fetch_row()`（关联缓存），
+    越界抛 `std::out_of_range`，下标为非负 `std::size_t`。
+  - `include/symcpp/utilities/timeutils.hpp` + `src/utilities/timeutils.cpp`：
+    `time_scale_for(time)` 复刻单位阶数公式（含 <=0 取 ns 与 >1000s 的 Python
+    负索引行为）；`timed`/`timed_with_clock` 使用上游 repeat=3、自适应 number
+    （最多 9 轮增长，`limit < 0` 表示 None）；`timethis(name, func)` 作为
+    `@timethis(name)` 的 C++ 类比：按逗号切分并 trim `SYMPY_TIMINGS`，未启用时直接
+    调用 `func`，启用时用线程局部 `TimingScope` 构造嵌套计时树，最外层结束时按
+    `- 0.00 name` / 子级 `-- 0.00 name` 格式打印到 `std::cout` 并恢复流格式；支持
+    void 与返回值两种可调用对象，异常由 RAII 恢复计时栈并原样传播。与上游差异：
+    环境变量在每次调用时读取（上游在 import 时快照）、不记录参数元组、无 Python
+    `func.func_name` 的旧式属性缺陷。
+  - 剩余边界：`flatten(..., cls=...)` 对 `Basic` 子类与 `NDimArray.args` 的
+    扁平化不支持；`PyValue` 未模拟 Python 的 dict/bytes/range/frozenset/生成器等
+    值类型，且比较不做 bool/int/float 跨类型数值提升、非 ASCII 字符串按 UTF-8
+    字节遍历、浮点 `repr` 使用 C++ 17 位格式化而非 Python 最短表示算法；
+    `iterables.py` 其余函数未纳入：`iproduct`/`ibin`、`filter_symbols`、
+    `multiset_partitions`、`kbins`、`generate_bell`/`generate_involutions`/
+    `generate_derangements`/`multiset_derangements`/`random_derangement`、
+    `necklaces`/`bracelets`/`generate_oriented_forest`、`iterable`/`is_sequence`/
+    `postorder_traversal`/`interactive_traversal`/`default_sort_key`/`ordered`；
+    `numbered_symbols` 仅支持普通 Symbol（无 `cls` 和 assumptions 参数）；
+    `timethis` 无参数元组；utility 模板接口暂未扩展 C ABI（C ABI 继续只服务
+    表达式接口）。
+  - `tests/golden/gen_utilities.py` 与 `tests/golden/utilities_runner.cpp` 覆盖
+    golden 994 条（在首切片 752 条及此前 939 条基础上新增 `flatten_py`/
+    `reshape_py`/`unflatten_py`/`is_palindromic_py` 异构容器用例：嵌套
+    list/tuple/set、None/bool/int/float/string、`levels=0/1/2/3`、顶层字符串
+    迭代与切片、`reshape` 嵌套零计数/外层类型保留/bool 计数/字符串 seq，共 55 条）；
+    runner 的 `Val`/解析器扩展了 `None`、单双引号字符串及转义、浮点与 `set()`
+    字面量，并以 `PyValue::repr()` 作为期望输出。
+    `tests/utilities/utilities_api_test.cpp` 覆盖 263 条 API/异常/边界/时钟注入/
+    `timethis` 捕获检查（含 PyValue 构造/访问/异常、写时复制、set 去重、
+    repr 引号与转义、kind-sensitive 比较、深度上限、异构 flatten/unflatten/
+    reshape/is_palindromic、顶层字符串、与通用 `std::vector<PyValue>` 算法配合，
+    以及此前的 `capture` 异常恢复缓冲、`numbered_symbols` 溢出、非法图端点、长链
+    迭代 Tarjan、递归深度上限、组合不可行剪枝、`reshape` 错误路径、`timethis`
+    嵌套与异常路径）。普通 Debug CTest 30/30 通过，utilities golden 994/994、
+    API 263/263 通过；ASan/UBSan 构建下 utilities golden 994/994、API 263/263
+    均通过。
+
+- `sets` 当前切片（`sympy/sets/sets.py` 与 `handlers/{union,intersection,issubset}.py`）：
+  - `include/symcpp/sets/sets.hpp` + `src/sets/sets.cpp`：
+    - 节点：`EmptySet`、`UniversalSet`（单例）、`FiniteSet`、`Interval`（有限实数
+      数值端点与开闭标志）、`Union`、`Intersection`、`Complement`；`SymmetricDifference`
+      与上游一致直接求值，不保留独立节点。
+    - 构造与简化：`FiniteSet` 去重并按 `Set._infimum_key` 的语义排序（平局再按
+      `_nodes` 节点数与 `default_sort_key`）；`Interval` 处理反向/相等端点与开闭归一；
+      `Union` 处理区间合并、有限元素与任意非有限分量（如 `Complement`）对开区间
+      端点的闭合规则；`Intersection` 先执行 `_handle_finite_sets` 风格的有限集
+      逐元素 sift/迭代消去/冗余 other 检测，再做 Union 分配与 Complement 提取；
+      `Complement` 覆盖 Union 分配、Complement 嵌套、FiniteSet/FiniteSet 符号拆分、
+      FiniteSet 与区间等非有限集的 sift 拆分、区间差；按上游 `SymmetricDifference.reduce`
+      保持 `B._symmetric_difference(A)` 的方向性（`EmptySet`/`UniversalSet` 作为第二
+      参数时直接返回第一参数）。
+    - 查询与关系：`set_contains`、`set_is_subset`、`set_is_proper_subset`、
+      `set_is_superset`、`set_is_proper_superset`、`set_is_disjoint`、`set_is_empty`、
+      `set_is_finite_set`、`set_is_number_like`；成员/子集判定使用 `Tri` 三值，
+      符号成员在无法判定时返回 `Tri_Unknown`。
+    - 打印与解析：`str`（`_print_FiniteSet`/`_print_LatticeOp` 的显示排序、区间开闭
+      记法与集合记法）、`srepr`（内部 `_infimum_key` 参数顺序）、LaTeX（`\emptyset`、
+      `\mathbb{U}`、`\{...\}`、`[...]`、`\cup`/`\cap`/`\setminus`）；解析器支持
+      `EmptySet`、`UniversalSet`、`FiniteSet`、`Interval`（2–4 参数）、`Union`、
+      `Intersection`、`Complement`、`SymmetricDifference` 构造。
+  - 已知边界（本切片不做，留待后续）：无 `Infinity`/`NaN` 节点，`Interval` 仅接受
+    有限实数数值端点；无 `Reals`/`Complexes`/`Range`/`ImageSet`/`ProductSet`/
+    `ConditionSet`/`PowerSet`/`Ordinal`/`ComplexRegion`；无 `Relational`/`Eq`/`Gt`
+    等关系节点，符号成员无法判定时为三值 `Tri_Unknown` 而不是关系式；解析器暂不
+    支持 `Interval.open`/`Lopen`/`Ropen` 点语法及 `-` 作为集合差运算符；`SymmetricDifference`
+    无独立节点；`Complement(UniversalSet, ...)` 保持 `Complement` 节点。
+  - 测试与验证：
+    - `tests/golden/gen_sets.py` 生成 `tests/golden/golden_sets.tsv`（116 条输入/
+      `str`/`srepr`，包含 8 条从随机差分中筛出的符号边界回归）与
+      `tests/golden/golden_sets_relations.tsv`（88 条关系/属性查询）；
+      `tests/golden/sets_runner.cpp` 覆盖 golden；`tests/sets/sets_api_test.cpp`
+      覆盖 110 条直接 API/异常/边界/解析器接入检查。
+    - 普通 Debug CTest 32/32 通过，sets golden 116/116、relations 88/88、
+      API 110/110 通过；ASan/UBSan 构建下完整 CTest 32/32 通过。
+    - 随机差分（seed 12345，230 表达式 + 193 关系，已修复并复核）：230/230、
+      193/193 通过。修复的典型问题包括：Union 开区间端点被非有限分量闭合；
+      Intersection 有限集与符号成员的部分已知处理；FiniteSet 差集在符号成员下的
+      sift 拆分；错误增加 `Intersection - B` 分配导致的递归循环（上游并不做此
+      分配）；`SymmetricDifference` 方向性；`_infimum_key` 对 `Intersection`/`Complement`
+      应为 `+oo` 以及并列时 `_nodes` 节点数优先于 `default_sort_key`。
+
+- `simplify` 首切片（`sympy/simplify/powsimp.py` 与 `sympy/simplify/radsimp.py`
+  的 `fraction`/`numer`/`denom` 段）：
+  - `include/symcpp/simplify/powsimp.hpp` + `src/simplify/powsimp.cpp`：
+    - `powsimp(expr)`、`powsimp(expr, PowsimpOptions)`、字符串关键字重载
+      `powsimp(expr, "all"|"exp"|"base", deep, force)`（非法关键字抛
+      `BaseCoreError`，对应上游 `ValueError`）。
+    - 按上游流程实现 `combine='all'/'exp'/'base'`：exp 通道合并公共底数指数、
+      将 exp 按 `(E, arg)` 参与底数合并、把数值有理系数并入指数（如 `2**x/4 ->
+      2**(x - 2)`）、正向/极性底数的倒数底数配对，以及 `powsimp.py` L222–373 的
+      有理幂 Mul 底数重组（`x**2*y*sqrt(x*sqrt(y)) -> (x*sqrt(y))**(5/2)`，而
+      `x*y*sqrt(x*sqrt(y))` 因假设不足保持不变）；base 通道从指数提取有理系数
+      并在同指数底数间按假设/`force` 合并。
+    - `_denest_pow` 的整数底数完美幂分解已接入 exp 通道与 `powdenest`：
+      如 `4**x -> 2**(2*x)`、`8**a -> 2**(3*a)`，`12**a` 等非完美幂保持。
+    - `powdenest(expr, force=False)` 先跑默认 `powsimp`，再以后序遍历
+      （`xreplace(Transform(_denest_pow))` 风格）处理嵌套幂、exp-log 因子
+      （`exp(3*x*log(2)) -> 2**(3*x)`、`exp(y*(log(a)+log(b))) -> (a*b)**y`、
+      `exp(log(x)/2) -> sqrt(x)` 等由核心/本转换协作完成）。
+    - `powdenest(expr, true)` 模拟上游 `force` + `posify` 路径：先展开外层
+      底数为 Pow/exp 的嵌套幂与有理/整数指数的 Mul 底数，再强制 `powsimp`，
+      显式补做正假设下 SymPy 自动拆开有理幂 Mul 底数的行为
+      （`sqrt(x*y) -> sqrt(x)*sqrt(y)`，`sqrt(x**2*y**2) -> x*y`），最后再展开
+      一次嵌套幂并跑 `_denest_pow`；因此 `x**(-y)` 可往返回原式、
+      `sqrt(x)*sqrt(y)` 不被合并、`(x**2*y**2)**z -> (x*y)**(2*z)`、
+      `(x**2*y**2)**(1/3) -> x**(2/3)*y**(2/3)`、
+      `x**2*y*sqrt(x*sqrt(y)) -> x**(5/2)*y**(5/4)`。
+    - 边界：当前核心没有带假设的 `Symbol(..., positive=True)`，依赖用户假设的
+      分支只由现有三值 `ask()` 能判定的部分触发；`force=True` 用显式重写模拟
+      正假设；`powdenest` 的 `polar` 关键字与 polar 节点未实现；Mul 底数的
+      符号指数公因子提取（如 `(x**(2*i)*y**(4*i))**j`）尚未实现（目前会保持
+      原式）；`powsimp` 的 `measure=count_ops` 参数未暴露（内部排序用节点数
+      近似 `count_ops`）；`powsimp` exp 通道内的 `_denest_pow` 只接入整数完美幂
+      部分，未接入完整 logcombine/gcd 轨迹。
+  - `include/symcpp/simplify/radsimp.hpp` + `src/simplify/radsimp.cpp`：
+    - `fraction(expr, exact=False)` 返回 `(numer, denom)`，`numer`/`denom` 为
+      对应包装；对 Mul 逐因子拆分：精确有理数拆分子分母（含负号到分子），
+      Pow/exp 按指数正负拆分，未知符号的 Mul 指数按负首系数拆分
+      （`x**(-y) -> (1, x**y)`、`x**(-2*y) -> (1, x**(2*y))`、
+      `2*x**(-y) -> (2, x**y)`、`exp(-x) -> (1, exp(x))`）；Add 不做通分；
+      `exact=True` 保留符号负指数和 `exp(-x)` 在分子，但负的数值有理指数仍
+      拆到分母（`x**(-3/2) -> (1, x**(3/2))`）。
+    - 边界：核心没有 `evaluate=False` 构造路径，`exact=True` 的未求值 Mul
+      无法原样保留，会返回规范化 Mul。
+    - 第二切片 `collect_sqrt` / `split_surds` / `rad_rationalize`：
+      - `collect_sqrt(expr)` 先按 `Expr.as_content_primitive()` 提取正有理内容
+        （Add 各精确有理系数分子 gcd / 分母 lcm，单项同理），再收集含数值平方根
+        （指数为分母 2 的 Rational）或 `I` 的项：`a*sqrt(2) + b*sqrt(2) ->
+        sqrt(2)*(a + b)`、`I*x + I*y -> I*(x + y)`、
+        `sqrt(2)*x + sqrt(2)*y/2 -> sqrt(2)*(2*x + y)/2`、
+        `2*sqrt(2)*x + 4*sqrt(2)*y -> 2*sqrt(2)*(x + 2*y)`；收集变量按
+        SymPy `ordered` 的 `_nodes`（节点数）再 `default_sort_key` 排序，
+        收集到唯一项后停止继续收集；`sqrt(x)` 等非数值根式不收集。
+      - `collect_sqrt_unevaluated(expr)` 对应上游 `collect_sqrt(expr,
+        evaluate=False)` 的 `(args, nrad)` 结果：返回按 `_nodes` +
+        `default_sort_key` 排序的项列表并把内容乘入每项；`nrad` 按上游
+        `evaluate=False` 规则统计含分母 2 有理指数 Pow 或 `I` 的项（包含
+        `sqrt(x)` 这类非数值根式），无收集也无根式时把和包成单项。
+      - `split_surds(expr)` 按上游排序项、`as_coeff_Mul`、对 `Pow` 的
+        `s**2` 求 `_split_gcd`，并在 `b2` 为空且 `b1` 长度 >=2 时做第二次
+        gcd 分解（`sqrt(6)+sqrt(10)+sqrt(14) -> (6, 1 + sqrt(15)/3 +
+        sqrt(21)/3, 0)`）；`rad_rationalize(num, den)` 迭代执行
+        `a = a*sqrt(g); num=(a-b)*num; den=a**2-b**2` 并 `expand_multinomial`
+        + `expand_mul`（`_mexpand` 单轮），非 Add 分母原样返回。
+      - 边界：`collect_sqrt` 的 `as_content_primitive` 只覆盖精确有理系数核心
+        （Float 系数按无有理内容处理）；`CollectSqrtResult` 是 C++ 对 Python
+        异构元组返回值的结构化替代；`split_surds` 只接受 Add 且根式项须为有理
+        系数乘正整数的平方根（与 `rad_rationalize` 上游文档域一致），非 Add、
+        无根式项或符号根式（如 `sqrt(x)`）抛 `BaseCoreError`；`rad_rationalize`
+        对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
+        检查处抛 `BaseCoreError`；第二切片当时未移植 `radsimp`、
+        `collect_const`、`collect_abs`、`gcd_terms`、`Factors`、
+        `sqrtdenest`（其中 `collect_const` 与 `Factors` 所需子集在第六切片补齐）。
+    - 第三切片 `fraction_expand` / `numer_expand` / `denom_expand`（含
+      `expand_fraction`/`expand_numer`/`expand_denom` 模块别名）：
+      - 实现位于 `radsimp.hpp` / `radsimp.cpp`，是核心 `expand()` 的薄封装：
+        `fraction_expand(expr, hints)` 复制 `ExpandOptions` 并强制 `frac=true`；
+        `numer_expand(expr, hints)` 先用 `fraction(expr, hints.exact)` 拆分，
+        再强制 `numer=true` 展开分子后 `div` 回分母；`denom_expand(expr, hints)`
+        同理强制 `denom=true` 展开分母再 `div`。`hints` 采用核心 `ExpandOptions`
+        暴露上游 `**hints` 关键字（`deep`/`power_base`/`power_exp`/`mul`/`log`/
+        `multinomial`/`basic`/`force`/`factor`/`exact` 等）。
+      - 核内 `expand_impl` 的 `frac`/`numer`/`denom` 预处理已在 core.expand
+        切片中按上游顺序实现；本切片同时修复 `Mul::make` 对 `exp` 因子的
+        `as_base_exp` 指数收集，使 `fraction_expand((exp(x)+1)/exp(x), exact=True)`
+        展开出的 `exp(-x)*exp(x)` 能自动化简为 `1`，与 SymPy 一致
+        （`exp(-x) + 1`）。
+      - 边界：`ExpandOptions` 是结构化关键字集合，不支持 Python 重复关键字
+        错误（例如同时显式传入 `frac=False` 与包裹器的强制 `frac=True` 时
+        由包裹器覆盖为 `True`）；上游 `radsimp(...)` 主函数仍因依赖未移植的
+        `collect`/`Factors` 等保持未移植。解析器未登记这些调用名，当前经 C++
+        API 调用。
+    - 第四切片 `collect` / `rcollect`（`sympy/simplify/radsimp.py`）：
+      - `collect(expr, sym, options)` 与 `collect(expr, syms, options)` 实现
+        上游 `collect()` 的主流程：按 `ExpandOptions` 风格的
+        `CollectOptions`（`exact` 三态枚举 `CollectExactFalse` /
+        `CollectExactTrue` / `CollectExactNone`、`func` 回调、
+        `distribute_order_term` 兼容字段）收集幂、乘积、`exp`/`log` 及一般
+        子表达式模式；`exact=False` 允许指数近似匹配，`exact=True` 要求精确
+        整数/有理指数，`exact=None` 额外从项中发现复合生成元并按需回退到
+        `exact=False`。`collect_dict()` 提供 `evaluate=False` 的字典视图，
+        返回按 `default_sort_key` 排序的 `(key, value)` 向量（与上游 Python
+        dict 的键值语义一致，顺序固定）。
+      - 非 `Symbol`/`-Symbol` 模式按上游 `Dummy` 替换语义实现：以内部唯一
+        占位符号同时替换所有复合模式（`x*y`、`x*log(x)`、`x**y`、`exp(x)`、
+        `a*x + b*x` 等），递归调用收集后再 `xreplace` 还原；指数替换复刻
+        `Pow._eval_subs` 的整数幂比例拆分（`x**(y+1).subs(x**y, D) ->
+        D*x`、`x**(2*y) -> D**2`、`exp(2*x) -> D**2`），乘法模式按因子集合
+        替换并把独立因子留在剩余系数中。`func` 按上游递归位置的规则应用到
+        每个结果桶（包括未匹配桶）。
+      - `rcollect(expr, sym/syms)` 按上游递归：若表达式不含目标模式直接返回；
+        重建 Add/Mul/Pow/exp/log 与 factorial/subfactorial/factorial2/rf/ff/
+        binomial 子节点后，在 Add 节点调用默认 `collect`。
+      - 边界：当前核心没有 `Wild`、`Derivative`、`Order`、`Dummy` 节点；
+        因此通配符匹配、导数阶数与 `distribute_order_term`/`getO/removeO` 的
+        Order 项处理未启用（`distribute_order_term` 仅保留签名语义，Order 项
+        不进入表达式核心）；`Pow._eval_subs` 的分数幂合并分支需要
+        `positive`/`real` 假设，仅在整数比例时替换，带假设底数的分数幂
+        边界留待假设切片；乘法模式的替换按当前规范因子做集合匹配，不支持
+        上游 `Mul._eval_subs` 对非整数幂的 `breakup` 分解；`rcollect` 对
+        集合/布尔等非算术节点保持原样不遍历参数。解析器尚未登记
+        `collect`/`rcollect` 调用语法，当前经 C++ API 调用。
+      - 测试：`tests/golden/gen_simplify_collect.py` 生成
+        `tests/golden/golden_simplify_collect.tsv`（52 个表达式 ×
+        `collect`/`collect_exact`/`collect_none` 共 156 条，加上 9 条
+        `rcollect`，总计 165 条 `str`/`srepr`）；
+        `tests/golden/simplify_collect_runner.cpp` 回放，
+        `tests/simplify/simplify_collect_api_test.cpp` 覆盖 24 条
+        API/字典渲染/回调/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja
+        Debug）下 golden 165/165、API 24/24 通过；额外随机差分（seed
+        20270105，规范化输入 796 条 `collect`/`rcollect` 对照）796/796
+        通过；完整 CTest 44/44 通过。
+    - 第五切片 `clear_coefficients`（`sympy/simplify/simplify.py`，并含
+      `core/expr.py`/`core/add.py`/`core/mul.py`/`core/power.py`/
+      `core/numbers.py` 的默认 `as_content_primitive(radical=False,
+      clear=True)` 与 `Add.primitive()` 核心逻辑）：
+      - `clear_coefficients(expr)` / `clear_coefficients(expr, rhs)` 返回
+        `(primitive_expr, new_rhs)`：按上游循环反复提取有理内容
+        `as_content_primitive()`，把系数作用到 `rhs`（除法），再用
+        `as_coeff_Add(rational=True)` 剥去常数项并从 `rhs` 减去；有理数输入
+        直接返回 `(0, rhs - expr)`；结束后做 `signsimp` 符号规范化并按
+        `could_extract_minus_sign()` 翻转 `expr`/`rhs`。
+      - 内部实现默认 `as_content_primitive`：Rational 返回绝对值为内容
+        （负号进 primitive）、Float 保持 `(1, self)`；Add 对每项递归后取
+        `Add.primitive()`（分子 gcd / 分母 lcm 的精确有理系数提取）；Mul
+        递归相乘各因子内容并重建 primitive；Pow 实现整数/有理指数下的底数
+        内容提取与有理底数指数的整数幂拆分（如
+        `4**((1+y)/2) -> 2*4**(y/2)`、`3**((5+y)/2) -> 9*3**((y+1)/2)`），
+        并用 `_keep_coeff` 语义保留 `1/2*(y+1)` 这类未求值规范 Mul
+        结构，以匹配上游 `srepr` 中的 `Mul(Rational(1,2), Add(...))` 形态。
+      - `signsimp_node` 的 Mul 分支在无符号翻转且无因子变化时返回原节点，
+        从而在最终符号规范化阶段不把上述未求值 Mul 重新求值；该调整也保持
+        既有 signsimp 测试通过。
+      - 边界：只实现 `as_content_primitive` 默认 `radical=False,
+        clear=True` 路径，未暴露 `radical=True` 与 `clear=False` 选项；
+        无自由符号分支返回的 `factor_terms()` 结果在符号常量表达式中可能做
+        更多符号公因子分解，本切片统一使用有理内容/primitive 提取
+        （已覆盖有理数、根式常数、pi/E、exp 常数等测试；不保证完整
+        `factor_terms`/`gcd_terms` 的符号常量因式分解）；不含符号的 Pow
+        指数/底数非常规结构或 Float 内容提取按上述规则处理。
+      - 测试：`tests/golden/gen_simplify_clear_coefficients.py` 生成
+        `tests/golden/golden_simplify_clear_coefficients.tsv`（60 个表达式
+        默认 rhs=0 的 60 条 + 6 条显式 rhs 用例，共 66 条，比较
+        expr/rhs 的 `str` 与 `srepr`）；
+        `tests/golden/simplify_clear_coefficients_runner.cpp` 回放，
+        `tests/simplify/simplify_clear_coefficients_api_test.cpp` 覆盖 13 条
+        API/rhs/符号/纯净性检查。VM 下 golden 66/66、API 13/13 通过；
+        随机差分（seed 20270106，324 条规范化表达式的默认/显式 rhs 对照）
+        324/324 通过；完整 CTest 46/46 通过。
+    - 第六切片 `collect_const`（`sympy/simplify/radsimp.py::collect_const`，
+      及 `sympy/core/exprtools.py::Factors` 的所需子集）：
+      - `collect_const(expr)`、`collect_const(expr, var, numbers=true)` 与
+        `collect_const(expr, vars, numbers=true)` 返回非 Add 输入原样；按
+        上游流程在 Add 项上逐个目标因子做 `Factors.div()` 检查余因子为 1，
+        并在去掉目标后检查不会把原有整数指数改成非整数，再按
+        `ordered(terms)` 重建项；收集结果仍为多个项形成 Add 时按
+        `_keep_coeff(..., sign=true)` 保留未求值
+        `Mul(c, Add(...))`（`2*(x+y)` 不分配），所有项收集合并后不再为
+        Add 时提前结束；无目标列表时从各乘性因子的 `is_number` 自动发现
+        目标，并在递归命中产生新 Add 时继续追加目标；`numbers=false` 过滤
+        `is_Number` 目标；`vars` 自动去重并按 node_count +
+        `default_sort_key` 排序。
+      - 新增内部 `src/core/exprtools_factors.hpp/.cpp`：`Factors` 的
+        `__init__`（Number/Rational p,q 拆分、Float/Integer、I 计数、负号
+        拆分、Mul/Pow/exp 的 `as_powers_dict` 等价）、`as_expr()`、`mul()`、
+        `div()`（数值指数比较、`extract_additively` 与 `as_coeff_Add` 符号
+        指数分支）、`is_one/is_zero`；以及 `as_base_exp`（Pow 与 ExpBase ->
+         E^arg）、`extract_additively`（数字/线性加法项/单系数项分支）与
+        `_keep_coeff`。
+      - 跨模块修正（均为使等价输入输出一致）：
+        1. `src/core/basic.cpp` 的 `class_rank`：SymPy
+           `ordering_of_classes` 中没有小写 `exp`/`log`（表里是首字母大写的
+           `Exp`/`Log`），因此 `exp`/`log` 应归入未知类桶按类名排序，
+           使 `factorial`/`binomial` 排在 `exp < log` 之前；此前误排为
+           `exp < log < factorial` 导致混合乘积的 `srepr` 因子顺序不同。
+        2. `src/core/add.cpp` 的 `Add::make`：重建 `c*s` 且 `s.is_Add`
+           时按上游 `Mul(c, s, evaluate=False)` 保留原始 Mul，避免后续
+           `collect_const` 轮次把已收集的 `2*(x + y)` 重新分配。
+        3. `src/printing/str.cpp` 的 `print_mul`：负系数提取正号视图时不再
+           调用求值版 `mul`，改为原始因子重组，修正
+           `-2*(y + z)` 被打印成 `-(2*y + 2*z)` / `-2*y - 2*z` 的问题。
+      - 边界：核心无 `Abs`、非交换节点、`Derivative`、`Order`；因此
+        `collect_abs` 与其它依赖节点未在本切片；`Factors` 当前只覆盖
+        `collect_const` 所需子集，未提供完整 `Factors` 的 `normal`/`gcd`/
+        `lcm`/`pow` 字典接口与完整非交换处理；`extract_additively` 覆盖
+        数字、线性 Add 与乘法系数项，未覆盖上游所有复杂 `corem` 扩展；
+        对符号 `var=0` 的异常映射为 `BaseCoreError`（上游为
+        `ZeroDivisionError`）；解析器尚未登记 `collect_const` 调用语法。
+      - 测试：`tests/golden/gen_simplify_collect_const.py` 生成
+        `tests/golden/golden_simplify_collect_const.tsv`（73 条，覆盖自动/
+        显式目标、`Numbers=False`、负号、根式/`pi`/`E`/`I`/`exp`/`log`/
+        `factorial`、符号指数与 Float 系数，逐条比较 `str`/`srepr`）；
+        `tests/golden/simplify_collect_const_runner.cpp` 回放，
+        `tests/simplify/simplify_collect_const_api_test.cpp` 覆盖 24 条
+        API/选项/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）下
+        golden 73/73、API 24/24 通过；两轮随机差分（seed 20270107/20270108，
+        260 + 360 条）620/620 通过；完整 CTest 48/48 通过。
+  - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
+    （`logcombine` / `inversecombine` / `signsimp` 切片）：
+    - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
+      `gooda`/`goodlog` 沿用三值 `ask()` 判断（`force=True` 对未知假设放行，
+      对已判定 `False` 不放行），对 Add 项与 Mul 项分类（纯 log、多 log 乘积、
+      带系数 log）；单独未知 log（`other` 仅一项）并入空 key；多 log 项按
+      `ordered`（`_nodes` 节点数再 `default_sort_key`）排序后依次折叠为
+      `log(l_i.args[0]**e)`；同系数 key 通过
+      `log(logcombine(Mul(arg**co)))` 递归合并乘积；反号 key 先比较
+      `count_ops` 选择分子/分母再求商并放回系数
+      （`-log(x)+log(y) -> log(y/x)`、`log(x)-log(2) -> log(x/2)`）。
+      覆盖 `2*log(2) -> log(4)`、`log(2)/2 + log(3)/2 -> log(sqrt(6))`、
+      `log(2)*log(3) -> log(3**log(2))`、`a*log(x)+log(y)-log(z)` 在
+      `force=True` 下为 `log(x**a*y/z)`、嵌套
+      `log(log(2)+log(3))+log(4) -> log(log(1296))`、
+      `exp(log(2)+log(3)) -> 6` 等。
+    - `inversecombine(expr)` 实现当前核心可表示的逆运算对：
+      `log(exp(x)) -> x`、`log(E**x) -> x`、`exp(log(x)) -> x`、
+      `E**log(x) -> x`，并递归处理 Pow/Mul 内部
+      （`2*log(exp(3*x)) -> 6*x`、`log(exp(x))**2 -> x**2`）。
+    - 边界：`logcombine` 开头针对未求值 `Mul(Rational, Add(...))` 的
+      `_unevaluated_Mul` 前导有理系数分发分支，在核心始终求值的规范 Mul 上
+      不可达，未单独移植；上游收集器内部 `log(..., evaluate=False)` 以已求值
+      `log::make` 代替（差异仅限 log 自身 eager 规则会改写参数的情形，黄金
+      与随机差分未出现）；`_bottom_up` 只重建 Add/Mul/Pow/exp/log，其它函数
+      节点原样保留（不遍历其参数）；当前核心无三角/双曲函数，
+      `inversecombine` 的其余逆函数对不在本切片；解析器尚未登记
+      `logcombine`/`inversecombine` 调用语法，当前经 C++ API 调用。
+  - `signsimp(expr)` 切片（仍在 `include/symcpp/simplify/simplify.hpp` +
+    `src/simplify/simplify.cpp`）：
+    - 实现默认 `evaluate=True` 语义：内部 `could_extract_minus_sign` 按上游
+      `_could_extract_minus_sign` 处理 Add（负项/正项计数、两项且仅一项为
+      number 时取另一项、平局比较 `sort_key()` 与 `-expr` 的 `sort_key()`），
+      Mul 首位 `Number` 的 `extended_negative`，以及 Number 的
+      `extended_negative`；其余节点默认 False。
+    - Mul 中可提取负号的 Add 因子改写为其相反数并翻转整体符号（两个负 Add
+      因子则符号抵消）；Pow 的 Add 底数在整数/有理指数下通过未求值
+      `Mul(-1, -base)` 标记走核心 `pow` 分发，例如：
+      `x*(y - x) -> -x*(x - y)`、`exp(x)*(y - x) -> -(x - y)*exp(x)`、
+      `(1 - x)*(y - x) -> (x - 1)*(x - y)`、
+      `(y - x)**2 -> (x - y)**2`、`(y - x)**3 -> -(x - y)**3`、
+      `(y - x)**(-1) -> -1/(x - y)`、`(y - x)**z` / `(y - x)**(1/2)` /
+      `(y - x)**I` 保持；递归重建 Add/Mul/Pow/exp/log 以及 factorial /
+      subfactorial / factorial2 / RisingFactorial / FallingFactorial /
+      binomial 参数（如 `log((1-x)*(1-y)) -> log((x-1)*(y-1))`、
+      `factorial(x*(y-x)) -> factorial(-x*(x-y))`）；顶层 Add 仍返回原
+      规范形式（`signsimp(y-x) == y-x`）。
+    - 边界：上游 `evaluate=False` 需要保留未求值
+      `Mul(-1, Add(..., evaluate=False))` 空心形式；核心尚无通用
+      `evaluate=False` 构造，未暴露该关键字（`signsimp(expr)` 仅默认路径）。
+      三角/关系/集合等非核心节点不在本切片遍历范围。
+    - 测试：`tests/golden/gen_signsimp.py` 生成
+      `tests/golden/golden_signsimp.tsv`（110 条 `str`/`srepr`），
+      `tests/golden/simplify_signsimp_runner.cpp` 回放，
+      `tests/simplify/simplify_signsimp_api_test.cpp` 覆盖 45 条
+      API/符号/嵌套/纯净性检查。VM GCC 11.4 Ninja Debug 下 golden
+      110/110、API 45/45 通过；额外随机差分（seed 20270103，298 条）
+      292/298 一致，6 条差异均来自既有核心与上游在 `Pow(Mul, rational)`
+      分配、`exp(I)**(1/3)`、嵌套 `Pow(I)` 等解析/求值规则上的已知差异，
+      不涉及 signsimp 变换本身。
+  - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
+    `sqrtdenest`、`posify`、`nsimplify`、`nc_simplify`、`collect_abs`、
+    `combsimp`、`gammasimp`、`cse_main`、`fu`；`radsimp` 主函数依赖的
+    `sqrtdenest`/`factor_terms`/`gcd_terms` 等仍待；解析器尚未登记
+    `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
+    `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
+    `expand_denom`/`collect`/`rcollect`/`collect_sqrt`/`split_surds`/
+    `rad_rationalize`/`logcombine`/`inversecombine`/`signsimp` 函数调用语法，
+    当前经 C++ API 调用。
+  - 测试与验证：
+    - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
+      （98 个表达式 × 15 种标量操作，共 1470 条 `str`/`srepr`）与
+      `tests/golden/golden_simplify_fraction.tsv`（98 × 2，共 196 条分子/分母
+      的 `str`/`srepr`）；`tests/golden/simplify_runner.cpp` 回放两份黄金；
+      `tests/simplify/simplify_api_test.cpp` 覆盖 42 条 API/选项/异常/纯净性
+      检查。
+    - `tests/golden/gen_simplify_radsimp.py` 生成四份 radsimp 第二切片黄金：
+      `golden_simplify_collect_sqrt.tsv`（53 条）、
+      `golden_simplify_collect_sqrt_terms.tsv`（53 条 `args`/`nrad`）、
+      `golden_simplify_split_surds.tsv`（21 条三元组）、
+      `golden_simplify_rad_rationalize.tsv`（26 对分子/分母），共 153 条；
+      `tests/golden/simplify_radsimp_runner.cpp` 回放，
+      `tests/simplify/simplify_radsimp_api_test.cpp` 覆盖 31 条 API/异常检查。
+    - `tests/golden/gen_simplify_logcombine.py` 生成
+      `tests/golden/golden_simplify_logcombine.tsv`（118 个表达式 ×
+      `logcombine` / `logcombine_force` 共 236 条 `str`/`srepr`）与
+      `tests/golden/golden_simplify_inversecombine.tsv`（28 条 `str`/`srepr`）；
+      `tests/golden/simplify_logcombine_runner.cpp` 回放，
+      `tests/simplify/simplify_logcombine_api_test.cpp` 覆盖 53 条
+      API/`force`/嵌套/纯净性检查。
+    - `tests/golden/gen_simplify_fraction_expand.py` 生成
+      `tests/golden/golden_simplify_fraction_expand.tsv`（49 个表达式 ×
+      `fraction_expand`/`fraction_expand_exact`/`numer_expand`/
+      `numer_expand_exact`/`denom_expand`/`denom_expand_exact` 共 294 条
+      `str`/`srepr`）；`tests/golden/simplify_fraction_expand_runner.cpp`
+      回放，`tests/simplify/simplify_fraction_expand_api_test.cpp` 覆盖
+      23 条 API/hints/别名/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja
+      Debug）下该切片 golden 294/294、API 23/23 通过；完整 CTest 42/42
+      通过（含既有 simplify/radsimp/logcombine/signsimp/expand golden 与
+      核心回归）。
+    - `tests/golden/gen_simplify_collect.py` 生成
+      `tests/golden/golden_simplify_collect.tsv`（165 条 `collect`/
+      `collect_exact`/`collect_none`/`rcollect` 的 `str`/`srepr`）；
+      `tests/golden/simplify_collect_runner.cpp` 回放，
+      `tests/simplify/simplify_collect_api_test.cpp` 覆盖 24 条
+      API/字典/回调/纯净性检查；VM 随机差分（seed 20270105，796 条）全部
+      通过，完整 CTest 44/44 通过。
+    - 本地 Windows MinGW Debug（历史回归）：simplify golden 1470/1470 +
+      196/196、simplify_api 42/42、simplify_radsimp golden 153/153、
+      simplify_radsimp_api 31/31 通过；同构建下选定回归测试 7/7 通过（核心
+      golden、sets golden/API、simplify 两组）。本地全量 CTest 仍受既有
+      `tests/utilities/utilities_api_test.cpp` 在 MinGW 缺少 POSIX
+      `setenv`/`unsetenv` 影响，未修改该文件。
+    - VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）logcombine 切片：
+      simplify_logcombine golden 236/236 + inversecombine 28/28、
+      simplify_logcombine_api 53/53 通过；额外随机差分（seed 20270101，
+      330 个表达式 × 2 种 force，共 660 条）660/660 通过；既有 simplify
+      golden 1470/1470 + 196/196、simplify_api 42/42、simplify_radsimp golden
+      153/153、simplify_radsimp_api 31/31 回归通过。
+
+- 鲁棒性边界（云电脑攻击型数据加固）：
+  - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
+    超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
+    `SYM_ERR_DOMAIN`），避免极端嵌套输入直接栈溢出。极深表达式（如 10 万层）
+    在 `std::shared_ptr` 递归析构阶段仍可能耗尽栈，这是当前 `ExprPtr` 表示的已知限制。
+  - `latex` 的 `translate()` 改为迭代剥离修饰符并一次拼接前后缀，10 万个 `norm`
+    修饰符的符号可从秒级超时/栈溢出降为线性时间；修饰符匹配顺序与输出形状不变。
+  - `split_super_sub` 的数字/字母判定改为 UTF-8 解码 + `src/printing/unicode_classes.hpp`
+    区间表（`tools/gen_unicode_classes.py` 按 Python `re.UNICODE` 生成：当前 64 个
+    `\d` 区间、709 个 `[^\W\d_]` 区间）；非法 UTF-8 字节按非字母非数字处理。
+    与冻结 SymPy 在 1627 个对抗符号名上逐字符一致（含阿拉伯-印度数字、全角数字、
+    上标数字、emoji、组合字符、修饰符链）。
+  - `mpf_pow_int` / `normalize_impl` / `from_str` 的指数运算带溢出检查，超范围抛
+    `BaseCoreError("mpf: exponent overflow")` 或 `Float: decimal exponent out of range`；
+    `Float("1e-1500")` 等大负指数打印不再在 `to_digits_exp10` 对负指数调用
+    `msb()` 抛 Boost 异常。`Float("1e999999999999999999999999999")` 等不再返回错误的
+    `1.0` 或触发有符号溢出 UB，而是明确报域错误（`Mpf.exp` 为 64 位，当前切片不
+    支持 SymPy 的任意大 Python 整数指数）。
+  - C ABI 的 `collect_expr_args` / `collect_and_call` 在 `nargs` 过大导致
+    `std::length_error` 或 `std::bad_alloc` 时返回 `NULL` 并设置
+    `SYM_ERR_INVALID_ARGUMENT` / `SYM_ERR_OUT_OF_MEMORY`，异常不再越过 `extern "C"`
+    边界；`term_to_integer` 超过 `long long` 范围时抛 `BaseCoreError`
+    （`sym_term_to_integer` 返回 `-1` + `SYM_ERR_DOMAIN`），不再触发有符号溢出 UB。
+  - 安全提醒：`Symbol.name()`、`symbol_names`、自定义 `mul_symbol`/`imaginary_unit`
+    等原样进入 LaTeX 输出，与 SymPy 一致，不做 TeX 转义；对不可信输入调用方应在
+    编译 LaTeX 前自行转义或过滤（存在 TeX 注入/文件读取/命令执行风险）。
+  - 资源复杂度：超大规模 `Add`/`Mul` 以及 `long_frac_ratio` 扫描仍可能呈二次复杂度，
+    属于与上游同类的算法级 DoS 面，当前未设全局资源配额。
 
 ## 构建与测试
 
@@ -97,5 +990,24 @@ python tests/golden/gen_golden.py --random 150  # 追加随机差分用例到 ca
 python tests/golden/gen_assumptions.py       # 重新生成 golden_assumptions.tsv
 python tests/golden/gen_evalf.py              # 重新生成 golden_evalf.tsv（curated）
 python tests/golden/gen_evalf.py --random 300 --seed 20261227  # 追加 300 条随机差分
+python tests/golden/gen_boolalg.py --random 300 --seed 20261227  # 生成 golden_boolalg.tsv（curated + 随机差分）
+python tests/golden/gen_elementary.py --random 120 --seed 20261227  # 生成 golden_elementary*.tsv（str/srepr、assumptions、evalf）
+python tests/golden/gen_combinatorial.py --random 260 --seed 20261227  # 生成 golden_combinatorial*.tsv（str/srepr、assumptions、evalf）
+python tests/golden/gen_latex.py --random 260 --bool-random 100 --seed 20261227  # 生成 golden_latex*.tsv（默认设置 + 设置矩阵）
+python tests/golden/gen_parsing.py --random 320 --seed 20261227  # 生成 golden_parsing.tsv（curated + 随机差分；默认模式/隐式/全部变换）
+python tests/golden/gen_ntheory.py --random 20 --seed 20261227  # 生成 golden_ntheory.tsv（curated + 随机差分）
+python tests/golden/gen_domains.py           # 生成 golden_domains.tsv（curated ZZ/QQ/PythonRational 差分）
+python tests/golden/gen_polytools.py        # 生成 golden_polytools.tsv（curated Poly 首切片差分）
+python tests/golden/gen_expand.py           # 生成 golden_expand.tsv（curated + 随机 expand 差分）
+python tests/golden/gen_simplify.py         # 生成 golden_simplify.tsv 与 golden_simplify_fraction.tsv（powsimp/powdenest/fraction 首切片）
+python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sqrt*/split_surds/rad_rationalize.tsv（radsimp 第二切片）
+python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcombine.tsv 与 golden_simplify_inversecombine.tsv（logcombine 切片）
+python tests/golden/gen_signsimp.py  # 生成 golden_signsimp.tsv（signsimp 切片）
+python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fraction_expand.tsv（fraction_expand/numer_expand/denom_expand 切片）
+python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.tsv（collect/rcollect 切片）
+python tests/golden/gen_simplify_clear_coefficients.py  # 生成 golden_simplify_clear_coefficients.tsv（clear_coefficients 切片）
+python tests/golden/gen_simplify_collect_const.py  # 生成 golden_simplify_collect_const.tsv（collect_const 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
+python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
+python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
 ```

@@ -10,6 +10,8 @@
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/core/coreerrors.hpp"
+#include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
@@ -116,11 +118,169 @@ struct PNew {
     std::vector<ExprPtr> bases;
 };
 
+void scan_zoo_and_zero(const std::vector<ExprPtr>& args, bool& has_zoo,
+                       bool& has_zero) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& f = args[i];
+        if (f->is_Mul()) {
+            scan_zoo_and_zero(f->args(), has_zoo, has_zero);
+        } else if (f->is_ComplexInfinity()) {
+            has_zoo = true;
+        } else if (f->is_Number() &&
+                   detail::nv_is_zero(detail::nv_from_expr(f))) {
+            has_zero = true;
+        }
+    }
+}
+
+void collect_zoo_rest(const std::vector<ExprPtr>& args,
+                      std::vector<ExprPtr>& others) {
+    const detail::FactIds& facts = detail::fact_ids();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const ExprPtr& f = args[i];
+        if (f->is_Mul()) {
+            collect_zoo_rest(f->args(), others);
+        } else if (f->is_ComplexInfinity() || f->is_Number()) {
+            continue;
+        } else if (detail::ask_fact(*f, facts.finite) == Tri_True) {
+            continue;
+        } else {
+            others.push_back(f);
+        }
+    }
+}
+
+std::pair<ExprPtr, ExprPtr> split_coeff_mul_like_sympy(const ExprPtr& e) {
+    // SymPy's e.as_coeff_Mul(): numbers are (e, 1), non-Mul expressions
+    // are (1, e), and Muls split off their numeric coefficient.
+    if (e->is_Number()) {
+        return std::make_pair(e, one());
+    }
+    return detail::as_coeff_mul(e);
+}
+
+// SymPy Mul.flatten helpers _gather / _gather_if_needed.  With
+// only_if_needed=true this is _gather_if_needed; otherwise it is _gather.
+// Distinct exponent terms of the same base remain separate entries, which is
+// why x**y*x**z keeps both powers instead of becoming x**(y + z).
+std::vector<std::pair<ExprPtr, ExprPtr> > gather_powers(
+    const std::vector<std::pair<ExprPtr, ExprPtr> >& in, bool only_if_needed) {
+    bool duplicate_base = false;
+    for (std::size_t i = 0; i < in.size() && !duplicate_base; ++i) {
+        for (std::size_t j = i + 1; j < in.size(); ++j) {
+            if (eq(in[i].first, in[j].first)) {
+                duplicate_base = true;
+                break;
+            }
+        }
+    }
+    if (only_if_needed && !duplicate_base) {
+        std::vector<std::pair<ExprPtr, ExprPtr> > out;
+        out.reserve(in.size());
+        for (std::size_t i = 0; i < in.size(); ++i) {
+            const std::pair<ExprPtr, ExprPtr> cm =
+                split_coeff_mul_like_sympy(in[i].second);
+            const ExprPtr ne =
+                eq(cm.first, one()) ? cm.second
+                                    : mul(std::vector<ExprPtr>{cm.first, cm.second});
+            out.push_back(std::make_pair(in[i].first, ne));
+        }
+        return out;
+    }
+
+    struct TermGroup {
+        ExprPtr term;
+        std::vector<ExprPtr> coeffs;
+    };
+    struct BaseGroup {
+        ExprPtr base;
+        std::vector<TermGroup> terms;
+    };
+    std::vector<BaseGroup> groups;
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        const std::pair<ExprPtr, ExprPtr> cm =
+            split_coeff_mul_like_sympy(in[i].second);
+        BaseGroup* bg = nullptr;
+        for (std::size_t g = 0; g < groups.size(); ++g) {
+            if (eq(groups[g].base, in[i].first)) {
+                bg = &groups[g];
+                break;
+            }
+        }
+        if (bg == nullptr) {
+            BaseGroup fresh;
+            fresh.base = in[i].first;
+            groups.push_back(fresh);
+            bg = &groups.back();
+        }
+        TermGroup* tg = nullptr;
+        for (std::size_t t = 0; t < bg->terms.size(); ++t) {
+            if (eq(bg->terms[t].term, cm.second)) {
+                tg = &bg->terms[t];
+                break;
+            }
+        }
+        if (tg == nullptr) {
+            TermGroup fresh;
+            fresh.term = cm.second;
+            bg->terms.push_back(fresh);
+            tg = &bg->terms.back();
+        }
+        tg->coeffs.push_back(cm.first);
+    }
+
+    std::vector<std::pair<ExprPtr, ExprPtr> > out;
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        for (std::size_t t = 0; t < groups[g].terms.size(); ++t) {
+            const ExprPtr c = Add::make(groups[g].terms[t].coeffs);
+            const ExprPtr term = groups[g].terms[t].term;
+            const ExprPtr ne =
+                eq(c, one()) ? term : mul(std::vector<ExprPtr>{c, term});
+            out.push_back(std::make_pair(groups[g].base, ne));
+        }
+    }
+    return out;
+}
+
 ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
+    bool has_zoo = false;
+    bool has_zero = false;
+    scan_zoo_and_zero(args, has_zoo, has_zero);
+    if (has_zoo) {
+        if (has_zero) {
+            // zoo*0 == nan upstream; NaN is not part of this slice.
+            throw BaseCoreError("Mul: NaN result is not supported in this slice");
+        }
+        // Mul.__new__: zoo absorbs all finite factors; zoo*zoo == zoo.
+        std::vector<ExprPtr> others;
+        collect_zoo_rest(args, others);
+        if (others.empty()) {
+            return zoo();
+        }
+        ExprPtr rest = mul(others);
+        if (rest->is_Number()) {
+            return zoo();
+        }
+        std::vector<ExprPtr> factors;
+        factors.push_back(zoo());
+        if (rest->is_Mul()) {
+            const std::vector<ExprPtr>& ra = rest->args();
+            factors.insert(factors.end(), ra.begin(), ra.end());
+        } else {
+            factors.push_back(rest);
+        }
+        return Mul::from_canonical_args(factors);
+    }
+
     detail::NumVal acc = detail::nv_one();
     std::vector<NumPower> pnum;
     Q neg1e = Q{cpp_int(0), cpp_int(1)};
     std::vector<std::pair<ExprPtr, ExprPtr> > c_powers;
+    // Numeric bases with non-rational exponents are kept apart from c_powers,
+    // as in Mul.flatten's num_exp: they are recombined only with bases that
+    // carry the exact same exponent (2**x*3**x -> 6**x, but 2**x*2**y stays
+    // a product 2**x*2**y like upstream).
+    std::vector<std::pair<ExprPtr, ExprPtr> > num_exp;
 
     // Mul.flatten PART 1 iterates `for o in seq` while doing
     // `seq.extend(o.args)` for nested Muls and `seq.append(Pow(b, e))` for
@@ -149,6 +309,12 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
         if (is_pow) {
             base = f->args()[0];
             e = f->args()[1];
+        } else if (f->is_Exp()) {
+            // SymPy ExpBase.as_base_exp(): exp(x) contributes
+            // (exp(1), x) to Mul.flatten's c_powers, so products such as
+            // exp(-x)*exp(x) cancel through the ordinary exponent gather.
+            base = exp1();
+            e = f->args()[0];
         }
 
         if (is_pow && base->is_Number() && e->is_Rational()) {
@@ -200,18 +366,22 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
             }
         }
 
-        // Symbolic base or numeric base with non-rational exponent.
-        bool merged = false;
-        for (std::size_t i = 0; i < c_powers.size(); ++i) {
-            if (eq(c_powers[i].first, base)) {
-                c_powers[i].second = add(std::vector<ExprPtr>{c_powers[i].second, e});
-                merged = true;
-                break;
+        // Matches Mul.flatten: a numeric base with a non-rational exponent
+        // goes to num_exp when the base is positive or the exponent is
+        // integer.  Everything else stays in c_powers (no early per-base
+        // merging here; _gather_if_needed below handles it).
+        if (is_pow && base->is_Number()) {
+            const detail::FactIds& facts = detail::fact_ids();
+            const bool base_positive =
+                detail::ask_fact(*base, facts.positive) == Tri_True;
+            const bool exp_integer =
+                detail::ask_fact(*e, facts.integer) == Tri_True;
+            if (base_positive || exp_integer) {
+                num_exp.push_back(std::make_pair(base, e));
+                continue;
             }
         }
-        if (!merged) {
-            c_powers.push_back(std::make_pair(base, e));
-        }
+        c_powers.push_back(std::make_pair(base, e));
     }
 
     if (detail::nv_is_zero(acc)) {
@@ -368,38 +538,28 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
 
     // ---- symbolic powers (c_powers) part 2 ---------------------------------
     std::vector<ExprPtr> sym_factors;
-    std::vector<std::pair<ExprPtr, ExprPtr> > pending = c_powers;
+    std::vector<std::pair<ExprPtr, ExprPtr> > pending =
+        gather_powers(c_powers, true);
     for (int iter = 0; iter < 2; ++iter) {
-        // gather same bases
-        std::vector<std::pair<ExprPtr, ExprPtr> > gathered;
-        for (std::size_t k = 0; k < pending.size(); ++k) {
-            bool found = false;
-            for (std::size_t j = 0; j < gathered.size(); ++j) {
-                if (eq(gathered[j].first, pending[k].first)) {
-                    gathered[j].second =
-                        add(std::vector<ExprPtr>{gathered[j].second, pending[k].second});
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) gathered.push_back(pending[k]);
-        }
-
+        // Upstream c_part.append(p) keeps p as a separate factor.  Bases are
+        // not merged again here; after Pow evaluation we only retry _gather
+        // if a base changed and now collides with another base.
         bool changed = false;
         std::vector<std::pair<ExprPtr, ExprPtr> > next_pending;
         std::vector<ExprPtr> next_factors;
-        for (std::size_t k = 0; k < gathered.size(); ++k) {
-            const ExprPtr& b = gathered[k].first;
-            const ExprPtr& e = gathered[k].second;
+        for (std::size_t k = 0; k < pending.size(); ++k) {
+            const ExprPtr& b = pending[k].first;
+            const ExprPtr& e = pending[k].second;
             if (e->is_Rational() && detail::rat_is_zero(e)) {
                 continue;
             }
+            ExprPtr p;
             bool e_one = e->is_Integer() && detail::rat_is_one(e);
             if (e_one && b->is_Number()) {
                 acc = detail::nv_mul(acc, detail::nv_from_expr(b));
                 continue;
             }
-            ExprPtr p = e_one ? b : Pow::make(b, e);
+            p = e_one ? b : Pow::make(b, e);
             if (p->is_Number()) {
                 acc = detail::nv_mul(acc, detail::nv_from_expr(p));
                 continue;
@@ -416,17 +576,55 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
                 }
             }
             next_pending.push_back(std::make_pair(nb, ne));
-            // SymPy line 572 appends p to c_part directly; if Pow evaluation
-            // returned a Mul it is kept as a single (nested) factor.
             next_factors.push_back(p);
         }
 
-        if (changed && iter == 0) {
-            pending = next_pending;
+        bool duplicate_base = false;
+        for (std::size_t i = 0; i < next_pending.size() && !duplicate_base; ++i) {
+            for (std::size_t j = i + 1; j < next_pending.size(); ++j) {
+                if (eq(next_pending[i].first, next_pending[j].first)) {
+                    duplicate_base = true;
+                    break;
+                }
+            }
+        }
+        if (changed && duplicate_base && iter == 0) {
+            pending = gather_powers(next_pending, false);
             continue;
         }
         sym_factors = next_factors;
         break;
+    }
+
+    // num_exp: numeric bases that share the exact same exponent combine,
+    // e.g. 2**x*3**x -> 6**x, while 2**x*2**y remain two factors.
+    if (!num_exp.empty()) {
+        std::vector<std::pair<ExprPtr, std::vector<ExprPtr> > > inv_exp;
+        for (std::size_t k = 0; k < num_exp.size(); ++k) {
+            const ExprPtr& e = num_exp[k].second;
+            if (e->is_Rational() && detail::rat_is_zero(e)) continue;
+            bool found = false;
+            for (std::size_t j = 0; j < inv_exp.size(); ++j) {
+                if (eq(inv_exp[j].first, e)) {
+                    inv_exp[j].second.push_back(num_exp[k].first);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                std::vector<ExprPtr> bases(1, num_exp[k].first);
+                inv_exp.push_back(std::make_pair(e, bases));
+            }
+        }
+        for (std::size_t j = 0; j < inv_exp.size(); ++j) {
+            const ExprPtr combined_base = mul(inv_exp[j].second);
+            const ExprPtr p = Pow::make(combined_base, inv_exp[j].first);
+            if (p->is_Number()) {
+                acc = detail::nv_mul(acc, detail::nv_from_expr(p));
+            } else {
+                sym_factors.push_back(p);
+            }
+        }
     }
 
     if (detail::nv_is_zero(acc)) {

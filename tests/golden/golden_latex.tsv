@@ -1,0 +1,628 @@
+(int 0)	0
+(int 1)	1
+(int -1)	-1
+(int 2)	2
+(int -3)	-3
+(int 42)	42
+(rat 1 2)	\frac{1}{2}
+(rat -1 2)	- \frac{1}{2}
+(rat 3 2)	\frac{3}{2}
+(rat -3 2)	- \frac{3}{2}
+(rat 2 3)	\frac{2}{3}
+(rat -2 3)	- \frac{2}{3}
+(rat 5 7)	\frac{5}{7}
+(rat -5 7)	- \frac{5}{7}
+(float 0.5)	0.5
+(float -2.5)	-2.5
+(float 3.14159)	3.14159
+(float 1.5e-10)	1.5 \cdot 10^{-10}
+(float 1.5e10)	15000000000.0
+(float 1e-20)	1.0 \cdot 10^{-20}
+(float 1.23456789012345)	1.23456789012345
+(float 123456789012345.0)	123456789012345.0
+(E)	e
+(pi)	\pi
+(I)	i
+(sym x)	x
+(sym y)	y
+(sym z)	z
+(sym a)	a
+(sym b)	b
+(sym c)	c
+(sym x1)	x_{1}
+(sym x_1)	x_{1}
+(sym x_12_y2^3)	x^{3}_{12 y2}
+(sym x^a)	x^{a}
+(sym x__a^b)	x^{a b}
+(sym x___y)	x^{}_{y}
+(sym __x)	__x
+(sym x_{a})	x_{a}
+(sym a{b})	a{b}
+(sym sin)	sin
+(sym alpha)	\alpha
+(sym Alpha)	\mathrm{A}
+(sym beta)	\beta
+(sym Gamma)	\Gamma
+(sym omega)	\omega
+(sym Omega)	\Omega
+(sym epsilon)	\epsilon
+(sym varepsilon)	\varepsilon
+(sym varkappa)	\varkappa
+(sym varphi)	\varphi
+(sym varpi)	\varpi
+(sym varrho)	\varrho
+(sym varsigma)	\varsigma
+(sym vartheta)	\vartheta
+(sym lamda)	\lambda
+(sym Lamda)	\Lambda
+(sym khi)	\chi
+(sym Khi)	\mathrm{X}
+(sym omicron)	o
+(sym Omicron)	\mathrm{O}
+(sym aleph)	\aleph
+(sym hbar)	\hbar
+(sym hslash)	\hslash
+(sym wp)	\wp
+(sym ell)	\ell
+(sym alphahatdotprime)	{\dot{\hat{\alpha}}}'
+(sym xbar)	\bar{x}
+(sym yvec)	\vec{y}
+(sym ztilde)	\tilde{z}
+(sym tcal)	\mathcal{t}
+(sym sbold)	\boldsymbol{s}
+(sym nbm)	\boldsymbol{n}
+(sym vnorm)	\left\|{v}\right\|
+(sym aavg)	\left\langle{a}\right\rangle
+(sym babs)	\left|{b}\right|
+(sym cmag)	\left|{c}\right|
+(sym fscr)	\mathscr{f}
+(sym alphahat)	\hat{\alpha}
+(sym xddot)	\ddot{x}
+(sym xdot)	\dot{x}
+(sym xtilde)	\tilde{x}
+(sym xacute)	\acute{x}
+(sym xgrave)	\grave{x}
+(sym xbreve)	\breve{x}
+(sym xcheck)	\check{x}
+(sym xmathring)	\mathring{x}
+(sym xdddot)	\dddot{x}
+(sym xddddot)	\ddddot{x}
+(sym xfrak)	\mathfrak{x}
+(sym xprime)	{x}'
+(sym xprm)	{x}'
+(sym xcal)	\mathcal{x}
+(sym xscr)	\mathscr{x}
+(sym xbold)	\boldsymbol{x}
+(sym xbm)	\boldsymbol{x}
+(sym xnorm)	\left\|{x}\right\|
+(sym xavg)	\left\langle{x}\right\rangle
+(sym xabs)	\left|{x}\right|
+(sym xmag)	\left|{x}\right|
+(sym xhat)	\hat{x}
+(sym xvec)	\vec{x}
+(add (sym x) (sym y))	x + y
+(sub (sym x) (sym y))	x - y
+(sub (sym a) (sym b))	a - b
+(add (mul (int -1) (sym x)) (mul (int -1) (sym y)))	- x - y
+(add (sym a) (mul (int -1) (sym b)))	a - b
+(add (mul (int -1) (sym a)) (sym b))	b - a
+(add (mul (int -1) (sym a)) (mul (int -1) (sym b)) (sym c))	- a - b + c
+(sub (sym pi) (sym x))	\pi - x
+(sub (sym x) (pi))	x - \pi
+(add (rat 1 2) (mul (rat -1 4) (pi)))	\frac{1}{2} - \frac{\pi}{4}
+(add (int 1) (mul (int -2) (sym x)))	1 - 2 x
+(add (mul (int -2) (sym x)) (mul (int -3) (sym y)) (int 1))	- 2 x - 3 y + 1
+(mul (sym x) (sym y))	x y
+(mul (int 2) (sym x) (sym y))	2 x y
+(mul (rat 3 2) (sym x))	\frac{3 x}{2}
+(mul (rat -3 2) (sym x))	- \frac{3 x}{2}
+(mul (rat 1 2) (sym x) (sym y))	\frac{x y}{2}
+(mul (rat -1 2) (sym x) (sym y))	- \frac{x y}{2}
+(mul (pow (sym x) (int 2)) (sym y))	x^{2} y
+(mul (int 3) (pow (sym x) (int 2)) (sym y))	3 x^{2} y
+(mul (pow (sym x) (int 2)) (pow (sym y) (int 3)))	x^{2} y^{3}
+(mul (sym a) (add (sym x) (int 1)))	a \left(x + 1\right)
+(mul (sym y) (add (sym x) (int 1)))	y \left(x + 1\right)
+(mul (pow (sym x) (int -2)) (sym y))	\frac{y}{x^{2}}
+(mul (pow (sym x) (int 2)) (pow (sym y) (int -3)))	\frac{x^{2}}{y^{3}}
+(mul (pow (sym x) (int -1)) (pow (sym y) (int -2)))	\frac{1}{x y^{2}}
+(mul (pow (sym x) (rat -1 2)) (sym y))	\frac{y}{\sqrt{x}}
+(mul (pow (sym x) (rat 1 2)) (sym y))	\sqrt{x} y
+(mul (exp (sym x)) (sym y))	y e^{x}
+(mul (exp (mul (int -1) (sym x))) (sym y))	y e^{- x}
+(mul (exp (int -1)) (sym x))	\frac{x}{e}
+(mul (exp (rat -1 2)) (sym x))	\frac{x}{\sqrt{e}}
+(mul (exp (mul (int -1) (pi))) (sym x))	\frac{x}{e^{\pi}}
+(mul (pow (sym x) (int -2)) (sym y) (sym z))	\frac{y z}{x^{2}}
+(add (mul (sym x) (mul (int 2) (sym y))) (sym z))	2 x y + z
+(sub (mul (sym x) (add (sym y) (int 1))) (sym z))	x \left(y + 1\right) - z
+(mul (sub (sym x) (int 1)) (add (sym y) (int 1)))	\left(x - 1\right) \left(y + 1\right)
+(mul (add (sym x) (sym y)) (int 2) (sym z))	2 z \left(x + y\right)
+(add (rat 1 2) (rat 1 3) (rat 1 7))	\frac{41}{42}
+(mul (rat 1 2) (rat 1 3) (sym x))	\frac{x}{6}
+(pow (sym x) (int 2))	x^{2}
+(pow (sym x) (int -2))	\frac{1}{x^{2}}
+(pow (sym x) (int -1))	\frac{1}{x}
+(pow (sym x) (int 3))	x^{3}
+(pow (sym x) (rat 1 2))	\sqrt{x}
+(pow (sym x) (rat -1 2))	\frac{1}{\sqrt{x}}
+(pow (sym x) (rat 1 3))	\sqrt[3]{x}
+(pow (sym x) (rat -1 3))	\frac{1}{\sqrt[3]{x}}
+(pow (sym x) (rat 2 3))	x^{\frac{2}{3}}
+(pow (sym x) (rat -2 3))	\frac{1}{x^{\frac{2}{3}}}
+(pow (sym x) (rat 3 2))	x^{\frac{3}{2}}
+(pow (sym x) (rat -3 2))	\frac{1}{x^{\frac{3}{2}}}
+(pow (sym x) (sym y))	x^{y}
+(pow (sym x) (mul (int -1) (sym y)))	x^{- y}
+(pow (sym x) (add (int -1) (mul (int -1) (sym y))))	x^{- y - 1}
+(pow (add (sym x) (int 1)) (sym y))	\left(x + 1\right)^{y}
+(pow (add (sym x) (int 1)) (rat 1 2))	\sqrt{x + 1}
+(pow (add (sym x) (int 1)) (rat -1 2))	\frac{1}{\sqrt{x + 1}}
+(pow (add (sym x) (int 1)) (rat -3 2))	\frac{1}{\left(x + 1\right)^{\frac{3}{2}}}
+(pow (mul (int 2) (sym x)) (rat 1 2))	\sqrt{2} \sqrt{x}
+(pow (mul (int 2) (sym x)) (rat 1 3))	\sqrt[3]{2} \sqrt[3]{x}
+(pow (mul (sym x) (sym y)) (rat -1 2))	\frac{1}{\sqrt{x y}}
+(pow (sym x) (rat 2 5))	x^{\frac{2}{5}}
+(pow (pow (sym x) (int 2)) (int 3))	x^{6}
+(pow (sym x^a) (sym y))	\left(x^{a}\right)^{y}
+(pow (sym x_1) (int 2))	x_{1}^{2}
+(pow (sym alpha) (sym beta))	\alpha^{\beta}
+(pow (pow (sym x) (sym y)) (sym z))	\left(x^{y}\right)^{z}
+(pow (sym x) (pow (sym y) (sym z)))	x^{\left(y^{z}\right)}
+(pow (pow (sym x) (sym y)) (int 2))	x^{2 y}
+(pow (float 2.0) (sym x))	{2.0}^{x}
+(pow (sym x) (float 2.0))	x^{2.0}
+(pow (float 2.0) (rat 1 2))	1.4142135623731
+(pow (pow (sym x) (int -1)) (sym y))	\left(\frac{1}{x}\right)^{y}
+(pow (rat 1 2) (sym y))	\left(\frac{1}{2}\right)^{y}
+(pow (rat -1 2) (sym y))	\left(- \frac{1}{2}\right)^{y}
+(pow (rat 2 3) (sym y))	\left(\frac{2}{3}\right)^{y}
+(pow (rat -2 3) (sym y))	\left(- \frac{2}{3}\right)^{y}
+(pow (rat 2 3) (int -2))	\frac{9}{4}
+(pow (rat -2 3) (int -3))	- \frac{27}{8}
+(pow (rat 1 2) (rat -1 2))	\sqrt{2}
+(pow (rat -1 2) (rat 1 2))	\frac{\sqrt{2} i}{2}
+(pow (int 2) (rat 1 2))	\sqrt{2}
+(pow (int 2) (rat -1 2))	\frac{\sqrt{2}}{2}
+(pow (int 8) (rat 2 3))	4
+(exp (sym x))	e^{x}
+(exp (add (sym x) (sym y)))	e^{x + y}
+(exp (mul (sym x) (sym y)))	e^{x y}
+(exp (int 2))	e^{2}
+(exp (int -1))	e^{-1}
+(exp (int -2))	e^{-2}
+(exp (rat -1 2))	e^{- \frac{1}{2}}
+(exp (mul (int -1) (pi)))	e^{- \pi}
+(exp (mul (sym x) (int 2)))	e^{2 x}
+(pow (exp (sym x)) (sym y))	\left(e^{x}\right)^{y}
+(pow (exp (sym x)) (int 2))	e^{2 x}
+(log (sym x))	\log{\left(x \right)}
+(log (add (sym x) (int 1)))	\log{\left(x + 1 \right)}
+(log (mul (int 2) (sym x)))	\log{\left(2 x \right)}
+(log (pow (sym x) (int 2)))	\log{\left(x^{2} \right)}
+(log (exp (sym x)))	\log{\left(e^{x} \right)}
+(exp (log (sym x)))	x
+(log (int 2))	\log{\left(2 \right)}
+(log (pi))	\log{\left(\pi \right)}
+(log (E))	1
+(pow (log (sym x)) (sym y))	\log{\left(x \right)}^{y}
+(pow (log (sym x)) (int 2))	\log{\left(x \right)}^{2}
+(pow (log (sym x)) (rat 1 2))	\sqrt{\log{\left(x \right)}}
+(factorial (sym x))	x!
+(factorial (add (sym x) (int 1)))	\left(x + 1\right)!
+(factorial (mul (int 2) (sym x)))	\left(2 x\right)!
+(factorial (exp (sym x)))	\left(e^{x}\right)!
+(factorial (pow (sym x) (int 2)))	\left(x^{2}\right)!
+(factorial (factorial (int 3)))	720
+(factorial (int 5))	120
+(factorial (rat 1 2))	\left(\frac{1}{2}\right)!
+(factorial (pi))	\pi!
+(pow (factorial (sym x)) (int 2))	x!^{2}
+(pow (factorial (sym x)) (sym y))	x!^{y}
+(subfactorial (sym x))	!x
+(subfactorial (add (sym x) (int 1)))	!\left(x + 1\right)
+(pow (subfactorial (sym x)) (int 2))	\left(!x\right)^{2}
+(factorial2 (sym x))	x!!
+(factorial2 (add (sym x) (int 1)))	\left(x + 1\right)!!
+(pow (factorial2 (sym x)) (int 2))	x!!^{2}
+(binomial (sym x) (sym y))	{\binom{x}{y}}
+(binomial (pi) (int 3))	\frac{\pi^{3}}{6} - \frac{\pi^{2}}{2} + \frac{\pi}{3}
+(binomial (add (pi) (I)) (int 2))	\frac{\pi^{2}}{2} - \frac{\pi}{2} + i \pi - \frac{1}{2} - \frac{i}{2}
+(binomial (int 5) (int 2))	10
+(binomial (add (sym x) (int 1)) (add (sym y) (int 1)))	{\binom{x + 1}{y + 1}}
+(pow (binomial (sym x) (sym y)) (int 2))	{\binom{x}{y}}^{2}
+(rf (sym x) (sym y))	{x}^{\left(y\right)}
+(rf (add (sym x) (int 1)) (add (sym y) (int 1)))	{\left(x + 1\right)}^{\left(y + 1\right)}
+(rf (sym x) (int 3))	x \left(x + 1\right) \left(x + 2\right)
+(pow (rf (sym x) (sym y)) (int 2))	\left({x}^{\left(y\right)}\right)^{2}
+(ff (sym x) (sym y))	{\left(x\right)}_{y}
+(ff (add (sym x) (int 1)) (add (sym y) (int 1)))	{\left(x + 1\right)}_{\left(y + 1\right)}
+(ff (sym x) (int 3))	x \left(x - 2\right) \left(x - 1\right)
+(pow (ff (sym x) (sym y)) (int 2))	\left({\left(x\right)}_{y}\right)^{2}
+(true)	\text{True}
+(false)	\text{False}
+(and (sym p) (sym q))	p \wedge q
+(and (sym p) (sym q) (sym r))	p \wedge q \wedge r
+(or (sym p) (sym q))	p \vee q
+(or (sym p) (sym q) (sym r))	p \vee q \vee r
+(and (sym p) (or (sym q) (sym r)))	p \wedge \left(q \vee r\right)
+(or (and (sym p) (sym q)) (sym r))	r \vee \left(p \wedge q\right)
+(and (sym p) (not (sym q)))	p \wedge \neg q
+(and (sym p) (not (and (sym q) (sym r))))	p \wedge \neg \left(q \wedge r\right)
+(not (sym p))	\neg p
+(not (and (sym p) (sym q)))	\neg \left(p \wedge q\right)
+(not (or (sym p) (sym q)))	\neg \left(p \vee q\right)
+(not (not (sym p)))	p
+(not (implies (sym p) (sym q)))	p \not\Rightarrow q
+(not (equiv (sym p) (sym q)))	p \not\Leftrightarrow q
+(xor (sym p) (sym q))	p \veebar q
+(xor (sym p) (sym q) (sym r))	p \veebar q \veebar r
+(implies (sym p) (sym q))	p \Rightarrow q
+(implies (and (sym p) (sym q)) (sym r))	\left(p \wedge q\right) \Rightarrow r
+(equiv (sym p) (sym q))	p \Leftrightarrow q
+(equiv (sym p) (sym q) (sym r))	p \Leftrightarrow q \Leftrightarrow r
+(equiv (and (sym p) (sym q)) (sym r))	r \Leftrightarrow \left(p \wedge q\right)
+(ite (sym p) (sym q) (sym r))	\operatorname{ITE}\left(p, q, r\right)
+(ite (and (sym p) (sym q)) (or (sym q) (sym r)) (not (sym r)))	\operatorname{ITE}\left(p \wedge q, q \vee r, \neg r\right)
+(and (ite (sym p) (sym q) (sym r)) (sym p))	p \wedge \left(\operatorname{ITE}\left(p, q, r\right)\right)
+(pow (zoo) (int -1))	0
+(int 5)	5
+(mul (rat -1 2) (int 2))	-1
+(pow (log (int 1)) (rat 2 3))	0
+(sub (rat -2 3) (sym alpha_1^2))	- \alpha^{2}_{1} - \frac{2}{3}
+(exp (pow (rat -1 2) (mul (int -1) (sym y))))	e^{\left(- \frac{1}{2}\right)^{- y}}
+(int 3)	3
+(pow (add (int 2) (mul (sym b) (int 5)) (mul (int 0) (int -2))) (rat 2 3))	\left(5 b + 2\right)^{\frac{2}{3}}
+(factorial (sym x_1))	x_{1}!
+(int -2)	-2
+(log (int 3))	\log{\left(3 \right)}
+(subfactorial (sym x^a))	!x^{a}
+(mul (pow (int -1) (rat -2 3)) (pow (float -2.5) (pi)) (mul (sym a) (float -2.5)))	2.5 \sqrt[3]{-1} {\left(-2.5\right)}^{\pi} a
+(pow (rat -2 3) (rat -2 3))	- \frac{\sqrt[3]{-2} \cdot 3^{\frac{2}{3}}}{2}
+(mul (int 5) (int -2) (pow (sym x) (sym x)))	- 10 x^{x}
+(sym alpha_1^2)	\alpha^{2}_{1}
+(factorial (add (rat 3 2) (E) (sym b)))	\left(b + e + \frac{3}{2}\right)!
+(mul (int 2) (E) (sym x))	2 e x
+(exp (pow (sym x^a) (add (sym x) (int 1))))	e^{\left(x^{a}\right)^{x + 1}}
+(add (sym y) (int 2))	y + 2
+(mul (sym y) (mul (rf (int -2) (rat -1 2)) (pow (sym x^a) (int 2)) (pow (sym x_1) (sym x))))	0
+(mul (sym z) (binomial (sym alpha) (int 2)))	z {\binom{\alpha}{2}}
+(add (pow (rat 1 2) (sym alpha)) (mul (sym alpha) (int -2)))	\left(\frac{1}{2}\right)^{\alpha} - 2 \alpha
+(mul (int -2) (sym alpha_1^2))	- 2 \alpha^{2}_{1}
+(factorial2 (sym a))	a!!
+(add (sym x_1) (sym b))	b + x_{1}
+(rf (rat 2 3) (sym x))	{\left(\frac{2}{3}\right)}^{\left(x\right)}
+(pow (mul (rat -2 3) (sym b)) (int 3))	- \frac{8 b^{3}}{27}
+(sub (float -2.5) (float 0.5))	-3.0
+(sub (add (sym y) (sym alpha_1^2)) (log (rat 2 3)))	\alpha^{2}_{1} + y - \log{\left(\frac{2}{3} \right)}
+(pow (add (float 0.5) (int -2)) (rat 1 2))	1.22474487139159 i
+(mul (rat 2 3) (sym x^a))	\frac{2 x^{a}}{3}
+(pow (int 0) (sym x))	0^{x}
+(pow (factorial2 (sym z)) (int 3))	z!!^{3}
+(factorial (int 2))	2
+(factorial (E))	e!
+(binomial (int 2) (sym a))	{\binom{2}{a}}
+(add (sym x^a) (int 3))	x^{a} + 3
+(log (log (sym y)))	\log{\left(\log{\left(y \right)} \right)}
+(add (rat -2 3) (sym y))	y - \frac{2}{3}
+(factorial (mul (int 5) (rat 3 2) (int 3)))	\left(\frac{45}{2}\right)!
+(add (mul (rat -1 2) (float -2.5)) (rat 3 2))	2.75
+(add (factorial2 (sym a)) (sym x))	x + a!!
+(mul (factorial (E)) (exp (sym a)) (rat -2 3))	- \frac{2 e^{a} e!}{3}
+(mul (float 0.5) (int 0))	0
+(subfactorial (int 2))	1
+(mul (sym x^a) (E))	e x^{a}
+(subfactorial (sym alpha))	!\alpha
+(factorial (pow (sym alpha) (sym x)))	\left(\alpha^{x}\right)!
+(mul (sym b) (subfactorial (int -2)))	b !\left(-2\right)
+(add (add (rat 3 2) (sym a)) (rat 3 2))	a + 3
+(add (add (sym b) (int -1)) (int 1))	b
+(pow (int 1) (rat -1 2))	1
+(sub (rat -2 3) (add (rat -2 3) (I) (int 5)))	-5 - i
+(mul (rat 1 2) (subfactorial (sym x^a)) (factorial2 (sym x_1)))	\frac{x_{1}!! !x^{a}}{2}
+(add (mul (int 2) (pi)) (rf (sym x^a) (sym x_1)))	2 \pi + {x^{a}}^{\left(x_{1}\right)}
+(log (ff (int -2) (rat 2 3)))	\log{\left({\left(-2\right)}_{\left(\frac{2}{3}\right)} \right)}
+(add (add (pi) (int 1)) (add (rat -1 2) (sym z) (int 0)))	z + \pi + \frac{1}{2}
+(mul (add (int 0) (sym alpha) (sym x^a)) (log (int -1)) (pow (int 1) (int -1)))	i \pi \left(\alpha + x^{a}\right)
+(factorial2 (sym z))	z!!
+(mul (pi) (int -2))	- 2 \pi
+(log (sym b))	\log{\left(b \right)}
+(rf (int 5) (rat 1 2))	{5}^{\left(\frac{1}{2}\right)}
+(mul (rf (int 2) (E)) (binomial (int 5) (int 5)))	{2}^{\left(e\right)}
+(factorial (sym y))	y!
+(add (rat 1 2) (sym y))	y + \frac{1}{2}
+(ff (int 5) (sym z))	{\left(5\right)}_{z}
+(subfactorial (rat 3 2))	!\left(\frac{3}{2}\right)
+(pow (sym b) (rat -2 3))	\frac{1}{b^{\frac{2}{3}}}
+(mul (I) (rat -1 2))	- \frac{i}{2}
+(subfactorial (add (sym alpha) (sym alpha_1^2) (I)))	!\left(\alpha + \alpha^{2}_{1} + i\right)
+(add (binomial (sym x^a) (sym alpha)) (log (rat 3 2)))	\log{\left(\frac{3}{2} \right)} + {\binom{x^{a}}{\alpha}}
+(mul (add (sym y) (float 0.5)) (sym x))	x \left(y + 0.5\right)
+(sub (add (sym alpha_1^2) (int 1)) (ff (sym x_1) (sym x)))	\alpha^{2}_{1} - {\left(x_{1}\right)}_{x} + 1
+(add (rat 1 2) (I))	\frac{1}{2} + i
+(mul (add (add (sym y) (rat 3 2)) (mul (sym alpha) (sym x^a))) (rat 2 3) (int 0))	0
+(mul (E) (sym alpha_1^2))	e \alpha^{2}_{1}
+(mul (int 0) (sym alpha) (I))	0
+(mul (sym x_1) (sym alpha_1^2) (rat 3 2))	\frac{3 \alpha^{2}_{1} x_{1}}{2}
+(factorial2 (sym x_1))	x_{1}!!
+(log (mul (int 3) (sym a)))	\log{\left(3 a \right)}
+(mul (sub (rat -1 2) (rat 3 2)) (sym z) (pow (float 1.5e-10) (mul (int -1) (sym y))))	- 2 {1.5 \cdot 10^{-10}}^{- y} z
+(add (add (rat 2 3) (sym y) (rat 3 2)) (int 5) (add (sym b) (I)))	b + y + \frac{43}{6} + i
+(factorial2 (int 1))	1
+(add (mul (int -2) (pi)) (mul (sym x_1) (I) (int -1)) (rf (pi) (rat 2 3)))	- i x_{1} - 2 \pi + {\pi}^{\left(\frac{2}{3}\right)}
+(add (mul (sym a) (sym a)) (mul (I) (int -2)) (int -2))	a^{2} - 2 - 2 i
+(sub (rat 1 2) (int 3))	- \frac{5}{2}
+(subfactorial (sym b))	!b
+(mul (int -1) (rat 3 2))	- \frac{3}{2}
+(binomial (int 2) (int 3))	0
+(mul (factorial (int 5)) (rat 3 2))	180
+(add (int 5) (ff (sym y) (pi)))	{\left(y\right)}_{\pi} + 5
+(pow (I) (rat 2 3))	i^{\frac{2}{3}}
+(exp (int 1))	e
+(log (int 5))	\log{\left(5 \right)}
+(sub (sym z) (add (sym b) (sym x)))	- b - x + z
+(pow (log (sym x_1)) (rat 2 3))	\log{\left(x_{1} \right)}^{\frac{2}{3}}
+(add (exp (int 5)) (add (int 2) (rat 2 3)))	e^{5} + \frac{8}{3}
+(mul (sym y) (int 0))	0
+(rf (E) (pi))	{e}^{\left(\pi\right)}
+(factorial (pow (int -2) (rat -1 2)))	\left(- \frac{\sqrt{2} i}{2}\right)!
+(mul (log (sym x_1)) (add (rat -1 2) (rat 3 2)))	\log{\left(x_{1} \right)}
+(mul (int 2) (sym y) (rat -2 3))	- \frac{4 y}{3}
+(pow (exp (I)) (int -2))	e^{- 2 i}
+(pow (add (mul (int 5) (rat 3 2)) (sym b)) (int 3))	\left(b + \frac{15}{2}\right)^{3}
+(sub (mul (int -2) (int -2)) (mul (sym x) (float -2.5) (float -2.5)))	4 - 6.25 x
+(sub (float -2.5) (sub (sym y) (rat -1 2)))	- y - 3.0
+(mul (int 0) (sym a))	0
+(mul (sym z) (rat -1 2))	- \frac{z}{2}
+(mul (sym x) (rat 2 3))	\frac{2 x}{3}
+(add (pow (mul (E) (rat -1 2) (int -1)) (mul (int -1) (sym y))) (pow (rat 3 2) (pi)))	\left(\frac{3}{2}\right)^{\pi} + \left(\frac{e}{2}\right)^{- y}
+(add (rat 1 2) (E))	e + \frac{1}{2}
+(mul (rat -1 2) (E))	- \frac{e}{2}
+(log (sym z))	\log{\left(z \right)}
+(subfactorial (sym x_1))	!x_{1}
+(subfactorial (pow (int 1) (int -1)))	0
+(add (sym b) (rat 2 3))	b + \frac{2}{3}
+(ff (pow (rat 3 2) (pi)) (I))	{\left(\left(\frac{3}{2}\right)^{\pi}\right)}_{i}
+(add (pi) (int 2))	\pi + 2
+(add (subfactorial (rat -2 3)) (rf (rat -2 3) (sym alpha_1^2)))	{\left(- \frac{2}{3}\right)}^{\left(\alpha^{2}_{1}\right)} + !\left(- \frac{2}{3}\right)
+(sub (float 1.5e-10) (sym alpha))	1.5 \cdot 10^{-10} - \alpha
+(mul (sym alpha_1^2) (int 2) (float -2.5))	- 5.0 \alpha^{2}_{1}
+(ff (factorial2 (sym alpha_1^2)) (int -2))	\frac{1}{\left(\alpha^{2}_{1}!! + 1\right) \left(\alpha^{2}_{1}!! + 2\right)}
+(ff (rat -2 3) (pi))	{\left(- \frac{2}{3}\right)}_{\pi}
+(factorial2 (log (rat 2 3)))	\left(\log{\left(\frac{2}{3} \right)}\right)!!
+(add (rat 1 2) (sym x_1))	x_{1} + \frac{1}{2}
+(factorial2 (int -1))	1
+(sub (sym x_1) (float -2.5))	x_{1} + 2.5
+(ff (sym x_1) (sym alpha))	{\left(x_{1}\right)}_{\alpha}
+(mul (mul (rat -1 2) (float 0.5) (sym y)) (mul (float 0.5) (int 0) (sym b)) (int 2))	0
+(pow (add (float 1.5e-10) (int 5) (rat 1 2)) (rat 1 2))	2.3452078799437
+(add (sym z) (mul (rat 3 2) (add (int 0) (sym z) (sym alpha)) (int -2)))	- 3 \alpha - 2 z
+(pow (sub (pi) (float 1.5e-10)) (sym y))	\left(\pi - 1.5 \cdot 10^{-10}\right)^{y}
+(pow (int 2) (int -1))	\frac{1}{2}
+(mul (int 1) (ff (sym a) (int 1)))	a
+(pow (int 2) (sym y))	2^{y}
+(add (rat 1 2) (pow (int 1) (sym y)))	\frac{3}{2}
+(exp (log (pi)))	\pi
+(sub (sym x^a) (pi))	x^{a} - \pi
+(pow (sym alpha_1^2) (mul (int -1) (sym y)))	\left(\alpha^{2}_{1}\right)^{- y}
+(rf (int 5) (sym alpha_1^2))	{5}^{\left(\alpha^{2}_{1}\right)}
+(ff (int 0) (rat 3 2))	{\left(0\right)}_{\left(\frac{3}{2}\right)}
+(pow (rat -1 2) (int -2))	4
+(pow (factorial (rat 2 3)) (sym alpha))	\left(\frac{2}{3}\right)!^{\alpha}
+(sub (ff (int 3) (sym z)) (factorial (int 5)))	{\left(3\right)}_{z} - 120
+(add (mul (int -1) (sym z)) (sym b))	b - z
+(sub (sym y) (sym alpha_1^2))	y - \alpha^{2}_{1}
+(mul (pow (rat 3 2) (mul (int -1) (sym y))) (mul (int 0) (int -2) (I)))	0
+(rf (sym x) (int -2))	\frac{1}{\left(x - 2\right) \left(x - 1\right)}
+(pow (mul (sym x^a) (float 1.5e-10)) (add (sym x) (int 1)))	\left(1.5 \cdot 10^{-10} x^{a}\right)^{x + 1}
+(sub (int 2) (sym alpha))	2 - \alpha
+(rf (sym a) (rat -2 3))	{a}^{\left(- \frac{2}{3}\right)}
+(mul (int 3) (sym x) (sym y))	3 x y
+(mul (rat -1 2) (int 3))	- \frac{3}{2}
+(pow (add (int 0) (int 0)) (rat 1 2))	0
+(sub (add (sym b) (sym x_1)) (pow (rat 2 3) (sym x)))	b + x_{1} - \left(\frac{2}{3}\right)^{x}
+(add (rat -2 3) (sym x_1))	x_{1} - \frac{2}{3}
+(factorial (rf (rat 1 2) (sym x^a)))	\left({\left(\frac{1}{2}\right)}^{\left(x^{a}\right)}\right)!
+(factorial (sym z))	z!
+(pow (float 0.5) (int 2))	0.25
+(pow (int 2) (int -2))	\frac{1}{4}
+(add (float -2.5) (mul (int 3) (sym x^a) (float 1.5e-10)))	4.5 \cdot 10^{-10} x^{a} - 2.5
+(factorial (rat 3 2))	\left(\frac{3}{2}\right)!
+(mul (E) (rat 3 2))	\frac{3 e}{2}
+(sub (pow (sym b) (int -1)) (mul (sym x) (rat 2 3)))	\frac{1}{b} - \frac{2 x}{3}
+(mul (mul (sub (int 3) (int 5)) (pow (sym alpha) (int -2)) (add (int -1) (float 0.5))) (sub (rat 1 2) (mul (rat 1 2) (int 0))))	\frac{0.5}{\alpha^{2}}
+(add (mul (sym b) (rat 1 2)) (add (rat 1 2) (int 5)))	\frac{b}{2} + \frac{11}{2}
+(add (add (rat -2 3) (int 3) (rat 1 2)) (sym b) (sym b))	2 b + \frac{17}{6}
+(factorial (rf (E) (sym x^a)))	\left({e}^{\left(x^{a}\right)}\right)!
+(pow (mul (sym a) (rat 2 3)) (sym alpha))	\left(\frac{2 a}{3}\right)^{\alpha}
+(factorial (sub (int 2) (sym x)))	\left(2 - x\right)!
+(mul (pow (int -2) (mul (int -1) (sym y))) (rat -1 2))	- \frac{\left(-2\right)^{- y}}{2}
+(mul (int 1) (sym y))	y
+(exp (exp (rf (E) (rat -2 3))))	e^{e^{{e}^{\left(- \frac{2}{3}\right)}}}
+(log (rf (sym x_1) (int 5)))	\log{\left(x_{1} \left(x_{1} + 1\right) \left(x_{1} + 2\right) \left(x_{1} + 3\right) \left(x_{1} + 4\right) \right)}
+(mul (subfactorial (int 2)) (add (int 3) (E) (rat 2 3)))	e + \frac{11}{3}
+(add (sym x^a) (sym alpha_1^2))	\alpha^{2}_{1} + x^{a}
+(mul (sym x_1) (E))	e x_{1}
+(add (sym alpha) (rat -1 2) (pi))	\alpha + \pi - \frac{1}{2}
+(pow (mul (sym x_1) (rat -2 3)) (mul (int -1) (sym y)))	\left(- \frac{2 x_{1}}{3}\right)^{- y}
+(mul (mul (sym y) (int 3)) (sym alpha) (sym alpha))	3 \alpha^{2} y
+(sub (float 1.5e-10) (sym a))	1.5 \cdot 10^{-10} - a
+(log (pow (int 2) (mul (int -1) (sym y))))	\log{\left(2^{- y} \right)}
+(sub (float 1.5e-10) (float 0.5))	-0.49999999985
+(rf (pi) (E))	{\pi}^{\left(e\right)}
+(subfactorial (int -2))	!\left(-2\right)
+(exp (pi))	e^{\pi}
+(factorial (sym x^a))	x^{a}!
+(mul (pi) (rat 1 2))	\frac{\pi}{2}
+(pow (sym a) (rat 2 3))	a^{\frac{2}{3}}
+(factorial (ff (sym x) (sym alpha_1^2)))	\left({\left(x\right)}_{\alpha^{2}_{1}}\right)!
+(log (sym y))	\log{\left(y \right)}
+(pow (ff (E) (sym z)) (sym y))	\left({\left(e\right)}_{z}\right)^{y}
+(pow (pi) (rat 1 2))	\sqrt{\pi}
+(add (mul (rat 2 3) (int 5)) (subfactorial (int 1)))	\frac{10}{3}
+(mul (pi) (int 1))	\pi
+(binomial (E) (sym x_1))	{\binom{e}{x_{1}}}
+(rf (log (rat -1 2)) (int -2))	\frac{1}{\left(i \pi - \log{\left(2 \right)} - 2\right) \left(i \pi - \log{\left(2 \right)} - 1\right)}
+(mul (add (int 1) (int -2)) (mul (rat -1 2) (sym b) (sym x^a)))	\frac{b x^{a}}{2}
+(mul (binomial (rat -2 3) (sym x^a)) (int 0))	0
+(exp (add (mul (int 1) (rat -2 3) (sym a)) (sub (I) (int -2))))	e^{- \frac{2 a}{3} + 2 + i}
+(subfactorial (E))	!e
+(add (mul (int 0) (E)) (add (sym x_1) (I)) (sub (rat 3 2) (int -1)))	x_{1} + \frac{5}{2} + i
+(sub (float -2.5) (I))	-2.5 - i
+(rf (pow (sym alpha) (add (sym x) (int 1))) (int -1))	\frac{1}{\alpha^{x + 1} - 1}
+(add (sym b) (int 0))	b
+(sub (factorial (rat 1 2)) (int -2))	\left(\frac{1}{2}\right)! + 2
+(pow (sym x_1) (pi))	x_{1}^{\pi}
+(sub (rat -2 3) (sym y))	- y - \frac{2}{3}
+(mul (log (int 3)) (int 5))	5 \log{\left(3 \right)}
+(mul (int 5) (add (add (pi) (int -2)) (E)))	5 e + 5 \pi - 10
+(add (E) (rat 1 2))	e + \frac{1}{2}
+(mul (int -1) (sym alpha) (sym alpha))	- \alpha^{2}
+(pow (binomial (pi) (sym b)) (int 2))	{\binom{\pi}{b}}^{2}
+(add (int 5) (rat -2 3))	\frac{13}{3}
+(exp (log (int 1)))	1
+(add (add (sym x) (rat -2 3)) (pow (sym a) (sym y)))	x + a^{y} - \frac{2}{3}
+(ff (sym a) (sym alpha_1^2))	{\left(a\right)}_{\alpha^{2}_{1}}
+(mul (sub (int 0) (sym a)) (pow (sym alpha_1^2) (int -1)))	- \frac{a}{\alpha^{2}_{1}}
+(mul (pow (pi) (sym y)) (exp (pow (sym alpha_1^2) (int -1))))	\pi^{y} e^{\frac{1}{\alpha^{2}_{1}}}
+(pow (sub (factorial2 (sym x^a)) (int -2)) (rat 1 2))	\sqrt{x^{a}!! + 2}
+(log (subfactorial (sym x_1)))	\log{\left(!x_{1} \right)}
+(add (rat 1 2) (sym z) (int 3))	z + \frac{7}{2}
+(sub (sym b) (int 2))	b - 2
+(log (sub (sym x) (exp (sym a))))	\log{\left(x - e^{a} \right)}
+(mul (float -2.5) (rat 2 3) (rat 2 3))	-1.11111111111111
+(subfactorial (sub (int 2) (int -2)))	9
+(pow (sym a) (int 3))	a^{3}
+(pow (rat -1 2) (int 2))	\frac{1}{4}
+(add (log (factorial (rat -1 2))) (rat 2 3) (pow (pow (sym alpha) (int -2)) (mul (int -1) (sym y))))	\left(\frac{1}{\alpha^{2}}\right)^{- y} + \log{\left(\left(- \frac{1}{2}\right)! \right)} + \frac{2}{3}
+(rf (int -1) (pi))	0
+(log (sub (int 5) (rat 1 2)))	\log{\left(\frac{9}{2} \right)}
+(pow (mul (int 3) (int 2) (int -1)) (sym x))	\left(-6\right)^{x}
+(sub (add (sym a) (rat 1 2) (sym x)) (int 3))	a + x - \frac{5}{2}
+(rf (int 0) (sym x^a))	{0}^{\left(x^{a}\right)}
+(sub (rat -1 2) (int 1))	- \frac{3}{2}
+(mul (subfactorial (sym x^a)) (factorial2 (sym x)))	x!! !x^{a}
+(add (log (sym a)) (int -1) (log (E)))	\log{\left(a \right)}
+(pow (factorial2 (int 5)) (rat -1 2))	\frac{\sqrt{15}}{15}
+(pow (pow (add (float 0.5) (int 5) (sym z)) (rat 1 2)) (pi))	\left(z + 5.5\right)^{\frac{\pi}{2}}
+(subfactorial (sym alpha_1^2))	!\alpha^{2}_{1}
+(pow (int -2) (rat -1 2))	- \frac{\sqrt{2} i}{2}
+(sub (int 3) (pi))	3 - \pi
+(rf (sym alpha_1^2) (int 5))	\alpha^{2}_{1} \left(\alpha^{2}_{1} + 1\right) \left(\alpha^{2}_{1} + 2\right) \left(\alpha^{2}_{1} + 3\right) \left(\alpha^{2}_{1} + 4\right)
+(add (int 0) (sym x))	x
+(exp (factorial2 (int 3)))	e^{3}
+(exp (I))	e^{i}
+(subfactorial (int 3))	2
+(add (mul (I) (int -2)) (rat 1 2))	\frac{1}{2} - 2 i
+(exp (rat 3 2))	e^{\frac{3}{2}}
+(mul (factorial (pi)) (int 2))	2 \pi!
+(add (int 5) (sym a))	a + 5
+(mul (sub (pow (int 3) (add (sym x) (int 1))) (sym x^a)) (add (sym alpha) (pow (int 5) (rat 2 3))) (mul (add (int -1) (int -1)) (I)))	- 2 i \left(\alpha + 5^{\frac{2}{3}}\right) \left(3^{x + 1} - x^{a}\right)
+(ff (sym x_1) (int -2))	\frac{1}{\left(x_{1} + 1\right) \left(x_{1} + 2\right)}
+(log (pow (sub (int -2) (pi)) (mul (int -1) (sym y))))	\log{\left(\left(- \pi - 2\right)^{- y} \right)}
+(mul (int 2) (mul (mul (rat -2 3) (int -2)) (mul (I) (rat -1 2))) (sub (pow (sym x^a) (rat 2 3)) (int -2)))	- \frac{4 i \left(\left(x^{a}\right)^{\frac{2}{3}} + 2\right)}{3}
+(pow (log (sym alpha)) (sym x))	\log{\left(\alpha \right)}^{x}
+(pow (I) (rat -1 2))	- i^{\frac{3}{2}}
+(add (mul (int 3) (E)) (add (int 3) (sym a) (int 5)))	a + 3 e + 8
+(ff (sub (sym x_1) (E)) (int -2))	\frac{1}{\left(x_{1} - e + 1\right) \left(x_{1} - e + 2\right)}
+(sub (pow (rat -2 3) (mul (int -1) (sym y))) (rat -1 2))	\left(- \frac{2}{3}\right)^{- y} + \frac{1}{2}
+(and (not (sym q)) (sym q) (not (sym p)))	q \wedge \neg p \wedge \neg q
+(or (and (sym q) (not (sym r))) (sym s) (or (equiv (sym r) (sym s)) (sym r) (and (sym q) (sym p))))	r \vee s \vee \left(p \wedge q\right) \vee \left(q \wedge \neg r\right) \vee \left(r \Leftrightarrow s\right)
+(implies (not (sym s)) (implies (sym q) (sym s)))	\neg s \Rightarrow \left(q \Rightarrow s\right)
+(xor (or (sym r) (sym r)) (sym q))	q \veebar r
+(sym r)	r
+(and (sym p) (sym q) (sym q))	p \wedge q
+(sym p)	p
+(or (sym s) (sym r) (sym q))	q \vee r \vee s
+(or (ite (sym s) (sym q) (sym s)) (sym p) (xor (sym q) (sym q)))	p \vee \left(\operatorname{ITE}\left(s, q, s\right)\right)
+(or (ite (not (sym s)) (or (sym s) (sym q)) (and (sym p) (sym q))) (and (xor (sym q) (sym p)) (and (sym r) (sym s)) (ite (sym q) (sym r) (sym r))))	\left(r \wedge s \wedge \left(p \veebar q\right)\right) \vee \left(\operatorname{ITE}\left(\neg s, q \vee s, p \wedge q\right)\right)
+(or (equiv (or (sym s) (sym p)) (and (sym p) (sym s))) (or (sym p) (or (sym r) (sym s) (sym s)) (or (sym s) (sym r))) (sym s))	p \vee r \vee s \vee \left(\left(p \wedge s\right) \Leftrightarrow \left(p \vee s\right)\right)
+(xor (sym s) (sym s))	\text{False}
+(or (sym q) (sym r) (equiv (sym q) (xor (sym q) (sym p))))	q \vee r \vee \left(q \Leftrightarrow \left(p \veebar q\right)\right)
+(ite (sym s) (sym q) (sym r))	\operatorname{ITE}\left(s, q, r\right)
+(ite (sym r) (sym q) (sym p))	\operatorname{ITE}\left(r, q, p\right)
+(or (sym r) (sym s) (sym r))	r \vee s
+(and (and (sym p) (sym p)) (sym s))	p \wedge s
+(sym q)	q
+(and (ite (sym s) (sym p) (sym r)) (or (sym s) (sym s)))	s \wedge \left(\operatorname{ITE}\left(s, p, r\right)\right)
+(not (not (sym q)))	q
+(or (xor (implies (sym r) (sym s)) (and (sym s) (sym p))) (sym p))	p \vee \left(\left(p \wedge s\right) \veebar \left(r \Rightarrow s\right)\right)
+(or (sym p) (sym s))	p \vee s
+(not (sym r))	\neg r
+(xor (sym q) (sym r))	q \veebar r
+(and (sym s) (sym s))	s
+(sym s)	s
+(and (sym p) (or (sym r) (sym s) (sym p)))	p \wedge \left(p \vee r \vee s\right)
+(and (sym q) (or (sym r) (sym p)))	q \wedge \left(p \vee r\right)
+(and (sym s) (sym p) (not (sym q)))	p \wedge s \wedge \neg q
+(or (sym s) (sym s))	s
+(or (sym s) (sym q))	q \vee s
+(equiv (sym s) (sym q))	q \Leftrightarrow s
+(and (sym q) (and (sym q) (sym p)) (xor (sym p) (sym s)))	p \wedge q \wedge \left(p \veebar s\right)
+(and (sym s) (sym p))	p \wedge s
+(ite (not (sym r)) (implies (sym q) (sym p)) (not (sym q)))	\operatorname{ITE}\left(\neg r, q \Rightarrow p, \neg q\right)
+(or (or (and (sym r) (sym r)) (implies (sym q) (sym r))) (sym r) (sym r))	r \vee \left(q \Rightarrow r\right)
+(implies (sym q) (sym p))	q \Rightarrow p
+(and (implies (sym q) (sym s)) (equiv (sym q) (sym s)))	\left(q \Leftrightarrow s\right) \wedge \left(q \Rightarrow s\right)
+(and (sym q) (sym r) (sym s))	q \wedge r \wedge s
+(not (equiv (sym r) (sym r)))	\text{False}
+(and (xor (sym q) (sym r)) (not (sym r)) (xor (sym s) (sym q)))	\neg r \wedge \left(q \veebar r\right) \wedge \left(q \veebar s\right)
+(or (sym p) (xor (sym s) (sym s)) (sym s))	p \vee s
+(ite (sym r) (or (sym s) (sym p)) (xor (implies (sym s) (sym r)) (ite (sym q) (sym p) (sym s))))	\operatorname{ITE}\left(r, p \vee s, \left(\operatorname{ITE}\left(q, p, s\right)\right) \veebar \left(s \Rightarrow r\right)\right)
+(equiv (and (ite (sym r) (sym p) (sym q)) (equiv (sym r) (sym r))) (equiv (sym r) (sym p)))	\left(p \Leftrightarrow r\right) \Leftrightarrow \left(\operatorname{ITE}\left(r, p, q\right)\right)
+(not (and (and (sym p) (sym p) (sym q)) (sym s) (or (sym s) (sym s))))	\neg \left(p \wedge q \wedge s\right)
+(xor (and (sym p) (sym q) (sym q)) (sym r))	r \veebar \left(p \wedge q\right)
+(and (sym s) (not (sym q)))	s \wedge \neg q
+(or (sym p) (sym s) (sym q))	p \vee q \vee s
+(not (sym s))	\neg s
+(implies (ite (sym r) (sym r) (sym p)) (sym r))	\left(\operatorname{ITE}\left(r, r, p\right)\right) \Rightarrow r
+(ite (sym s) (ite (ite (sym p) (sym p) (sym q)) (or (sym s) (sym p)) (sym r)) (and (or (sym p) (sym q)) (xor (sym q) (sym q)) (or (sym r) (sym p))))	\operatorname{ITE}\left(s, \operatorname{ITE}\left(\operatorname{ITE}\left(p, p, q\right), p \vee s, r\right), \text{False}\right)
+(or (sym q) (sym r) (sym r))	q \vee r
+(ite (not (sym r)) (and (sym q) (sym q)) (equiv (sym q) (sym s)))	\operatorname{ITE}\left(\neg r, q, q \Leftrightarrow s\right)
+(or (sym q) (sym r))	q \vee r
+(equiv (sym r) (sym q))	q \Leftrightarrow r
+(implies (sym p) (sym r))	p \Rightarrow r
+(xor (sym q) (xor (sym p) (sym q)))	p
+(xor (or (sym r) (sym p)) (sym s))	s \veebar \left(p \vee r\right)
+(or (or (sym p) (sym r)) (or (sym p) (sym r)))	p \vee r
+(xor (sym p) (sym s))	p \veebar s
+(or (sym r) (sym q))	q \vee r
+(and (sym q) (sym q) (sym p))	p \wedge q
+(equiv (not (sym p)) (xor (sym p) (sym p)))	p
+(and (and (sym r) (sym p)) (xor (sym p) (sym r)) (sym q))	p \wedge q \wedge r \wedge \left(p \veebar r\right)
+(implies (not (sym s)) (sym p))	\neg s \Rightarrow p
+(or (equiv (sym p) (sym r)) (ite (sym s) (sym p) (sym s)))	\left(p \Leftrightarrow r\right) \vee \left(\operatorname{ITE}\left(s, p, s\right)\right)
+(ite (and (implies (sym r) (sym p)) (sym r)) (xor (sym r) (and (sym r) (sym s) (sym q))) (sym q))	\operatorname{ITE}\left(r \wedge \left(r \Rightarrow p\right), r \veebar \left(q \wedge r \wedge s\right), q\right)
+(or (sym r) (sym r))	r
+(not (not (sym s)))	s
+(implies (implies (sym r) (sym r)) (sym s))	s
+(and (sym p) (not (sym p)))	p \wedge \neg p
+(implies (or (sym q) (sym s) (sym p)) (and (sym p) (sym r)))	\left(p \vee q \vee s\right) \Rightarrow \left(p \wedge r\right)
+(and (not (sym p)) (sym q) (implies (sym q) (sym s)))	q \wedge \left(q \Rightarrow s\right) \wedge \neg p
+(and (sym p) (or (sym p) (sym q)) (xor (sym p) (sym p)))	\text{False}
+(equiv (sym q) (sym r))	q \Leftrightarrow r
+(or (sym q) (and (sym s) (equiv (sym q) (sym p)) (or (sym q) (sym r))) (implies (sym q) (implies (sym p) (sym r))))	q \vee \left(s \wedge \left(p \Leftrightarrow q\right) \wedge \left(q \vee r\right)\right) \vee \left(q \Rightarrow \left(p \Rightarrow r\right)\right)
+(implies (sym r) (sym p))	r \Rightarrow p
+(and (equiv (sym q) (sym s)) (xor (sym p) (sym p)))	\text{False}
+(xor (equiv (implies (sym s) (sym p)) (sym r)) (sym p))	p \veebar \left(r \Leftrightarrow \left(s \Rightarrow p\right)\right)
+(and (and (sym p) (sym s)) (sym s))	p \wedge s
+(or (sym r) (sym p))	p \vee r
+(or (and (sym p) (sym r)) (ite (sym p) (sym q) (sym q)) (xor (sym r) (sym s)))	q \vee \left(p \wedge r\right) \vee \left(r \veebar s\right)
+(ite (sym s) (and (sym r) (sym q)) (not (sym p)))	\operatorname{ITE}\left(s, q \wedge r, \neg p\right)
+(or (sym r) (not (and (sym r) (sym q) (sym s))) (implies (or (sym s) (sym q)) (sym s)))	r \vee \left(\left(q \vee s\right) \Rightarrow s\right) \vee \neg \left(q \wedge r \wedge s\right)
+(not (sym q))	\neg q
+(implies (ite (sym s) (sym s) (sym q)) (and (sym s) (sym q)))	\left(\operatorname{ITE}\left(s, s, q\right)\right) \Rightarrow \left(q \wedge s\right)
+(implies (sym r) (or (and (sym s) (sym s) (sym q)) (implies (sym s) (sym q))))	r \Rightarrow \left(\left(q \wedge s\right) \vee \left(s \Rightarrow q\right)\right)
+(equiv (implies (sym s) (sym p)) (sym r))	r \Leftrightarrow \left(s \Rightarrow p\right)
+(equiv (or (sym r) (sym s) (sym r)) (sym s))	s \Leftrightarrow \left(r \vee s\right)
+(implies (sym r) (not (sym p)))	r \Rightarrow \neg p
+(implies (and (sym q) (sym q) (sym s)) (sym q))	\left(q \wedge s\right) \Rightarrow q
+(ite (sym r) (not (sym r)) (or (not (sym s)) (or (sym s) (sym s))))	\operatorname{ITE}\left(r, \neg r, s \vee \neg s\right)
+(xor (sym s) (sym p))	p \veebar s
+(ite (sym p) (sym s) (sym r))	\operatorname{ITE}\left(p, s, r\right)
+(and (sym p) (sym s))	p \wedge s
+(xor (xor (implies (sym s) (sym r)) (and (sym r) (sym s))) (sym s))	s \veebar \left(r \wedge s\right) \veebar \left(s \Rightarrow r\right)
+(ite (ite (sym q) (sym p) (sym r)) (not (sym r)) (implies (sym q) (sym q)))	\operatorname{ITE}\left(\operatorname{ITE}\left(q, p, r\right), \neg r, \text{True}\right)
+(or (sym s) (or (sym s) (sym q) (sym q)) (equiv (sym q) (sym s)))	q \vee s \vee \left(q \Leftrightarrow s\right)
+(equiv (and (sym p) (sym q)) (sym p))	p \Leftrightarrow \left(p \wedge q\right)
+(or (sym p) (or (sym r) (sym p)) (or (sym r) (sym q)))	p \vee q \vee r

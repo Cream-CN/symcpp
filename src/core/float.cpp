@@ -204,6 +204,9 @@ ExprPtr decimal_to_rational(const DecParts& p, long long& prec_out) {
         }
         return detail::make_int(d * detail::pow_int(cpp_int(10), cpp_int(p.exp10)));
     }
+    if (-p.exp10 > 1000000000LL) {
+        throw BaseCoreError("Float: decimal exponent too large");
+    }
     cpp_int q = detail::pow_int(cpp_int(10), cpp_int(-p.exp10));
     return detail::make_rat(d, q);
 }

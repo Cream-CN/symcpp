@@ -273,7 +273,12 @@ std::vector<ExprPtr> as_ordered_terms(const ExprPtr& expr) {
             }
             ExprPtr base = f;
             detail::cpp_int e = 1;
-            if (f->is_Pow() && f->args()[1]->is_Integer()) {
+            if (f->is_Exp() && f->args()[0]->is_Integer()) {
+                // ExpBase.as_base_exp: exp(n) -> (E, n) for integer n;
+                // non-integer exponents stay as the generator exp(...).
+                base = exp1();
+                e = detail::rat_data(f->args()[0]).p;
+            } else if (f->is_Pow() && f->args()[1]->is_Integer()) {
                 base = f->args()[0];
                 e = detail::rat_data(f->args()[1]).p;
             }

@@ -250,6 +250,55 @@ ExprPtr imaginary_unit() {
     return value;
 }
 
+// ---- Exp1 (E) / Pi (pi) ----------------------------------------------------
+
+Exp1::Exp1() : Atom() {}
+
+std::size_t Exp1::hash() const {
+    return static_cast<std::size_t>(NodeKind_Exp1) * 0x9e3779b97f4a7c15ULL;
+}
+
+bool Exp1::equals(const Basic& other) const {
+    return other.kind() == NodeKind_Exp1;
+}
+
+Pi::Pi() : Atom() {}
+
+std::size_t Pi::hash() const {
+    return static_cast<std::size_t>(NodeKind_Pi) * 0x9e3779b97f4a7c15ULL;
+}
+
+bool Pi::equals(const Basic& other) const {
+    return other.kind() == NodeKind_Pi;
+}
+
+ExprPtr exp1() {
+    static ExprPtr value = ExprPtr(new Exp1());
+    return value;
+}
+
+ExprPtr pi() {
+    static ExprPtr value = ExprPtr(new Pi());
+    return value;
+}
+
+// ---- ComplexInfinity (zoo) -------------------------------------------------
+
+ComplexInfinity::ComplexInfinity() : Atom() {}
+
+std::size_t ComplexInfinity::hash() const {
+    return static_cast<std::size_t>(NodeKind_ComplexInfinity) * 0x9e3779b97f4a7c15ULL;
+}
+
+bool ComplexInfinity::equals(const Basic& other) const {
+    return other.kind() == NodeKind_ComplexInfinity;
+}
+
+ExprPtr zoo() {
+    static ExprPtr value = ExprPtr(new ComplexInfinity());
+    return value;
+}
+
 namespace {
 
 struct NumbersSingletonRegistrar {
@@ -260,6 +309,9 @@ struct NumbersSingletonRegistrar {
         reg.register_factory("NegativeOne", &negative_one);
         reg.register_factory("Half", &half);
         reg.register_factory("ImaginaryUnit", &imaginary_unit);
+        reg.register_factory("Exp1", &exp1);
+        reg.register_factory("Pi", &pi);
+        reg.register_factory("ComplexInfinity", &zoo);
     }
     static ExprPtr half() { return Rational::make(1, 2); }
 };
