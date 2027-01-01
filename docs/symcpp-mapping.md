@@ -1323,6 +1323,44 @@
   - 资源复杂度：超大规模 `Add`/`Mul` 以及 `long_frac_ratio` 扫描仍可能呈二次复杂度，
     属于与上游同类的算法级 DoS 面，当前未设全局资源配额。
 
+## 最后四个接口（series / limits / integrals / codegen）
+
+- `series`（`include/symcpp/series/series.hpp`、`src/series/series.cpp`）：
+  核心没有 Order 节点，`Series` 显式保存表达式、符号与截断阶数，提供
+  `removeO()`、`sstr()`、`truncate`、`add/sub/neg/mul/div/pow_int/derivative/integral`
+  与运算符重载；`series(expr, symbol, n=6)` 在 0 处展开，支持常数、Add/Mul、
+  有理系数多项式、整数幂（含负幂求逆）、非整数有理幂
+  `exp(r*log(1+u))`、`exp(g)`（常数项 0，由 `y'=g'y` 递推）与 `log(1+u)`
+  （积分 `u'/(1+u)`）；`series_around` 只支持展开点 0。边界：`exp` 常数项非 0、
+  `log` 常数项非 1、幂底常数项非 1、负幂/零常数项求逆、非有理指数、
+  非零展开点均抛 `SeriesError`；`Series::sstr()` 保持核心多项式降序打印再附
+  `+ O(...)`，与 SymPy series 对象的升序打印顺序不同，golden 比较 `removeO()`
+  的 sstr/srepr/latex。测试：golden 25/25、API 34/34。
+- `limits`（`include/symcpp/series/limits.hpp`、`src/series/limits.cpp`）：
+  `limit(expr, symbol, point, direction=Both)` 及 `limit_left`/`limit_right`，
+  支持有限有理点；把表达式拆成分子/分母后做最多 12 步 L'Hôpital 消去 0/0，
+  可求多项式、有理函数、exp/log 在有限点的有限极限。边界：核心无
+  Infinity/-oo，发散到 ±oo 的极限、非有理端点与 `oo` 展开点抛 `LimitError`；
+  方向参数在当前连续函数切片不区分左右（保留接口）。测试：golden 20/20、
+  API 13/13。
+- `integrals`（`include/symcpp/integrals/integrals.hpp`、`src/integrals/integrals.cpp`）：
+  `integrate(expr, symbol)`、`integrate_rational`、`integrate_definite`；
+  支持多项式单项式、线性分母有理式 `1/(a*x+b)`、线性换元 exp/log、
+  `x*exp(a*x+b)` 分部积分，以及有限有理端点定积分（代入上下限相减）。
+  边界：核心无 Function/Integral 节点，不返回未求值积分对象；高次分母部分分式、
+  一般有理函数积分、三角/双曲/特殊函数、符号端点、无穷区间与分部积分高阶
+  模式抛 `IntegralError`；积分常数取与 SymPy 对应的规范原函数。测试：
+  golden 18/18、API 19/19。
+- `codegen`（`include/symcpp/codegen/codegen.hpp`、`src/codegen/codegen.cpp`，
+  `include/symcpp/printing/codegen.hpp` 为兼容页面的转发头）：
+  `codegen::ccode(expr)` 与 `codegen::pycode(expr)` 按 SymPy ccode/pycode
+  格式输出整数、有理数、Float、符号、加减乘除、pow/sqrt、exp/log、I/E/pi；
+  边界：三角函数、双曲、gamma、导数、积分、矩阵、关系/布尔、未映射函数节点
+  抛 `CodegenError`。测试：golden 29/29、API 29/29。
+
+四个接口完成后完整验证：VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整
+CTest **74/74** 通过；累计 golden 4697 条、API 759 条。
+
 ## 构建与测试
 
 ```sh
