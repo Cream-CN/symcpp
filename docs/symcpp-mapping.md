@@ -1335,31 +1335,43 @@
   `log` 常数项非 1、幂底常数项非 1、负幂/零常数项求逆、非有理指数、
   非零展开点均抛 `SeriesError`；`Series::sstr()` 保持核心多项式降序打印再附
   `+ O(...)`，与 SymPy series 对象的升序打印顺序不同，golden 比较 `removeO()`
-  的 sstr/srepr/latex。测试：golden 25/25、API 34/34。
+  的 sstr/srepr/latex。边界加固：`Series` 显式构造函数也会按阶数截断并拒绝不可展开式；
+  `Series` 四则运算检查左右符号一致；整数/有理指数的 p/q 超出 `long long`
+  时抛 `SeriesError` 而非 `std::out_of_range`。测试：golden 25/25、API 41/41。
 - `limits`（`include/symcpp/series/limits.hpp`、`src/series/limits.cpp`）：
   `limit(expr, symbol, point, direction=Both)` 及 `limit_left`/`limit_right`，
   支持有限有理点；把表达式拆成分子/分母后做最多 12 步 L'Hôpital 消去 0/0，
   可求多项式、有理函数、exp/log 在有限点的有限极限。边界：核心无
   Infinity/-oo，发散到 ±oo 的极限、非有理端点与 `oo` 展开点抛 `LimitError`；
-  方向参数在当前连续函数切片不区分左右（保留接口）。测试：golden 20/20、
-  API 13/13。
+  方向参数在当前连续函数切片不区分左右（保留接口）。边界加固：代入产生
+  ComplexInfinity（如 `exp(1/x)`、`exp(-1/x**2)` 在 0 点）、`log(0)`、
+  幂中出现无限/不定式（`(1+x)**(1/x)`）、`0**0`（`x**x`）以及未约化零底幂
+  （`x**y`）统一抛 `LimitError`，不再泄露 `exp(zoo)` 或底层 `std::exception`。
+  测试：golden 20/20、API 21/21。
 - `integrals`（`include/symcpp/integrals/integrals.hpp`、`src/integrals/integrals.cpp`）：
   `integrate(expr, symbol)`、`integrate_rational`、`integrate_definite`；
   支持多项式单项式、线性分母有理式 `1/(a*x+b)`、线性换元 exp/log、
   `x*exp(a*x+b)` 分部积分，以及有限有理端点定积分（代入上下限相减）。
   边界：核心无 Function/Integral 节点，不返回未求值积分对象；高次分母部分分式、
   一般有理函数积分、三角/双曲/特殊函数、符号端点、无穷区间与分部积分高阶
-  模式抛 `IntegralError`；积分常数取与 SymPy 对应的规范原函数。测试：
-  golden 18/18、API 19/19。
+  模式抛 `IntegralError`；积分常数取与 SymPy 对应的规范原函数。边界加固：
+  `integrate_definite` 检查原函数中的 log 参数必须两端点为正、负幂分母必须
+  两端点同号且非零，从而拒绝跨极点或端点奇异（如 1/x 在 [-1,1]/[0,1]、
+  1/x**2 在 [-1,1]、1/(x-1) 在 [0,2]、log(x) 在 [0,1]）并抛 `IntegralError`，
+  不再静默给出错误的有限值或泄露底层异常；积分内部整数指数溢出也转为
+  `IntegralError`。测试：golden 18/18、API 27/27。
 - `codegen`（`include/symcpp/codegen/codegen.hpp`、`src/codegen/codegen.cpp`，
   `include/symcpp/printing/codegen.hpp` 为兼容页面的转发头）：
   `codegen::ccode(expr)` 与 `codegen::pycode(expr)` 按 SymPy ccode/pycode
   格式输出整数、有理数、Float、符号、加减乘除、pow/sqrt、exp/log、I/E/pi；
   边界：三角函数、双曲、gamma、导数、积分、矩阵、关系/布尔、未映射函数节点
-  抛 `CodegenError`。测试：golden 29/29、API 29/29。
+  抛 `CodegenError`。边界加固：Python 打印为有理底、负数底、嵌套幂、Add/Mul
+  指数与负半次幂补齐括号并改写 `1/math.sqrt(...)`；C 打印产物分母不再误加
+  `.0`（`1/(x*y)`），并支持 SymPy 的立方根 `cbrt(...)` 特例。测试：
+  golden 45/45、API 41/41。
 
 四个接口完成后完整验证：VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整
-CTest **74/74** 通过；累计 golden 4697 条、API 759 条。
+CTest **74/74** 通过；累计 golden 4713 条、API 794 条。
 
 ## 构建与测试
 
