@@ -63,6 +63,7 @@ set(SYMCPP_SOURCES
     src/series/series.cpp
     src/series/limits.cpp
     src/integrals/integrals.cpp
+    src/codegen/codegen.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -466,6 +467,16 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_series_api_test tests/series/series_api_test.cpp)
     target_link_libraries(symcpp_series_api_test PRIVATE symcpp)
     add_test(NAME series_api COMMAND symcpp_series_api_test)
+
+    add_executable(symcpp_codegen_runner tests/golden/codegen_runner.cpp)
+    target_link_libraries(symcpp_codegen_runner PRIVATE symcpp)
+    add_test(NAME codegen_golden
+        COMMAND symcpp_codegen_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_codegen.tsv")
+
+    add_executable(symcpp_codegen_api_test tests/codegen/codegen_api_test.cpp)
+    target_link_libraries(symcpp_codegen_api_test PRIVATE symcpp)
+    add_test(NAME codegen_api COMMAND symcpp_codegen_api_test)
 
     add_executable(symcpp_limits_runner tests/golden/limits_runner.cpp)
     target_link_libraries(symcpp_limits_runner PRIVATE symcpp)
