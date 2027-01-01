@@ -408,6 +408,19 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME matrices_det_api
         COMMAND symcpp_matrices_det_api_test)
 
+    add_executable(symcpp_matrices_eigen_runner
+        tests/golden/matrices_eigen_runner.cpp)
+    target_link_libraries(symcpp_matrices_eigen_runner PRIVATE symcpp)
+    add_test(NAME matrices_eigen_golden
+        COMMAND symcpp_matrices_eigen_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_matrices_eigen.tsv")
+
+    add_executable(symcpp_matrices_eigen_api_test
+        tests/matrices/matrices_eigen_api_test.cpp)
+    target_link_libraries(symcpp_matrices_eigen_api_test PRIVATE symcpp)
+    add_test(NAME matrices_eigen_api
+        COMMAND symcpp_matrices_eigen_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
     add_test(NAME robustness COMMAND symcpp_robustness_test)

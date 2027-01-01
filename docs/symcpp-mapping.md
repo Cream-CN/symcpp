@@ -47,7 +47,7 @@
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
 | `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 当前核心可表示范围完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`collect_const`（含自动/显式因子目标、`Numbers=False`、`Factors` 因子映射与未求值负号分组）；`clear_coefficients`；`logcombine`/`inversecombine`/`signsimp`；`gcd_terms`/`factor_terms`；`radsimp(expr, symbolic, max_terms)` 主流程；`count_ops` 与 `simplify(expr, options)` 主流程以及组合函数比值约简；`trigsimp`/`ratsimp`/`sqrtdenest`/`posify`/`nsimplify` 通用路径等依赖缺失核心节点的部分见边界） |
-| `sympy/matrices/{exceptions,matrixbase,repmatrix,dense,determinant,inverse,utilities}.py`（显式稠密矩阵 basic + det/inverse） | `include/symcpp/matrices/{exceptions,matrices}.hpp` | `src/matrices/matrices.cpp`；`src/printing/{str,repr,latex}.cpp` 增加 `Matrix` 打印重载 | 切片完成（`Matrix`/`MutableDenseMatrix` 独立类；构造/形状/负索引/赋值、`row`/`col`/`extract`/`reshape`/`transpose`/`T`、`applyfunc`、`trace`、`multiply_elementwise`、整数幂含负数幂（递归 dotprodsimp 展开及有理分式约简）、`same_shape_and_entries`/`equals`/`is_zero_matrix`、加减矩阵乘标量左右乘除；`det`（0×0..3×3 硬编码公式 + 4×4 以上 Bareiss 分数自由消元，`bareis`/`det_lu` 别名及方法名校验）、`adjugate`/`cofactor_matrix`/`cofactor`/`minor`/`minor_submatrix`、`inv`/`inverse_ADJ`；`sstr` 多行右对齐（Float 元素按嵌套 print level 去尾零）、`srepr` `MutableDenseMatrix(...)`、`latex` 矩阵环境；特征值、MatrixExpr/MatrixSymbol、不可变矩阵、切片语法与解析器构造见边界）
+| `sympy/matrices/{exceptions,matrixbase,repmatrix,dense,determinant,inverse,utilities,eigen}.py`（显式稠密矩阵 basic + det/inverse + eigen） | `include/symcpp/matrices/{exceptions,matrices}.hpp` | `src/matrices/matrices.cpp`；`src/printing/{str,repr,latex}.cpp` 增加 `Matrix` 打印重载 | 切片完成（`Matrix`/`MutableDenseMatrix` 独立类；构造/形状/负索引/赋值、`row`/`col`/`extract`/`reshape`/`transpose`/`T`、`applyfunc`、`trace`、`multiply_elementwise`、整数幂含负数幂（递归 dotprodsimp 展开及有理分式约简）、`same_shape_and_entries`/`equals`/`is_zero_matrix`、加减矩阵乘标量左右乘除；`det`（0×0..3×3 硬编码公式 + 4×4 以上 Bareiss 分数自由消元，`bareis`/`det_lu` 别名及方法名校验）、`adjugate`/`cofactor_matrix`/`cofactor`/`minor`/`minor_submatrix`、`inv`/`inverse_ADJ`；`charpoly_expr`（精确有理矩阵 Faddeev-LeVerrier、1×1/2×2 符号 trace/det 公式）、`eigenvals`/`eigenvects`（有理根定理 + 至多一个不可约二次因子、有理数域或二次扩域上的精确零空间）、`is_diagonalizable`、`diagonalize(reals_only)`；`sstr` 多行右对齐（Float 元素按嵌套 print level 去尾零）、`srepr` `MutableDenseMatrix(...)`、`latex` 矩阵环境；相关边界见下方说明）
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -1104,7 +1104,7 @@
       golden 1470/1470 + 196/196、simplify_api 42/42、simplify_radsimp golden
       153/153、simplify_radsimp_api 31/31 回归通过。
 
-- `matrices` 切片边界（显式稠密矩阵 basic + det/inverse）：
+- `matrices` 切片边界（显式稠密矩阵 basic + det/inverse + eigen）：
   - 已覆盖 `Matrix`（别名 `MutableDenseMatrix`）构造：`Matrix()`/`Matrix([])` 为
     0×0，一维列表构造列矩阵，`(rows, cols, flat)`，二维行列表，`zeros`/`ones`/
     `eye`/`diag`；行/列尺寸不匹配与长度错误文案对齐上游；`Matrix.zeros(0,3)`
@@ -1137,6 +1137,32 @@
     非方阵（`"A Matrix must be square to invert."`）、计算 `det()` 并用假设系统判零
     （`"Matrix det == 0; not invertible."`），返回 `adjugate()/det()`；`inv()` 默认
     委托 `inverse_ADJ()`，在精确/符号矩阵上与上游默认 DomainMatrix 路径输出一致。
+  - 已覆盖特征值（`sympy/matrices/eigen.py` 与 `determinant.py::_charpoly`）：
+    `charpoly_expr(symbol_name="lambda")` 返回 `det(lambda*I - M)` 的展开表达式；
+    精确有理/整数矩阵用 Faddeev-LeVerrier 求系数（主元公式
+    `c_k = -trace(M*B_{k-1})/k`、`B_k = M*B_{k-1}+c_k*I`，使用 PythonRational 精确
+    有理算术），1×1/2×2 符号矩阵使用 trace/det 闭式（行列式先 `expand_mul`，
+    符号名与矩阵内符号冲突时自动加前缀 `_`）。`eigenvals(error_when_incomplete=True)`
+    对特征多项式先用有理根定理（清分母后枚举常数项/首项正因数）逐个合成除法提取
+    全部有理线性因子；剩余一次/二次多项式按求根公式生成根（二次不可约时用
+    `sqrt(discriminant)`，负判别式为复数形式 `±I*sqrt(...)`，保存常数部分 `p`
+    与根式部分 `s` 供特征向量扩域计算）；不可约次数 ≥3（或含多个不可约二次因子）
+    在 `error_when_incomplete=True` 时抛上游 `eigenvals_error_message`，为 False
+    时忽略未分解因子并返回已提取的有理根。结果按 `default_sort_key`（核心
+    `detail::sort_key_cmp`）排序为 `std::vector<std::pair<ExprPtr,int>>`，同根
+    合并重数。`eigenvects()` 对每个特征值在数域中做 Gauss-Jordan 零空间：有理根
+    使用有理数域 `Q`，不可约二次根使用二次扩域 `Q[lambda]/(lambda^2+B*lambda+C)`
+    的二元组 `a+b*lambda` 精确运算（含共轭范数求逆），自由变量列取 1 得到基向量，
+    再按根的 `p+s` 表示转回表达式；特征向量顺序、`default_sort_key` 排序和零空间
+    基顺序与上游一致。`is_diagonalizable(reals_only)` 检查每个特征值代数重数等于
+    几何重数（`reals_only` 额外要求所有特征值实，二次根按判别式正负判断）；
+    `diagonalize(reals_only)` 在可对角化时按特征向量基顺序拼接 `P` 并构造对角阵
+    `D`，并把全为有理数的特征向量按有理 gcd 做 primitive 归一化（与上游
+    `eigenvects(simplify=True)` 的 `denom_clean` 一致）；不可对角化抛
+    `MatrixError("Matrix is not diagonalizable")`，非方阵抛空消息
+    `NonSquareMatrixError()`。`eigenvals` 非方阵抛
+    `"<str(Matrix)> must be a square matrix."`，`eigenvects` 非方阵复现上游
+    `DMNonSquareMatrixError('not square')` 的 `"not square"` 文案。
   - 打印：`sstr(Matrix)` 按 `MatrixBase._format_str`/`table` 多行右对齐（一行矩阵
     压缩为单行 `Matrix([[..]])`，零维矩阵 `Matrix(r, c, [])`）；矩阵元素按嵌套
     print level 打印，使 Float 的 `full_prec="auto"` 规则与上游一致（矩阵单元格去
@@ -1151,10 +1177,20 @@
     实现 `inverse_GE`/`inverse_LU`/`inverse_CH`/`inverse_LDL`/`inverse_QR` 与 DomainMatrix
     路径，Float 矩阵默认 `inv()` 因上游 DM 有精度舍入（如 `-1.9999999999999996`）
     而本实现的 `inverse_ADJ()` 结果与上游 `inv(method="ADJ")` 精确逐位一致；
-    4×4 以上矩阵的行列式主元未实现上游 Float 数值最大绝对值选主元分支；非整数/
-    符号指数幂依赖 Jordan/特征值路径（`eigen` 子模块）；未实现
-    `ImmutableDenseMatrix`、`MatrixExpr`/`MatrixSymbol`、切片语法、解析器
-    `Matrix([...])` 构造、特征值、矩阵分解、稀疏矩阵与线性方程组。
+    4×4 以上矩阵的行列式主元未实现上游 Float 数值最大绝对值选主元分支；
+    `charpoly` 上游返回的 `PurePoly`（以及复合域 `ZZ[x]` 的 Poly）未移植，本切片
+    以 `charpoly_expr` 返回展开表达式；符号矩阵的 `charpoly_expr` 仅支持 0×0..2×2
+    闭式；`eigenvals`/`eigenvects` 当前只支持精确有理/整数矩阵（Float 与符号矩阵
+    抛边界异常），且特征多项式必须分解为有理线性因子和至多一个不可约二次因子，
+    不可约三次及以上（即使上游可用 Cardano/CRootOf 或高阶根式）抛上游
+    `eigenvals_error_message` 或返回已提取部分；有理根搜索使用 64 位整数清分母与
+    因数枚举（系数绝对值超过 1e12 或中间溢出抛边界异常），不支持上游
+    `eigenvals` 的 `simplify` 自定义函数、`rational=True`、`multiple=True` 与
+    `eigenvects(chop=...)`/`simplify=` 回调；`diagonalize` 未暴露上游
+    `sort`/`normalize` 参数；`jordan_form`/`left_eigenvects`/`singular_values`/
+    `charpoly` 的 Berkowitz 全矩阵方法、正定/半正定判定、双对角化与 QR 等未实现；
+    未实现 `ImmutableDenseMatrix`、`MatrixExpr`/`MatrixSymbol`、切片语法、解析器
+    `Matrix([...])` 构造、稀疏矩阵与线性方程组。
   - 测试与验证：`tests/golden/gen_matrices_basic.py` 生成
     `tests/golden/golden_matrices_basic.tsv` 101 条（op/a/b/param/sstr/srepr/latex），
     覆盖构造、`zeros/ones/eye/diag`、加减负、Hadamard、矩阵乘、标量乘除、非负整数
@@ -1167,7 +1203,13 @@
     伴随/代数余子式/子式、0×0..3×3 逆与 `inverse_ADJ`、负整数幂；
     `tests/golden/matrices_det_runner.cpp` 回放，132/132 通过；
     `tests/matrices/matrices_det_api_test.cpp` 覆盖 66 条 API/异常/边界/Float 矩阵
-    打印检查，66/66 通过。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整 CTest 58/58
+    打印检查，66/66 通过。`tests/golden/gen_matrices_eigen.py` 生成
+    `tests/golden/golden_matrices_eigen.tsv` 173 条，覆盖 0×0..5×5 精确有理矩阵与
+    1×1/2×2 符号矩阵的 `charpoly_expr`、排序后的特征值与重数（有理、根式、复数、
+    重根）、`eigenvects` 特征向量与基、`is_diagonalizable`、`diagonalize` 的 P/D
+    以及符号名冲突重命名；`tests/golden/matrices_eigen_runner.cpp` 回放，
+    173/173 通过；`tests/matrices/matrices_eigen_api_test.cpp` 覆盖 49 条 API/异常/
+    边界检查，49/49 通过。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整 CTest 60/60
     通过。
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
@@ -1236,6 +1278,7 @@ python tests/golden/gen_gcd_terms.py  # 生成 golden_gcd_terms.tsv（gcd_terms 
 python tests/golden/gen_factor_terms.py  # 生成 golden_factor_terms.tsv（factor_terms 切片）
 python tests/golden/gen_matrices_basic.py  # 生成 golden_matrices_basic.tsv（矩阵 basic 首切片）
 python tests/golden/gen_matrices_det.py  # 生成 golden_matrices_det.tsv（矩阵 det/inverse 切片）
+python tests/golden/gen_matrices_eigen.py  # 生成 golden_matrices_eigen.tsv（矩阵 eigen 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

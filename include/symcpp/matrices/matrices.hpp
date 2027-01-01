@@ -25,6 +25,11 @@
 
 namespace symcpp {
 
+struct Eigenvect;
+
+typedef std::vector<std::pair<ExprPtr, int> > Eigenvalues;
+typedef std::vector<Eigenvect> EigenvectList;
+
 class Matrix {
 public:
     typedef std::vector<ExprPtr> FlatList;
@@ -106,6 +111,23 @@ public:
     Matrix inv() const;
     Matrix inverse_ADJ() const;
 
+    // Characteristic polynomial, eigenvalues/eigenvectors and
+    // diagonalization (sympy/matrices/eigen.py and determinant.py::_charpoly).
+    // charpoly_expr() returns the characteristic polynomial det(lambda*I - M)
+    // as an Expr; the exact rational matrices supported here use
+    // Faddeev-LeVerrier, 1x1/2x2 symbolic matrices use the trace/det formula.
+    ExprPtr charpoly_expr(const std::string& symbol_name = "lambda") const;
+    // eigenvals(): distinct eigenvalues with multiplicities sorted by
+    // default_sort_key.  eigenvects(): eigenvalue, algebraic multiplicity and
+    // an eigenspace basis (sorted by default_sort_key).  The current slice
+    // supports exact rational matrices whose characteristic polynomial
+    // factors into rational linear factors and at most one irreducible
+    // quadratic; see docs/symcpp-mapping.md.
+    Eigenvalues eigenvals(bool error_when_incomplete = true) const;
+    EigenvectList eigenvects(bool error_when_incomplete = true) const;
+    bool is_diagonalizable(bool reals_only = false) const;
+    std::pair<Matrix, Matrix> diagonalize(bool reals_only = false) const;
+
     // Structural equality (Matrix.__eq__): shape and element equality.
     bool same_shape_and_entries(const Matrix& other) const;
     // Matrix.equals(): compare elements by proving their difference is zero
@@ -119,6 +141,12 @@ private:
     std::size_t rows_;
     std::size_t cols_;
     FlatList data_;
+};
+
+struct Eigenvect {
+    ExprPtr value;
+    int multiplicity;
+    std::vector<Matrix> basis;
 };
 
 typedef Matrix MutableDenseMatrix;
