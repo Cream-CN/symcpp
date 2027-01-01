@@ -58,6 +58,16 @@ void test_boundaries() {
     check(throws<SeriesError>([] { (void)series(P("x**x"), X(), 4); }), "non-rational exponent boundary");
     check(throws<SeriesError>([] { (void)series_around(P("exp(x)"), X(), P("1"), 4); }), "nonzero expansion point boundary");
     check(printing::sstr(series_around(P("exp(x)"), X(), P("0"), 4).removeO()) == "x**3/6 + x**2/2 + x + 1", "zero expansion point");
+    check(throws<SeriesError>([] { (void)series(P("x**100000000000000000000"), X(), 4); }), "huge power exponent overflow boundary");
+    check(throws<SeriesError>([] { (void)series(P("(1+x)**(1/100000000000000000000)"), X(), 4); }), "huge rational exponent overflow boundary");
+    Series x4 = series(P("exp(x)"), X(), 4);
+    Series y4 = series(P("exp(y)"), Symbol::make("y"), 4);
+    check(throws<SeriesError>([&] { (void)x4.add(y4); }), "series add mismatched symbols");
+    check(throws<SeriesError>([&] { (void)x4.mul(y4); }), "series mul mismatched symbols");
+    Series direct(P("exp(x)"), X(), 3);
+    check(printing::sstr(direct.removeO()) == "x**2/2 + x + 1" && direct.sstr().find("O(x**3)") != std::string::npos, "direct constructor truncates input");
+    check(throws<SeriesError>([] { (void)Series(P("1/x"), X(), 3); }), "direct constructor rejects pole");
+    check(throws<SeriesError>([] { (void)series(P("(1+x)**(1/2)"), X(), -2); }), "negative order boundary");
 }
 }
 int main() { test_basic(); test_ops(); test_boundaries(); std::cout << "series_api: " << (g_checks - g_failures) << "/" << g_checks << " checks passed\n"; return g_failures ? 1 : 0; }

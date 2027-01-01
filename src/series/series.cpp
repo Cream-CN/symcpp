@@ -25,6 +25,25 @@ using polys::PythonRational;
 
 typedef std::vector<ExprPtr> Coeffs;  // ascending powers, length n
 
+long long parse_ll_or_throw(const std::string& s) {
+    try {
+        std::size_t pos = 0;
+        long long value = std::stoll(s, &pos);
+        if (pos != s.size()) throw std::invalid_argument("trailing characters");
+        return value;
+    } catch (const SeriesError&) {
+        throw;
+    } catch (const std::exception&) {
+        throw SeriesError("series: integer value out of range: " + s);
+    }
+}
+
+void require_same_symbol(const ExprPtr& a, const ExprPtr& b) {
+    if (!eq(a, b)) {
+        throw SeriesError("Series arithmetic requires matching symbols");
+    }
+}
+
 std::string name_of(const ExprPtr& symbol) {
     if (!symbol || !symbol->is_Symbol()) {
         throw std::invalid_argument("series: symbol must be a Symbol");
@@ -40,7 +59,7 @@ bool expr_to_rat(const ExprPtr& e, PythonRational* out) {
     if (!e || !e->is_Rational()) return false;
     const Rational& r = static_cast<const Rational&>(*e);
     try {
-        *out = PythonRational(std::stoll(r.p_str()), std::stoll(r.q_str()));
+        *out = PythonRational(parse_ll_or_throw(r.p_str()), parse_ll_or_throw(r.q_str()));
         return true;
     } catch (const std::exception&) {
         return false;
@@ -235,7 +254,7 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
         }
         if (exponent->is_Integer()) {
             const Rational& r = static_cast<const Rational&>(*exponent);
-            long long ex = std::stoll(r.p_str());
+            long long ex = parse_ll_or_throw(r.p_str());
             Coeffs b = coeffs_of(base, x, n);
             if (ex < 0) {
                 return series_pow_int(series_inv(b), -ex, static_cast<std::size_t>(n));
@@ -244,7 +263,7 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
         }
         // (1+u)**r = exp(r*log(1+u)) for non-integer rational r.
         const Rational& rat = static_cast<const Rational&>(*exponent);
-        PythonRational rv(std::stoll(rat.p_str()), std::stoll(rat.q_str()));
+        PythonRational rv(parse_ll_or_throw(rat.p_str()), parse_ll_or_throw(rat.q_str()));
         Coeffs u = coeffs_of(base, x, n);
         Coeffs shifted(n, zero());
         shifted[0] = sub(u[0], one());
@@ -298,6 +317,12 @@ Series::Series(const ExprPtr& expr, const ExprPtr& symbol, int order)
         throw std::invalid_argument("Series: symbol must be a Symbol");
     }
     if (order_ < 0) throw SeriesError("Series: negative order");
+    if (order_ == 0) {
+        expr_ = zero();
+    } else {
+        Coeffs c = series_coeffs(expr_, symbol_, order_);
+        expr_ = build_poly(c, symbol_);
+    }
 }
 
 std::string Series::sstr() const {
@@ -318,6 +343,7 @@ Series Series::truncate(int order) const {
 }
 
 Series Series::add(const Series& other) const {
+    require_same_symbol(symbol_, other.symbol_);
     int order = std::min(order_, other.order_);
     Coeffs a = series_coeffs(expr_, symbol_, order);
     Coeffs b = series_coeffs(other.expr_, symbol_, order);
@@ -325,6 +351,7 @@ Series Series::add(const Series& other) const {
 }
 
 Series Series::sub(const Series& other) const {
+    require_same_symbol(symbol_, other.symbol_);
     int order = std::min(order_, other.order_);
     Coeffs a = series_coeffs(expr_, symbol_, order);
     Coeffs b = series_coeffs(other.expr_, symbol_, order);
@@ -337,6 +364,7 @@ Series Series::neg() const {
 }
 
 Series Series::mul(const Series& other) const {
+    require_same_symbol(symbol_, other.symbol_);
     int order = std::min(order_, other.order_);
     Coeffs a = series_coeffs(expr_, symbol_, order);
     Coeffs b = series_coeffs(other.expr_, symbol_, order);
@@ -344,6 +372,7 @@ Series Series::mul(const Series& other) const {
 }
 
 Series Series::div(const Series& other) const {
+    require_same_symbol(symbol_, other.symbol_);
     int order = std::min(order_, other.order_);
     Coeffs a = series_coeffs(expr_, symbol_, order);
     Coeffs b = series_coeffs(other.expr_, symbol_, order);
