@@ -14,6 +14,8 @@
 #include "symcpp/core/basic.hpp"
 
 namespace symcpp {
+class Matrix;
+
 namespace printing {
 
 // Keyword settings accepted by sympy.printing.latex.latex().  Defaults match
@@ -72,6 +74,8 @@ private:
 // sympy.printing.latex.latex(expr)
 std::string latex(const ExprPtr& expr);
 std::string latex(const ExprPtr& expr, const LatexSettings& settings);
+std::string latex(const Matrix& expr);
+std::string latex(const Matrix& expr, const LatexSettings& settings);
 
 }  // namespace printing
 }  // namespace symcpp

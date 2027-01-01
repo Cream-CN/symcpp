@@ -22,6 +22,7 @@
 #include "symcpp/sets/sets.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/matrices/matrices.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
@@ -1507,6 +1508,72 @@ std::string latex(const ExprPtr& expr) {
 std::string latex(const ExprPtr& expr, const LatexSettings& settings) {
     LatexPrinter printer(settings);
     return printer.doprint(expr);
+}
+
+namespace {
+
+std::string matrix_latex_impl(const Matrix& matrix,
+                              const LatexSettings& settings) {
+    // _print_matrix_contents / _print_MatrixBase.  Elements are printed with
+    // plain settings so their own mode wrapper is not applied per element.
+    LatexSettings element_settings = settings;
+    element_settings.mode = "plain";
+    element_settings.itex = false;
+    LatexPrinter element_printer(element_settings);
+    std::vector<std::string> lines;
+    lines.reserve(matrix.rows());
+    for (std::size_t i = 0; i < matrix.rows(); ++i) {
+        std::string line;
+        for (std::size_t j = 0; j < matrix.cols(); ++j) {
+            if (j != 0) line += " & ";
+            line += element_printer.doprint(matrix(
+                static_cast<std::ptrdiff_t>(i),
+                static_cast<std::ptrdiff_t>(j)));
+        }
+        lines.push_back(line);
+    }
+    std::string mat_str;
+    if (settings.mode == "inline") {
+        mat_str = "smallmatrix";
+    } else if (matrix.cols() <= 10) {
+        mat_str = "matrix";
+    } else {
+        mat_str = "array";
+    }
+    std::string body;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i != 0) body += "\\\\";
+        body += lines[i];
+    }
+    std::string out;
+    if (mat_str == "array") {
+        std::string columns(matrix.cols(), 'c');
+        out = "\\begin{array}{" + columns + "}" + body +
+              "\\end{array}";
+    } else {
+        out = "\\begin{" + mat_str + "}" + body + "\\end{" + mat_str + "}";
+    }
+    return "\\left[" + out + "\\right]";
+}
+
+}  // namespace
+
+std::string latex(const Matrix& matrix) {
+    LatexSettings settings;
+    std::string tex = matrix_latex_impl(matrix, settings);
+    return tex;
+}
+
+std::string latex(const Matrix& matrix, const LatexSettings& settings) {
+    // Validate mode exactly like LatexPrinter's constructor.
+    LatexPrinter validator(settings);
+    (void)validator;
+    std::string tex = matrix_latex_impl(matrix, settings);
+    if (settings.mode == "plain") return tex;
+    if (settings.mode == "inline") return "$" + tex + "$";
+    if (settings.itex) return "$$" + tex + "$$";
+    return "\\begin{" + settings.mode + "}" + tex + "\\end{" +
+           settings.mode + "}";
 }
 
 }  // namespace printing

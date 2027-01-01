@@ -14,6 +14,7 @@
 #include "symcpp/sets/sets.hpp"
 #include "symcpp/core/power.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/matrices/matrices.hpp"
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
@@ -602,6 +603,47 @@ std::string sstr(const ExprPtr& expr) {
         return std::string();
     }
     return sstr_impl(expr, 1);
+}
+
+std::string sstr(const Matrix& matrix) {
+    // MatrixBase._format_str / table (right-aligned columns).
+    if (matrix.rows() == 0 || matrix.cols() == 0) {
+        return "Matrix(" + std::to_string(matrix.rows()) + ", " +
+               std::to_string(matrix.cols()) + ", [])";
+    }
+    std::vector<std::vector<std::string>> cells(
+        matrix.rows(), std::vector<std::string>(matrix.cols()));
+    std::vector<std::size_t> widths(matrix.cols(), 0);
+    for (std::size_t i = 0; i < matrix.rows(); ++i) {
+        for (std::size_t j = 0; j < matrix.cols(); ++j) {
+            std::string cell = sstr(matrix(static_cast<std::ptrdiff_t>(i),
+                                           static_cast<std::ptrdiff_t>(j)));
+            cells[i][j] = cell;
+            if (cell.size() > widths[j]) widths[j] = cell.size();
+        }
+    }
+    std::vector<std::string> lines;
+    lines.reserve(matrix.rows());
+    for (std::size_t i = 0; i < matrix.rows(); ++i) {
+        std::string line = "[";
+        for (std::size_t j = 0; j < matrix.cols(); ++j) {
+            if (j != 0) line += ", ";
+            line.append(widths[j] - cells[i][j].size(), ' ');
+            line += cells[i][j];
+        }
+        line += "]";
+        lines.push_back(line);
+    }
+    if (matrix.rows() == 1) {
+        return "Matrix([" + lines[0] + "])";
+    }
+    std::string out = "Matrix([\n";
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i != 0) out += ",\n";
+        out += lines[i];
+    }
+    out += "])";
+    return out;
 }
 
 }  // namespace printing

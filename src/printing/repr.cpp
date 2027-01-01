@@ -8,6 +8,7 @@
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/symbol.hpp"
+#include "symcpp/matrices/matrices.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
@@ -142,6 +143,27 @@ std::string srepr(const ExprPtr& expr) {
         return std::string();
     }
     return srepr_impl(expr);
+}
+
+std::string srepr(const Matrix& matrix) {
+    // ReprPrinter._print_MatrixBase: MutableDenseMatrix(...).
+    if ((matrix.rows() == 0) != (matrix.cols() == 0)) {
+        return "MutableDenseMatrix(" + std::to_string(matrix.rows()) + ", " +
+               std::to_string(matrix.cols()) + ", [])";
+    }
+    std::string out = "MutableDenseMatrix([";
+    for (std::size_t i = 0; i < matrix.rows(); ++i) {
+        if (i != 0) out += ", ";
+        out += "[";
+        for (std::size_t j = 0; j < matrix.cols(); ++j) {
+            if (j != 0) out += ", ";
+            out += srepr(matrix(static_cast<std::ptrdiff_t>(i),
+                                static_cast<std::ptrdiff_t>(j)));
+        }
+        out += "]";
+    }
+    out += "])";
+    return out;
 }
 
 }  // namespace printing

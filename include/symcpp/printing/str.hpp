@@ -9,9 +9,12 @@
 #include "symcpp/core/basic.hpp"
 
 namespace symcpp {
+class Matrix;
+
 namespace printing {
 
 std::string sstr(const ExprPtr& expr);
+std::string sstr(const Matrix& expr);
 
 }  // namespace printing
 }  // namespace symcpp
