@@ -341,6 +341,19 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME exprtools_gcd_terms_api
         COMMAND symcpp_exprtools_gcd_terms_api_test)
 
+    add_executable(symcpp_factor_terms_runner
+        tests/golden/factor_terms_runner.cpp)
+    target_link_libraries(symcpp_factor_terms_runner PRIVATE symcpp)
+    add_test(NAME factor_terms_golden
+        COMMAND symcpp_factor_terms_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_factor_terms.tsv")
+
+    add_executable(symcpp_exprtools_factor_terms_api_test
+        tests/core/exprtools_factor_terms_api_test.cpp)
+    target_link_libraries(symcpp_exprtools_factor_terms_api_test PRIVATE symcpp)
+    add_test(NAME exprtools_factor_terms_api
+        COMMAND symcpp_exprtools_factor_terms_api_test)
+
     add_executable(symcpp_simplify_collect_const_runner
         tests/golden/simplify_collect_const_runner.cpp)
     target_link_libraries(symcpp_simplify_collect_const_runner PRIVATE symcpp)

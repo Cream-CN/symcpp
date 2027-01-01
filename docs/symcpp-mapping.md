@@ -26,7 +26,7 @@
 | `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
-| `sympy/core/exprtools.py`（`Factors`/`gcd_terms` 切片） | `include/symcpp/core/exprtools.hpp`（`gcd_terms`）；`Factors` 保持内部头 | `src/core/exprtools.cpp`、`src/core/exprtools_factors.cpp`、`src/core/exprtools_factors.hpp` | 切片完成（`gcd_terms` 与内部 `Factors`/`Term`/`decompose_power`；`Factors` 构造、`from_map`、`as_expr`/`mul`/`div`/`quo`/`rem`/`normal`/`pow`/`gcd`/`lcm`、`as_base_exp`/`as_coeff_Add`/`extract_additively`/`_keep_coeff`） |
+| `sympy/core/exprtools.py`（`Factors`/`gcd_terms`/`factor_terms` 切片） | `include/symcpp/core/exprtools.hpp`（`gcd_terms`、`factor_terms`）；`Factors` 保持内部头 | `src/core/exprtools.cpp`、`src/core/exprtools_factors.cpp`、`src/core/exprtools_factors.hpp` | 切片完成（`gcd_terms`、`factor_terms` 及内部 `Factors`/`Term`/`decompose_power`/`as_content_primitive`；`Factors` 构造、`from_map`、`as_expr`/`mul`/`div`/`quo`/`rem`/`normal`/`pow`/`gcd`/`lcm`、`as_base_exp`/`as_coeff_Add`/`extract_additively`/`_keep_coeff`） |
 | `sympy/core/add.py` | `include/symcpp/core/add.hpp` | `src/core/add.cpp` | 切片完成 |
 | `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并、`Exp.as_base_exp()` 参与的 `exp` 因子指数收集） |
 | `sympy/core/power.py` | `include/symcpp/core/power.hpp` | `src/core/power.cpp` | 切片完成（含 _eval_power / _eval_expand_power_base） |
@@ -858,6 +858,49 @@
       API/选项/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）下
       golden 360/360、API 27/27 通过；两轮随机差分（seed 20270109/20270110，
       240 + 260 条）500/500 通过；完整 CTest 50/50 通过。
+  - `include/symcpp/core/exprtools.hpp` + `src/core/exprtools.cpp`
+    （`factor_terms` 切片）：
+    - 在公共头新增 `factor_terms(expr, radical=false, clear=false,
+      fraction=false, sign=true)`；实现上游 `factor_terms` 的递归 `do()`
+      流程：Atom 直接返回；`Pow`/函数等按参数递归并保持外层结构；
+      `Add`/`Mul` 先调用完整 `as_content_primitive(radical, clear)`，对得到的
+      `Add` 逐项递归、检测所有项系数为负时提取公共负号并翻转系数，再用
+      内部 `gcd_terms(..., isprimitive=true, clear, fraction)` 处理，最后
+      通过 `_keep_coeff(..., clear, sign)` 保留未求值结构。
+    - 补齐 `as_content_primitive` 的完整路径（放在 exprtools.cpp 内部）：
+      - Number：零返回 `(1, 0)`，正数返回 `(self, 1)`，负数返回
+        `(-self, -1)`；Float 的符号使用内部 `numval_sign_expr`，避免依赖
+        通用假设查询。
+      - Add：逐项递归并用 `_keep_coeff` 重建后调用 `Add.primitive()`，再
+        处理 `clear=false` 时“若分母可分配到某个整数系数项则保持分配”的
+        分支；`radical=true` 时按指数分母 `q` 统计每项整数底幂的因子并取
+        `igcd` 提公因子。
+      - Mul：逐项递归提取内容并合并系数，利用 `Mul::make` 合并相同 primitive
+        因子；Pow：按 `Pow.as_content_primitive` 实现有理底数指数拆分的
+        `ceh = ce*h`、整除商与余数回填、`_keep_coeff` 重组指数，以及
+        `e` 为有理数且 `b` 为 Mul 时的二次内容提取路径。
+    - `_keep_coeff` 补全：`clear=false` 且系数为非整数 Rational、primitive
+      为 Add 时，逐项乘入系数，仅当出现整数系数项才改走未求值 Mul；同时
+      在“数字 * Pow”路径重建指数时，将 SymPy 在 Mul 构造中会展开的原始
+      `Mul(Rational, Add)` 指数按 `Mul::make` 规范化为 Add 指数（并在
+      `acp_mul` 与 `rebuild_gcd_node` 的 Mul 重建处同步），以匹配上游在
+      复合表达式中的 `3**((y+5)/2) -> 9*3**(y/2 + 1/2)` 形态，同时保持
+      单独 `Pow` 路径的原始指数形态不变。
+    - 边界：核心没有 `Sum`/`Integral`，因此 `_factor_sum_int` 分支未移植；
+      核心无 `Tuple`/`Dict`/非交换乘积，不支持序列入参、Dict 递归与
+      `args_cnc` 非交换 mask；`factor_nc` 未移植；`radical=true` 的公共根式
+      提取只处理指数分子为非负整数的整数底幂（与当前测试域一致，负分子
+      分支未启用）；`clear=false` 的分布检查与 Float 内容提取按当前核心
+      数值行为实现；特殊 exp 原始指数使用的 Dummy 占位保护在核心中无
+      Dummy，改为通过上述原始指数规范化对齐已覆盖用例。
+    - 测试：`tests/golden/gen_factor_terms.py` 生成
+      `tests/golden/golden_factor_terms.tsv`（98 个表达式 × 7 种
+      `radical`/`clear`/`fraction`/`sign` 组合，共 686 条 `str`/`srepr`）；
+      `tests/golden/factor_terms_runner.cpp` 回放，
+      `tests/core/exprtools_factor_terms_api_test.cpp` 覆盖 29 条
+      API/选项/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）下
+      golden 686/686、API 29/29 通过；两轮随机差分（seed 20270111/20270112，
+      300 + 260 条）560/560 通过；完整 CTest 52/52 通过。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
     （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
@@ -921,7 +964,7 @@
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
     `sqrtdenest`、`posify`、`nsimplify`、`nc_simplify`、`collect_abs`、
     `combsimp`、`gammasimp`、`cse_main`、`fu`；`radsimp` 主函数依赖的
-    `sqrtdenest`/`factor_terms` 等仍待（`gcd_terms` 已由核心 exprtools 切片补齐）；解析器尚未登记
+    `sqrtdenest` 等仍待（`gcd_terms`/`factor_terms` 已由核心 exprtools 切片补齐）；解析器尚未登记
     `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
     `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
     `expand_denom`/`collect`/`rcollect`/`collect_sqrt`/`split_surds`/
@@ -1041,6 +1084,7 @@ python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.ts
 python tests/golden/gen_simplify_clear_coefficients.py  # 生成 golden_simplify_clear_coefficients.tsv（clear_coefficients 切片）
 python tests/golden/gen_simplify_collect_const.py  # 生成 golden_simplify_collect_const.tsv（collect_const 切片）
 python tests/golden/gen_gcd_terms.py  # 生成 golden_gcd_terms.tsv（gcd_terms 切片）
+python tests/golden/gen_factor_terms.py  # 生成 golden_factor_terms.tsv（factor_terms 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

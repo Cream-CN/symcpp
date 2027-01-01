@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "core/exprtools_factors.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -134,6 +136,13 @@ std::pair<ExprPtr, long long> decompose_power(const ExprPtr& expr) {
     return std::make_pair(expr, 1);
 }
 
+ExprPtr raw_add_terms(std::vector<ExprPtr> args) {
+    if (args.empty()) return zero();
+    if (args.size() == 1) return args[0];
+    std::sort(args.begin(), args.end(), detail::BasicCompareLess());
+    return Add::from_canonical_args(args);
+}
+
 // Add.primitive() over exact rational coefficients.
 std::pair<ExprPtr, ExprPtr> add_primitive(const ExprPtr& e) {
     if (!e->is_Add()) return std::make_pair(one(), e);
@@ -194,7 +203,7 @@ std::pair<ExprPtr, ExprPtr> add_primitive(const ExprPtr& e) {
             detail::factors_keep_coeff(detail::make_int(scale), td.m, true, false));
     }
     return std::make_pair(detail::make_rat(ngcd, dlcm),
-                          Add::make(prim_terms));
+                          raw_add_terms(prim_terms));
 }
 
 // Term: coeff * numer / denom, with Factors numerator/denominator.
@@ -378,12 +387,353 @@ GcdTermsResult gcd_terms_inner(const std::vector<ExprPtr>& raw_terms,
 }
 
 ExprPtr rebuild_gcd_node(const ExprPtr& expr,
+                         const std::vector<ExprPtr>& new_args);
+
+bool expr_is_positive_number(const ExprPtr& e) {
+    if (e->is_Number()) return detail::numval_sign_expr(e) > 0;
+    return ask(e, "is_positive") == Tri_True;
+}
+
+std::pair<ExprPtr, ExprPtr> as_content_primitive_impl(
+    const ExprPtr& expr, bool radical, bool clear);
+
+std::pair<ExprPtr, ExprPtr> acp_add(const ExprPtr& expr, bool radical,
+                                    bool clear) {
+    std::vector<ExprPtr> transformed;
+    transformed.reserve(expr->args().size());
+    for (const ExprPtr& a : expr->args()) {
+        std::pair<ExprPtr, ExprPtr> cp =
+            as_content_primitive_impl(a, radical, clear);
+        transformed.push_back(
+            detail::factors_keep_coeff(cp.first, cp.second, true, false));
+    }
+    std::pair<ExprPtr, ExprPtr> prim_pair =
+        add_primitive(Add::make(transformed));
+    ExprPtr con = prim_pair.first;
+    ExprPtr prim = prim_pair.second;
+    if (!clear && !con->is_Integer() && prim->is_Add()) {
+        cpp_int p, q;
+        detail::rat_parts(con, p, q);
+        ExprPtr n = detail::make_int(p);
+        ExprPtr d = detail::make_int(q);
+        ExprPtr pdiv = div(prim, d);
+        bool has_integer_coeff = false;
+        if (pdiv->is_Add()) {
+            for (const ExprPtr& a : pdiv->args()) {
+                std::pair<ExprPtr, ExprPtr> cm = term_as_coeff_Mul(a);
+                if (cm.first->is_Integer()) {
+                    has_integer_coeff = true;
+                    break;
+                }
+            }
+        }
+        if (has_integer_coeff) {
+            prim = pdiv;
+            con = n;
+        } else {
+            con = div(n, d);
+        }
+    }
+    if (radical && prim->is_Add()) {
+        const std::vector<ExprPtr>& args = prim->args();
+        std::vector<std::map<cpp_int, std::vector<cpp_int> > > rads;
+        std::set<cpp_int> common_q;
+        bool have_common = false;
+        bool all_processed = true;
+        for (const ExprPtr& m : args) {
+            std::vector<ExprPtr> factors;
+            if (m->is_Mul()) {
+                factors = m->args();
+            } else {
+                factors.push_back(m);
+            }
+            std::map<cpp_int, std::vector<cpp_int> > term_rads;
+            for (const ExprPtr& ai : factors) {
+                if (!ai->is_Pow()) continue;
+                ExprPtr b = ai->args()[0];
+                ExprPtr e = ai->args()[1];
+                if (!e->is_Rational() || !b->is_Integer()) continue;
+                cpp_int ep, eq;
+                detail::rat_parts(e, ep, eq);
+                if (ep < 0) continue;
+                cpp_int bp, bq;
+                detail::rat_parts(b, bp, bq);
+                cpp_int ab = bp < 0 ? -bp : bp;
+                cpp_int val = 1;
+                for (cpp_int k = 0; k < ep; ++k) val *= ab;
+                term_rads[eq].push_back(val);
+            }
+            if (term_rads.empty()) {
+                all_processed = false;
+                break;
+            }
+            std::set<cpp_int> qs;
+            for (std::map<cpp_int, std::vector<cpp_int> >::const_iterator it =
+                     term_rads.begin();
+                 it != term_rads.end(); ++it) {
+                qs.insert(it->first);
+            }
+            if (!have_common) {
+                common_q = qs;
+                have_common = true;
+            } else {
+                std::set<cpp_int> inter;
+                for (std::set<cpp_int>::const_iterator it = common_q.begin();
+                     it != common_q.end(); ++it) {
+                    if (qs.count(*it)) inter.insert(*it);
+                }
+                common_q.swap(inter);
+                if (common_q.empty()) {
+                    all_processed = false;
+                    break;
+                }
+            }
+            rads.push_back(term_rads);
+        }
+        if (all_processed && !common_q.empty()) {
+            std::vector<std::map<cpp_int, cpp_int> > reduced;
+            for (std::size_t ri = 0; ri < rads.size(); ++ri) {
+                std::map<cpp_int, cpp_int> one_map;
+                for (std::set<cpp_int>::const_iterator it = common_q.begin();
+                     it != common_q.end(); ++it) {
+                    cpp_int prod = 1;
+                    const std::vector<cpp_int>& vals = rads[ri][*it];
+                    for (std::size_t vi = 0; vi < vals.size(); ++vi) {
+                        prod *= vals[vi];
+                    }
+                    one_map[*it] = prod;
+                }
+                reduced.push_back(one_map);
+            }
+            std::vector<ExprPtr> G;
+            for (std::set<cpp_int>::const_iterator it = common_q.begin();
+                 it != common_q.end(); ++it) {
+                cpp_int g = 0;
+                for (std::size_t ri = 0; ri < reduced.size(); ++ri) {
+                    g = detail::gcd_int(g, reduced[ri][*it]);
+                }
+                if (g != 1) {
+                    G.push_back(pow(detail::make_int(g),
+                                    detail::make_rat(cpp_int(1), *it)));
+                }
+            }
+            if (!G.empty()) {
+                ExprPtr Gexpr = Mul::make(G);
+                std::vector<ExprPtr> new_args;
+                new_args.reserve(args.size());
+                for (const ExprPtr& ai : args) {
+                    new_args.push_back(div(ai, Gexpr));
+                }
+                prim = mul(Gexpr, Add::make(new_args));
+            }
+        }
+    }
+    return std::make_pair(con, prim);
+}
+
+ExprPtr normalize_raw_pow_exponents(const ExprPtr& e) {
+    if (!e) return e;
+    if (e->is_Pow() && e->args()[1]->is_Mul()) {
+        const ExprPtr& exp = e->args()[1];
+        ExprPtr norm_exp = Mul::make(exp->args());
+        if (!eq(norm_exp, exp)) return pow(e->args()[0], norm_exp);
+        return e;
+    }
+    if (e->is_Mul()) {
+        bool changed = false;
+        std::vector<ExprPtr> new_args;
+        new_args.reserve(e->args().size());
+        for (const ExprPtr& a : e->args()) {
+            ExprPtr r = normalize_raw_pow_exponents(a);
+            if (!eq(r, a)) changed = true;
+            new_args.push_back(r);
+        }
+        if (changed) return Mul::make(new_args);
+    }
+    return e;
+}
+
+std::pair<ExprPtr, ExprPtr> acp_mul(const ExprPtr& expr, bool radical,
+                                    bool clear) {
+    ExprPtr coef = one();
+    std::vector<ExprPtr> args;
+    for (const ExprPtr& a : expr->args()) {
+        std::pair<ExprPtr, ExprPtr> cp =
+            as_content_primitive_impl(a, radical, clear);
+        coef = mul(coef, cp.first);
+        if (!eq(cp.second, one())) {
+            args.push_back(normalize_raw_pow_exponents(cp.second));
+        }
+    }
+    return std::make_pair(coef, Mul::make(args));
+}
+
+std::pair<ExprPtr, ExprPtr> acp_pow(const ExprPtr& expr, bool radical,
+                                    bool clear) {
+    ExprPtr base = expr->args()[0];
+    ExprPtr exp = expr->args()[1];
+    std::pair<ExprPtr, ExprPtr> bcp =
+        as_content_primitive_impl(base, radical, clear);
+    ExprPtr b = detail::factors_keep_coeff(bcp.first, bcp.second, true, false);
+    std::pair<ExprPtr, ExprPtr> ecp =
+        as_content_primitive_impl(exp, radical, clear);
+    ExprPtr ce = ecp.first;
+    ExprPtr pe = ecp.second;
+    if (b->is_Rational()) {
+        ExprPtr h = zero();
+        ExprPtr t = pe;
+        if (pe->is_Add()) {
+            const std::vector<ExprPtr>& pa = pe->args();
+            if (!pa.empty() && pa[0]->is_Number()) {
+                h = pa[0];
+                if (pa.size() == 2) {
+                    t = pa[1];
+                } else {
+                    std::vector<ExprPtr> rest(pa.begin() + 1, pa.end());
+                    t = Add::from_canonical_args(rest);
+                }
+            }
+        } else if (pe->is_Number()) {
+            h = pe;
+            t = zero();
+        }
+        if (h->is_Rational() && !eq(b, zero())) {
+            ExprPtr ceh = mul(ce, h);
+            ExprPtr c = pow(b, ceh);
+            cpp_int r = 0;
+            if (!c->is_Rational()) {
+                cpp_int p = 0, q = 1;
+                detail::rat_parts(ceh, p, q);
+                cpp_int quotient = p / q;
+                cpp_int rem = p % q;
+                if (rem != 0 && ((rem < 0) != (q < 0))) {
+                    rem += q;
+                    quotient -= 1;
+                }
+                r = rem;
+                c = pow(b, detail::make_int(quotient));
+            }
+            ExprPtr inner = t;
+            if (r != 0) {
+                cpp_int ce_p = 1, ce_q = 1;
+                detail::rat_parts(ce, ce_p, ce_q);
+                cpp_int ceh_p = 1, ceh_q = 1;
+                detail::rat_parts(ceh, ceh_p, ceh_q);
+                ExprPtr frac = detail::make_rat(r * ce_q, ce_p * ceh_q);
+                inner = add(t, frac);
+            }
+            ExprPtr new_exp = detail::factors_keep_coeff(ce, inner, true, false);
+            return std::make_pair(c, pow(b, new_exp));
+        }
+    }
+    ExprPtr combined_e = detail::factors_keep_coeff(ce, pe, true, false);
+    if (combined_e->is_Rational() && b->is_Mul()) {
+        std::pair<ExprPtr, ExprPtr> bcp2 =
+            as_content_primitive_impl(b, radical, clear);
+        ExprPtr h = bcp2.first;
+        ExprPtr t = bcp2.second;
+        ExprPtr p = pow(h, combined_e);
+        std::pair<ExprPtr, ExprPtr> cm = term_as_coeff_Mul(p);
+        ExprPtr c = cm.first;
+        ExprPtr m = cm.second;
+        std::pair<ExprPtr, ExprPtr> be = detail::factors_as_base_exp(m);
+        if (eq(m, one()) || eq(be.second, combined_e)) {
+            ExprPtr bt = detail::factors_keep_coeff(be.first, t, true, false);
+            return std::make_pair(c, pow(bt, combined_e));
+        }
+    }
+    return std::make_pair(one(), pow(b, combined_e));
+}
+
+std::pair<ExprPtr, ExprPtr> as_content_primitive_impl(
+    const ExprPtr& expr, bool radical, bool clear) {
+    if (!expr) return std::make_pair(one(), expr);
+    if (expr->is_Number()) {
+        if (eq(expr, zero())) return std::make_pair(one(), expr);
+        if (expr_is_positive_number(expr)) return std::make_pair(expr, one());
+        return std::make_pair(mul(negative_one(), expr), negative_one());
+    }
+    if (expr->is_Atom()) return std::make_pair(one(), expr);
+    if (expr->is_Add()) return acp_add(expr, radical, clear);
+    if (expr->is_Mul()) return acp_mul(expr, radical, clear);
+    if (expr->is_Pow()) return acp_pow(expr, radical, clear);
+    return std::make_pair(one(), expr);
+}
+
+bool all_terms_negative_coeff(const std::vector<ExprPtr>& terms) {
+    if (terms.empty()) return false;
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        std::pair<ExprPtr, ExprPtr> cm = term_as_coeff_Mul(terms[i]);
+        if (!cm.first->is_Number()) return false;
+        if (expr_is_positive_number(cm.first) || eq(cm.first, zero())) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ExprPtr factor_terms_do(const ExprPtr& expr, bool radical, bool clear,
+                        bool fraction, bool sign) {
+    if (!expr || expr->is_Atom()) return expr;
+    if (!expr->is_Add() && !expr->is_Mul()) {
+        std::vector<ExprPtr> new_args;
+        new_args.reserve(expr->args().size());
+        bool changed = false;
+        for (std::size_t i = 0; i < expr->args().size(); ++i) {
+            const ExprPtr& a = expr->args()[i];
+            ExprPtr ra = factor_terms_do(a, radical, clear, fraction, sign);
+            if (!eq(ra, a)) changed = true;
+            new_args.push_back(ra);
+        }
+        if (!changed) return expr;
+        return rebuild_gcd_node(expr, new_args);
+    }
+    std::pair<ExprPtr, ExprPtr> cp =
+        as_content_primitive_impl(expr, radical, clear);
+    ExprPtr cont = cp.first;
+    ExprPtr p = cp.second;
+    if (p->is_Add()) {
+        std::vector<ExprPtr> list_args;
+        for (std::size_t i = 0; i < p->args().size(); ++i) {
+            list_args.push_back(
+                factor_terms_do(p->args()[i], radical, clear, fraction, sign));
+        }
+        if (all_terms_negative_coeff(list_args)) {
+            cont = mul(negative_one(), cont);
+            for (std::size_t i = 0; i < list_args.size(); ++i) {
+                list_args[i] = mul(negative_one(), list_args[i]);
+            }
+        }
+        ExprPtr p_raw = raw_add_terms(list_args);
+        p = gcd_terms(p_raw, true, clear, fraction);
+    } else if (!p->args().empty()) {
+        std::vector<ExprPtr> new_args;
+        new_args.reserve(p->args().size());
+        bool changed = false;
+        for (std::size_t i = 0; i < p->args().size(); ++i) {
+            const ExprPtr& a = p->args()[i];
+            ExprPtr ra = factor_terms_do(a, radical, clear, fraction, sign);
+            if (!eq(ra, a)) changed = true;
+            new_args.push_back(ra);
+        }
+        if (changed) p = rebuild_gcd_node(p, new_args);
+    }
+    return detail::factors_keep_coeff(cont, p, clear, sign);
+}
+
+ExprPtr rebuild_gcd_node(const ExprPtr& expr,
                          const std::vector<ExprPtr>& new_args) {
     switch (expr->kind()) {
         case NodeKind_Add:
             return Add::make(new_args);
-        case NodeKind_Mul:
-            return Mul::make(new_args);
+        case NodeKind_Mul: {
+            std::vector<ExprPtr> normed;
+            normed.reserve(new_args.size());
+            for (std::size_t i = 0; i < new_args.size(); ++i) {
+                normed.push_back(normalize_raw_pow_exponents(new_args[i]));
+            }
+            return Mul::make(normed);
+        }
         case NodeKind_Pow:
             return Pow::make(new_args[0], new_args[1]);
         case NodeKind_Exp:
@@ -485,6 +835,12 @@ ExprPtr gcd_terms(const ExprPtr& terms_in, bool isprimitive, bool clear,
     }
     if (!changed) return terms_in;
     return rebuild_gcd_node(terms_in, new_args);
+}
+
+
+ExprPtr factor_terms(const ExprPtr& expr, bool radical, bool clear,
+                     bool fraction, bool sign) {
+    return factor_terms_do(expr, radical, clear, fraction, sign);
 }
 
 }  // namespace symcpp

@@ -265,8 +265,21 @@ ExprPtr factors_keep_coeff(const ExprPtr& coeff, const ExprPtr& factors,
         }
         return raw_mul(margs);
     }
-    ExprPtr m = mul(c, f);
-    if (m->is_Number() && !f->is_Number()) return raw_mul({c, f});
+    ExprPtr ff = f;
+    if (f->is_Pow() && f->args()[1]->is_Mul()) {
+        // SymPy reconstructs Pow exponents through regular Mul evaluation when
+        // multiplying a number by a power; a raw Mul(Rational, Add) exponent
+        // therefore becomes an Add.  Re-evaluating the exponent with
+        // Mul::make reproduces that form (raw unevaluated exponents otherwise
+        // stay raw when the Pow node itself is built).
+        const ExprPtr& exp = f->args()[1];
+        ExprPtr norm_exp = symcpp::mul(exp->args());
+        if (!eq(norm_exp, exp)) {
+            ff = symcpp::pow(f->args()[0], norm_exp);
+        }
+    }
+    ExprPtr m = symcpp::mul(c, ff);
+    if (m->is_Number() && !ff->is_Number()) return raw_mul({c, ff});
     return m;
 }
 Factors::Factors() {}
