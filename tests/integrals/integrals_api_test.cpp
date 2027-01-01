@@ -22,5 +22,14 @@ void run(){
  ck(throws_int("x*x**x"),"unsupported product");
  try{integrate(P("x"),Integer::make(1));ck(false,"non-symbol");}catch(const IntegralError&){ck(true,"non-symbol");}
  try{integrate_definite(P("x"),X(),Integer::make(0),P("E"));ck(false,"non-rational bound");}catch(const IntegralError&){ck(true,"non-rational bound");}
+ auto throws_def = [](const std::string& e, const std::string& a, const std::string& b){ try{integrate_definite(P(e),X(),P(a),P(b));}catch(const IntegralError&){return true;}catch(...){} return false; };
+ ck(throws_def("1/x","-1","1"), "definite 1/x across pole");
+ ck(throws_def("1/x","0","1"), "definite 1/x endpoint pole");
+ ck(throws_def("1/x**2","-1","1"), "definite 1/x^2 across pole");
+ ck(throws_def("1/(x-1)","0","2"), "definite rational crossing pole");
+ ck(throws_def("log(x)","0","1"), "definite log endpoint singularity");
+ ck(eq(simplify(sub(integrate_definite(P("1/x**2"),X(),Integer::make(-2),Integer::make(-1)),P("1/2"))),zero()), "definite 1/x^2 away from pole");
+ ck(throws_int("x**100000000000000000000"), "huge exponent integral boundary");
+ ck(throws_int("(x+1)**100000000000000000000"), "huge linear power boundary");
 }}
 int main(){run();std::cout<<"integrals_api: "<<(c-f)<<"/"<<c<<" checks passed\n";return f?1:0;}

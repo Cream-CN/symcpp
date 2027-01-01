@@ -24,6 +24,19 @@ bool has_symbol(const ExprPtr& e, const std::string& name) {
     return false;
 }
 
+long long parse_integer_or_throw(const std::string& text) {
+    try {
+        std::size_t pos = 0;
+        long long v = std::stoll(text, &pos);
+        if (pos != text.size()) throw std::invalid_argument("trailing characters");
+        return v;
+    } catch (const IntegralError&) {
+        throw;
+    } catch (const std::exception&) {
+        throw IntegralError("integrate: integer exponent out of long long range: " + text);
+    }
+}
+
 std::string symbol_name(const ExprPtr& s) {
     if (!s || !s->is_Symbol()) throw IntegralError("integrate: variable must be a Symbol");
     return static_cast<const Symbol*>(s.get())->name();
@@ -99,7 +112,7 @@ bool monomial_degree(const ExprPtr& term, const std::string& name,
         const ExprPtr& ex = term->args()[1];
         if (b->is_Symbol() && static_cast<const Symbol*>(b.get())->name() == name &&
             ex->is_Integer()) {
-            long long n = std::stoll(static_cast<const Rational&>(*ex).p_str());
+            long long n = parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str());
             if (n < 0) return false;
             *coeff = one(); *degree = static_cast<int>(n); return true;
         }
@@ -144,7 +157,7 @@ ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& nam
         ExprPtr a, b;
         if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()) && ex->is_Integer()) {
             const Rational& r = static_cast<const Rational&>(*ex);
-            long long n = std::stoll(r.p_str());
+            long long n = parse_integer_or_throw(r.p_str());
             if (n == -1) return mul(coeff, div(log::make(base), a));
             ExprPtr p = pow(base, Integer::make(n + 1));
             return mul(mul(coeff, div(one(), mul(Integer::make(n + 1), a))), p);
@@ -205,7 +218,7 @@ ExprPtr integrate_inner(const ExprPtr& e, const ExprPtr& x, const std::string& n
         const ExprPtr& base = e->args()[0];
         const ExprPtr& ex = e->args()[1];
         if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()) && ex->is_Integer()) {
-            long long n = std::stoll(static_cast<const Rational&>(*ex).p_str());
+            long long n = parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str());
             if (n == -1) return div(log::make(base), a);
             return div(pow(base, Integer::make(n + 1)), mul(Integer::make(n + 1), a));
         }
@@ -252,6 +265,64 @@ ExprPtr subst_eval(const ExprPtr& e, const std::string& name, const ExprPtr& v) 
     }
 }
 
+// -1 negative, 0 zero, +1 positive, -2 not a rational constant.
+int rational_sign_of(const ExprPtr& e) {
+    if (!e) return -2;
+    ExprPtr s = e;
+    try { s = simplify(s); } catch (const std::exception&) { return -2; }
+    if (!s || !s->is_Rational()) return -2;
+    const Rational& r = static_cast<const Rational&>(*s);
+    if (r.p_str() == "0") return 0;
+    return r.p_str()[0] == '-' ? -1 : 1;
+}
+
+void check_safe_base(const ExprPtr& base, bool is_log, const std::string& name,
+                     const ExprPtr& lower, const ExprPtr& upper, const ExprPtr& root) {
+    ExprPtr lv, uv;
+    try {
+        lv = subst_eval(base, name, lower);
+        uv = subst_eval(base, name, upper);
+    } catch (const std::exception& ex) {
+        throw IntegralError(std::string("integrate_definite: singular endpoint evaluation: ") + ex.what());
+    }
+    int sl = rational_sign_of(lv);
+    int su = rational_sign_of(uv);
+    if (sl == -2 || su == -2) {
+        throw IntegralError(
+            "integrate_definite: cannot prove log/denominator argument is "
+            "nonsingular on the interval (symbolic or non-rational value)");
+    }
+    if (is_log) {
+        if (sl <= 0 || su <= 0) {
+            throw IntegralError(
+                "integrate_definite: log argument is non-positive at an "
+                "endpoint or crosses zero inside the interval");
+        }
+    } else {
+        if (sl == 0 || su == 0 || sl != su) {
+            throw IntegralError(
+                "integrate_definite: denominator vanishes inside the interval "
+                "(divergent or improper definite integral outside this slice)");
+        }
+    }
+    (void)root;
+}
+
+void check_antiderivative_singular(const ExprPtr& e, const std::string& name,
+                                   const ExprPtr& lower, const ExprPtr& upper) {
+    if (!e) return;
+    if (e->kind() == NodeKind_Log) {
+        check_safe_base(e->args()[0], true, name, lower, upper, e);
+    } else if (e->is_Pow() && e->args()[1]->is_Rational()) {
+        const Rational& r = static_cast<const Rational&>(*e->args()[1]);
+        if (!r.p_str().empty() && r.p_str()[0] == '-') {
+            check_safe_base(e->args()[0], false, name, lower, upper, e);
+        }
+    }
+    for (std::size_t i = 0; i < e->args().size(); ++i)
+        check_antiderivative_singular(e->args()[i], name, lower, upper);
+}
+
 }  // namespace
 
 ExprPtr integrate(const ExprPtr& expr, const ExprPtr& symbol) {
@@ -277,7 +348,7 @@ ExprPtr integrate_rational(const ExprPtr& expr, const ExprPtr& symbol) {
         const ExprPtr& ex = expr->args()[1];
         ExprPtr a, b;
         if (ex->is_Integer() &&
-            std::stoll(static_cast<const Rational&>(*ex).p_str()) == -1) {
+            parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str()) == -1) {
             if (base->is_Symbol() && static_cast<const Symbol*>(base.get())->name() == name)
                 return log::make(symbol);
             if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()))
@@ -294,9 +365,16 @@ ExprPtr integrate_definite(const ExprPtr& expr, const ExprPtr& symbol,
     if (!lower || !upper || !lower->is_Rational() || !upper->is_Rational())
         throw IntegralError("integrate_definite: only finite rational endpoints are supported");
     ExprPtr anti = integrate(expr, symbol);
-    ExprPtr hi = subst_eval(anti, name, upper);
-    ExprPtr lo = subst_eval(anti, name, lower);
-    return simplify(sub(hi, lo));
+    check_antiderivative_singular(anti, name, lower, upper);
+    try {
+        ExprPtr hi = subst_eval(anti, name, upper);
+        ExprPtr lo = subst_eval(anti, name, lower);
+        return simplify(sub(hi, lo));
+    } catch (const IntegralError&) {
+        throw;
+    } catch (const std::exception& ex) {
+        throw IntegralError(std::string("integrate_definite: endpoint evaluation failed: ") + ex.what());
+    }
 }
 
 }  // namespace symcpp
