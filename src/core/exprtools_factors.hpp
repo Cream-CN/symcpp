@@ -26,6 +26,10 @@ public:
     // powers and commutative products.
     explicit Factors(const ExprPtr& expr);
 
+    // Factors(dict): normalize -1 / 1 / I exponent entries like upstream.
+    static Factors from_map(
+        const std::map<ExprPtr, ExprPtr, BasicCompareLess>& raw);
+
     bool is_one() const { return factors_.empty(); }
     bool is_zero() const;
 
@@ -33,6 +37,12 @@ public:
 
     Factors mul(const Factors& other) const;
     std::pair<Factors, Factors> div(const Factors& other) const;
+    Factors quo(const Factors& other) const;
+    Factors rem(const Factors& other) const;
+    std::pair<Factors, Factors> normal(const Factors& other) const;
+    Factors pow(long long other) const;
+    Factors gcd(const Factors& other) const;
+    Factors lcm(const Factors& other) const;
 
     const std::map<ExprPtr, ExprPtr, BasicCompareLess>& factors() const {
         return factors_;

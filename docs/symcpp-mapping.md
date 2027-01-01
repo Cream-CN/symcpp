@@ -26,7 +26,7 @@
 | `sympy/core/numbers.py`（Float）及 mpmath `mpf`/`mpc` 基础运算 | `include/symcpp/core/numbers.hpp`（`Float`） | `src/core/float.cpp`、`src/core/mpf.cpp`、`src/core/mpfc.cpp`、`src/core/mpf_internal.hpp` | 切片完成（二进制浮点 Float，精度以位数计；mpf/mpc 用 Boost cpp_int 内部实现） |
 | `sympy/core/numval`（数值系数包装，内部） | （无公共头） | `src/core/numval.cpp`、`src/core/numval_internal.hpp` | 切片完成（Rational/Float 混合运算的运算符分派与精度规则） |
 | `sympy/core/expr.py` | `include/symcpp/core/expr.hpp` | `src/core/expr.cpp` | 切片完成（排序/有序项/有序因子） |
-| `sympy/core/exprtools.py`（`Factors` 切片） | （内部，无公共头） | `src/core/exprtools_factors.cpp`、`src/core/exprtools_factors.hpp` | 切片完成（`Factors` 构造、`as_expr`/`mul`/`div`、`as_base_exp`/`as_coeff_Add`/`extract_additively`/`_keep_coeff` 内部子集；供 `collect_const` 等后续使用） |
+| `sympy/core/exprtools.py`（`Factors`/`gcd_terms` 切片） | `include/symcpp/core/exprtools.hpp`（`gcd_terms`）；`Factors` 保持内部头 | `src/core/exprtools.cpp`、`src/core/exprtools_factors.cpp`、`src/core/exprtools_factors.hpp` | 切片完成（`gcd_terms` 与内部 `Factors`/`Term`/`decompose_power`；`Factors` 构造、`from_map`、`as_expr`/`mul`/`div`/`quo`/`rem`/`normal`/`pow`/`gcd`/`lcm`、`as_base_exp`/`as_coeff_Add`/`extract_additively`/`_keep_coeff`） |
 | `sympy/core/add.py` | `include/symcpp/core/add.hpp` | `src/core/add.cpp` | 切片完成 |
 | `sympy/core/mul.py` | `include/symcpp/core/mul.hpp` | `src/core/mul.cpp` | 切片完成（含有理幂合并、`Exp.as_base_exp()` 参与的 `exp` 因子指数收集） |
 | `sympy/core/power.py` | `include/symcpp/core/power.hpp` | `src/core/power.cpp` | 切片完成（含 _eval_power / _eval_expand_power_base） |
@@ -680,7 +680,7 @@
         对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
         检查处抛 `BaseCoreError`；第二切片当时未移植 `radsimp`、
         `collect_const`、`collect_abs`、`gcd_terms`、`Factors`、
-        `sqrtdenest`（其中 `collect_const` 与 `Factors` 所需子集在第六切片补齐）。
+        `sqrtdenest`（其中 `collect_const` 与 `Factors` 所需子集在第六切片、`gcd_terms` 在核心 exprtools 切片补齐）。
     - 第三切片 `fraction_expand` / `numer_expand` / `denom_expand`（含
       `expand_fraction`/`expand_numer`/`expand_denom` 模块别名）：
       - 实现位于 `radsimp.hpp` / `radsimp.cpp`，是核心 `expand()` 的薄封装：
@@ -825,6 +825,39 @@
         API/选项/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）下
         golden 73/73、API 24/24 通过；两轮随机差分（seed 20270107/20270108，
         260 + 360 条）620/620 通过；完整 CTest 48/48 通过。
+  - `include/symcpp/core/exprtools.hpp` + `src/core/exprtools.cpp`
+    （`gcd_terms` 切片，并扩展 `src/core/exprtools_factors.cpp/.hpp`）：
+    - 新增 `gcd_terms(terms, isprimitive=false, clear=true, fraction=true)`，
+      实现上游 `Add` 分支：通过 `Factors`/`Term` 分解每个加性项
+      `coeff*(numer/denom)`，折半求项 gcd，按 `fraction` 求分母 lcm 并通分，
+      对分子执行 `Add.primitive()` 提取有理内容（非 `isprimitive`），最后
+      `_keep_coeff` 按 `clear` 决定是否保留 `Mul(Number, Add)` 结构。
+    - 实现 `Term` 内部结构（`as_expr`/`mul`/`inv`/`quo`/`pow`/`gcd`/`lcm`）
+      与 `decompose_power`（含 `Rational` 指数拆分、
+      `exp(2*x/3) -> (exp(x/3), 2)`、符号指数有理系数拆分和
+      `_keep_coeff` 尾因子处理）；`Mul` 分支递归处理因子，`Pow`/`exp`/`log`
+      与阶乘/二项式族按 `handle` 递归重建。
+    - 扩展内部 `Factors`：`from_map()` 字典构造（-1/1/I 指数整理）、
+      `normal()`、`quo()`/`rem()`、`pow()`、`gcd()`、`lcm()`，并完善
+      `_keep_coeff(clear=false)` 维持未求值系数分组。
+    - 区分 SymPy 的 `as_coeff_mul()`（小写，只提取 `Rational` 系数，负
+      `Float` 拆成 `-1` 与正 Float 因子）和 `as_coeff_Mul()`（大写，提取任意
+      `Number` 系数）；`Term` 构造使用前者，`gcd_terms` 的 `Add` 汇总使用后者；
+      `Float` 系数的 `Number.gcd/lcm` 按上游 RR 行为返回 `1.0` 与乘积。
+    - 边界：核心无 `Tuple`/`Dict`/非交换乘积，因此 `gcd_terms` 仅接受
+      `ExprPtr`（不支持 Python 序列入参及非交换 mask 的 Dummy 分支）；
+      递归重建覆盖 Add/Mul/Pow/exp/log 与阶乘/二项式族，其余非算术节点原样
+      返回；`decompose_power` 的 `long long` 指数对超出范围的整数幂抛
+      `BaseCoreError`；`Float` 系数 gcd/lcm 只按当前核心数值行为处理；
+      `factor_terms`、`factor_nc` 等仍未移植。
+    - 测试：`tests/golden/gen_gcd_terms.py` 生成
+      `tests/golden/golden_gcd_terms.tsv`（72 个表达式 × 5 种
+      `isprimitive`/`clear`/`fraction` 组合，共 360 条 `str`/`srepr`）；
+      `tests/golden/gcd_terms_runner.cpp` 回放，
+      `tests/core/exprtools_gcd_terms_api_test.cpp` 覆盖 27 条
+      API/选项/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）下
+      golden 360/360、API 27/27 通过；两轮随机差分（seed 20270109/20270110，
+      240 + 260 条）500/500 通过；完整 CTest 50/50 通过。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
     （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
@@ -888,7 +921,7 @@
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
     `sqrtdenest`、`posify`、`nsimplify`、`nc_simplify`、`collect_abs`、
     `combsimp`、`gammasimp`、`cse_main`、`fu`；`radsimp` 主函数依赖的
-    `sqrtdenest`/`factor_terms`/`gcd_terms` 等仍待；解析器尚未登记
+    `sqrtdenest`/`factor_terms` 等仍待（`gcd_terms` 已由核心 exprtools 切片补齐）；解析器尚未登记
     `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
     `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
     `expand_denom`/`collect`/`rcollect`/`collect_sqrt`/`split_surds`/
@@ -1007,6 +1040,7 @@ python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fr
 python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.tsv（collect/rcollect 切片）
 python tests/golden/gen_simplify_clear_coefficients.py  # 生成 golden_simplify_clear_coefficients.tsv（clear_coefficients 切片）
 python tests/golden/gen_simplify_collect_const.py  # 生成 golden_simplify_collect_const.tsv（collect_const 切片）
+python tests/golden/gen_gcd_terms.py  # 生成 golden_gcd_terms.tsv（gcd_terms 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
