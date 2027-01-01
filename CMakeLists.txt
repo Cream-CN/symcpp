@@ -494,5 +494,12 @@ if(SYMCPP_BUILD_TESTS)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
+    if(MINGW)
+        # The recursion-guard checks intentionally recurse a few hundred frames
+        # (evalf/evalf_log frames are large); MinGW's default 2 MiB stack runs
+        # out before the 512-level guard can throw, so match the 8 MiB Linux
+        # default for this test binary.
+        target_link_options(symcpp_robustness_test PRIVATE -Wl,--stack,8388608)
+    endif()
     add_test(NAME robustness COMMAND symcpp_robustness_test)
 endif()

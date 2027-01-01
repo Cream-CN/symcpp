@@ -22,6 +22,23 @@ namespace {
 int g_checks = 0;
 int g_failures = 0;
 
+// setenv/unsetenv are POSIX-only; MinGW/UCRT spells them _putenv_s.
+void set_env_var(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+void unset_env_var(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
+
 void check(bool cond, const std::string& what) {
     ++g_checks;
     if (!cond) {
@@ -246,7 +263,7 @@ void test_timethis() {
     const char* old_env = std::getenv("SYMPY_TIMINGS");
     const bool had_env = old_env != nullptr;
     const std::string saved_env = had_env ? std::string(old_env) : "";
-    unsetenv("SYMPY_TIMINGS");
+    unset_env_var("SYMPY_TIMINGS");
     int calls = 0;
     int value = timethis("demo", [&calls]() {
         ++calls;
@@ -258,7 +275,7 @@ void test_timethis() {
     });
     check(silent.empty() && calls == 2, "timethis disabled void silent");
 
-    setenv("SYMPY_TIMINGS", " alpha , beta ", 1);
+    set_env_var("SYMPY_TIMINGS", " alpha , beta ");
     int alpha_value = 0;
     std::string out = capture([&alpha_value]() {
         alpha_value = timethis("alpha", []() { return 5; });
@@ -314,9 +331,9 @@ void test_timethis() {
           "timethis restores stack after exception");
 
     if (had_env) {
-        setenv("SYMPY_TIMINGS", saved_env.c_str(), 1);
+        set_env_var("SYMPY_TIMINGS", saved_env.c_str());
     } else {
-        unsetenv("SYMPY_TIMINGS");
+        unset_env_var("SYMPY_TIMINGS");
     }
 }
 
