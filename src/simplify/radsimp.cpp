@@ -1,11 +1,15 @@
 // SymC++ simplify/radsimp.cpp
-// Port of fraction(), numer(), denom(), collect_sqrt(), split_surds() and
+// Port of fraction(), numer(), denom(), fraction_expand(), numer_expand(),
+// denom_expand(), collect(), rcollect(), collect_sqrt(), split_surds() and
 // rad_rationalize() from sympy/simplify/radsimp.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 #include "symcpp/simplify/radsimp.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -18,6 +22,8 @@
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/core/symbol.hpp"
+#include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
@@ -532,6 +538,811 @@ ExprPtr expand_numer(const ExprPtr& expr, const ExpandOptions& hints) {
 
 ExprPtr expand_denom(const ExprPtr& expr, const ExpandOptions& hints) {
     return denom_expand(expr, hints);
+}
+
+CollectOptions::CollectOptions()
+    : exact(CollectExactFalse), distribute_order_term(true) {}
+
+namespace {
+
+// ---------------------------------------------------------------------------
+// collect() / rcollect() helpers (sympy/simplify/radsimp.py).
+// ---------------------------------------------------------------------------
+
+bool collect_eq_in_vec(const ExprPtr& e, const std::vector<ExprPtr>& v) {
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        if (eq(e, v[i])) return true;
+    }
+    return false;
+}
+
+// Structural Basic.has(pattern) over currently supported core nodes.
+bool collect_contains_expr(const ExprPtr& e, const ExprPtr& pattern) {
+    if (!e || !pattern) return false;
+    if (eq(e, pattern)) return true;
+    const std::vector<ExprPtr>& args = e->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (collect_contains_expr(args[i], pattern)) return true;
+    }
+    return false;
+}
+
+bool collect_has_any(const ExprPtr& e, const std::vector<ExprPtr>& syms) {
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        if (collect_contains_expr(e, syms[i])) return true;
+    }
+    return false;
+}
+
+bool collect_is_zero(const ExprPtr& e) {
+    return e->is_Number() && eq(e, zero());
+}
+
+// as_coeff_Mul(rational=...) for the core node kinds (numbers, Mul, other).
+std::pair<ExprPtr, ExprPtr> collect_as_coeff_mul(const ExprPtr& e,
+                                                 bool rational) {
+    if (e->is_Number()) {
+        if (!rational || e->is_Rational()) {
+            return std::make_pair(e, one());
+        }
+        return std::make_pair(one(), e);
+    }
+    if (e->is_Mul()) {
+        const std::vector<ExprPtr>& args = e->args();
+        if (!args.empty() && args[0]->is_Number()) {
+            const ExprPtr& coeff = args[0];
+            if (!rational || coeff->is_Rational()) {
+                if (args.size() == 2) {
+                    return std::make_pair(coeff, args[1]);
+                }
+                std::vector<ExprPtr> rest(args.begin() + 1, args.end());
+                return std::make_pair(coeff,
+                                      Mul::from_canonical_args(rest));
+            }
+            if (ask(coeff, "extended_negative") == Tri_True) {
+                std::vector<ExprPtr> rest;
+                rest.push_back(negate_expr(coeff));
+                rest.insert(rest.end(), args.begin() + 1, args.end());
+                return std::make_pair(negative_one(), Mul::make(rest));
+            }
+        }
+        return std::make_pair(one(), e);
+    }
+    return std::make_pair(one(), e);
+}
+
+// Return (coefficient, factor tuple) matching SymPy as_coeff_mul().
+std::pair<ExprPtr, std::vector<ExprPtr> > collect_coeff_mul_factors(
+    const ExprPtr& e, bool rational) {
+    std::pair<ExprPtr, ExprPtr> cm = collect_as_coeff_mul(e, rational);
+    std::vector<ExprPtr> factors;
+    if (!eq(cm.second, one())) factors = mul_args(cm.second);
+    return std::make_pair(cm.first, factors);
+}
+
+bool collect_factors_equal(const std::vector<ExprPtr>& a,
+                           const std::vector<ExprPtr>& b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (!eq(a[i], b[i])) return false;
+    }
+    return true;
+}
+
+// Rebuild a core node from replacement arguments, mirroring expr.func(*args).
+ExprPtr collect_rebuild_node(const ExprPtr& expr,
+                             const std::vector<ExprPtr>& new_args) {
+    switch (expr->kind()) {
+        case NodeKind_Add:
+            return Add::make(new_args);
+        case NodeKind_Mul:
+            return Mul::make(new_args);
+        case NodeKind_Pow:
+            return Pow::make(new_args[0], new_args[1]);
+        case NodeKind_Exp:
+            return exp::make(new_args[0]);
+        case NodeKind_Log:
+            return log::make(new_args[0]);
+        case NodeKind_Factorial:
+            return factorial::make(new_args[0]);
+        case NodeKind_Subfactorial:
+            return subfactorial::make(new_args[0]);
+        case NodeKind_Factorial2:
+            return factorial2::make(new_args[0]);
+        case NodeKind_RisingFactorial:
+            return RisingFactorial::make(new_args[0], new_args[1]);
+        case NodeKind_FallingFactorial:
+            return FallingFactorial::make(new_args[0], new_args[1]);
+        case NodeKind_Binomial:
+            return binomial::make(new_args[0], new_args[1]);
+        default:
+            return expr;
+    }
+}
+
+// Structural xreplace used to restore Dummy placeholders.
+ExprPtr collect_replace_exact(
+    const ExprPtr& e, const std::vector<ExprPtr>& olds,
+    const std::vector<ExprPtr>& news) {
+    for (std::size_t i = 0; i < olds.size(); ++i) {
+        if (eq(e, olds[i])) return news[i];
+    }
+    if (e->is_Atom()) return e;
+    std::vector<ExprPtr> args = e->args();
+    bool changed = false;
+    std::vector<ExprPtr> new_args;
+    new_args.reserve(args.size());
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        ExprPtr r = collect_replace_exact(args[i], olds, news);
+        if (!changed && !eq(r, args[i])) changed = true;
+        new_args.push_back(r);
+    }
+    if (!changed) return e;
+    return collect_rebuild_node(e, new_args);
+}
+
+ExprPtr collect_subs(const ExprPtr& expr, const ExprPtr& old,
+                     const ExprPtr& dummy);
+
+bool collect_subs_pow_like(const ExprPtr& target_base,
+                           const ExprPtr& target_exp, const ExprPtr& old,
+                           const ExprPtr& dummy, ExprPtr* result) {
+    ExprPtr old_base;
+    ExprPtr old_exp;
+    if (old->is_Pow()) {
+        old_base = old->args()[0];
+        old_exp = old->args()[1];
+    } else if (old->is_Exp()) {
+        old_base = exp1();
+        old_exp = old->args()[0];
+    } else {
+        return false;
+    }
+
+    // Pow._eval_subs: old == self.base.
+    if (eq(old, target_base)) {
+        *result = Pow::make(dummy, collect_subs(target_exp, old, dummy));
+        return true;
+    }
+
+    if (!eq(target_base, old_base)) return false;
+
+    if (!target_exp->is_Add()) {
+        // Only integer power ratios are combined for unknown bases (the
+        // upstream fractional branch requires positivity assumptions).
+        std::pair<ExprPtr, std::vector<ExprPtr> > ct1 =
+            collect_coeff_mul_factors(target_exp, false);
+        std::pair<ExprPtr, std::vector<ExprPtr> > ct2 =
+            collect_coeff_mul_factors(old_exp, false);
+        if (!collect_factors_equal(ct1.second, ct2.second)) return false;
+        ExprPtr ratio = div(ct1.first, ct2.first);
+        if (!ratio->is_Integer()) return false;
+        *result = Pow::make(dummy, ratio);
+        return true;
+    }
+
+    // Exponent is an Add: replace matching addends by dummy**ratio.
+    std::pair<ExprPtr, std::vector<ExprPtr> > ct2 =
+        collect_coeff_mul_factors(old_exp, true);
+    std::vector<ExprPtr> matched;
+    std::vector<ExprPtr> kept;
+    const std::vector<ExprPtr>& terms = target_exp->args();
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        ExprPtr newa = collect_subs(terms[i], old, dummy);
+        std::pair<ExprPtr, std::vector<ExprPtr> > ct1 =
+            collect_coeff_mul_factors(newa, true);
+        bool ok = collect_factors_equal(ct1.second, ct2.second);
+        if (ok) {
+            ExprPtr ratio = div(ct1.first, ct2.first);
+            ok = ratio->is_Integer();
+            if (ok) matched.push_back(Pow::make(dummy, ratio));
+        }
+        if (!ok) kept.push_back(newa);
+    }
+    if (matched.empty()) return false;
+    ExprPtr expo = make_add_or_zero(kept);
+    std::vector<ExprPtr> factors = matched;
+    if (eq(expo, one())) {
+        factors.push_back(target_base);
+    } else {
+        factors.push_back(Pow::make(target_base, expo));
+    }
+    *result = Mul::make(factors);
+    return true;
+}
+
+bool collect_subs_mul_pattern(const ExprPtr& expr, const ExprPtr& old,
+                              const ExprPtr& dummy, ExprPtr* result) {
+    if (!expr->is_Mul() || !old->is_Mul()) return false;
+    const std::vector<ExprPtr>& target = expr->args();
+    const std::vector<ExprPtr>& pat = old->args();
+    if (pat.empty()) return false;
+    std::vector<bool> used(target.size(), false);
+    std::size_t oi = 0;
+    ExprPtr ratio = one();
+    if (pat[0]->is_Number()) {
+        if (target.empty() || !target[0]->is_Number()) return false;
+        ratio = div(target[0], pat[0]);
+        used[0] = true;
+        oi = 1;
+    }
+    for (; oi < pat.size(); ++oi) {
+        bool found = false;
+        for (std::size_t j = 0; j < target.size(); ++j) {
+            if (used[j]) continue;
+            if (eq(target[j], pat[oi])) {
+                used[j] = true;
+                found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    std::vector<ExprPtr> factors;
+    if (!eq(ratio, one())) factors.push_back(ratio);
+    factors.push_back(dummy);
+    for (std::size_t j = 0; j < target.size(); ++j) {
+        if (!used[j]) factors.push_back(target[j]);
+    }
+    *result = Mul::make(factors);
+    return true;
+}
+
+ExprPtr collect_subs(const ExprPtr& expr, const ExprPtr& old,
+                     const ExprPtr& dummy) {
+    if (eq(expr, old)) return dummy;
+    if (expr->is_Atom()) return expr;
+
+    if (expr->is_Mul() && old->is_Mul()) {
+        ExprPtr matched;
+        if (collect_subs_mul_pattern(expr, old, dummy, &matched)) {
+            return matched;
+        }
+    }
+
+    if (expr->is_Pow()) {
+        ExprPtr matched;
+        if (collect_subs_pow_like(expr->args()[0], expr->args()[1], old,
+                                  dummy, &matched)) {
+            return matched;
+        }
+    } else if (expr->is_Exp()) {
+        ExprPtr matched;
+        if (collect_subs_pow_like(exp1(), expr->args()[0], old, dummy,
+                                  &matched)) {
+            return matched;
+        }
+    }
+
+    std::vector<ExprPtr> args = expr->args();
+    bool changed = false;
+    std::vector<ExprPtr> new_args;
+    new_args.reserve(args.size());
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        ExprPtr r = collect_subs(args[i], old, dummy);
+        if (!changed && !eq(r, args[i])) changed = true;
+        new_args.push_back(r);
+    }
+    if (!changed) return expr;
+    return collect_rebuild_node(expr, new_args);
+}
+
+ExprPtr collect_subs_multi(const ExprPtr& expr,
+                           const std::vector<ExprPtr>& olds,
+                           const std::vector<ExprPtr>& news) {
+    for (std::size_t i = 0; i < olds.size(); ++i) {
+        if (eq(expr, olds[i])) return news[i];
+    }
+    if (expr->is_Atom()) return expr;
+
+    if (expr->is_Mul()) {
+        for (std::size_t i = 0; i < olds.size(); ++i) {
+            if (!olds[i]->is_Mul()) continue;
+            ExprPtr matched;
+            if (collect_subs_mul_pattern(expr, olds[i], news[i], &matched)) {
+                return matched;
+            }
+        }
+    }
+    if (expr->is_Pow()) {
+        for (std::size_t i = 0; i < olds.size(); ++i) {
+            if (!olds[i]->is_Pow() && !olds[i]->is_Exp()) continue;
+            ExprPtr matched;
+            if (collect_subs_pow_like(expr->args()[0], expr->args()[1],
+                                      olds[i], news[i], &matched)) {
+                return matched;
+            }
+        }
+    } else if (expr->is_Exp()) {
+        for (std::size_t i = 0; i < olds.size(); ++i) {
+            if (!olds[i]->is_Pow() && !olds[i]->is_Exp()) continue;
+            ExprPtr matched;
+            if (collect_subs_pow_like(exp1(), expr->args()[0], olds[i],
+                                      news[i], &matched)) {
+                return matched;
+            }
+        }
+    }
+
+    std::vector<ExprPtr> args = expr->args();
+    bool changed = false;
+    std::vector<ExprPtr> new_args;
+    new_args.reserve(args.size());
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        ExprPtr r = collect_subs_multi(args[i], olds, news);
+        if (!changed && !eq(r, args[i])) changed = true;
+        new_args.push_back(r);
+    }
+    if (!changed) return expr;
+    return collect_rebuild_node(expr, new_args);
+}
+
+void collect_collect_symbol_names(const ExprPtr& e,
+                                  std::set<std::string>* names) {
+    if (e->is_Symbol()) {
+        names->insert(static_cast<const Symbol&>(*e).name());
+    }
+    const std::vector<ExprPtr>& args = e->args();
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        collect_collect_symbol_names(args[i], names);
+    }
+}
+
+ExprPtr collect_fresh_dummy(const std::set<std::string>& used,
+                            std::size_t* counter) {
+    while (true) {
+        std::string name = "__symcpp_collect_dummy_" +
+                           std::to_string((*counter)++) + "__";
+        if (used.find(name) == used.end()) {
+            return Symbol::make(name);
+        }
+    }
+}
+
+// Parsed factor form used by collect()'s parse_term().
+struct CollectParsedTerm {
+    ExprPtr sexpr;
+    ExprPtr rat_expo;
+    ExprPtr sym_expo;  // null when absent
+};
+
+CollectParsedTerm collect_parse_term(const ExprPtr& expr) {
+    CollectParsedTerm out;
+    out.sexpr = expr;
+    out.rat_expo = one();
+    out.sym_expo.reset();
+    if (expr->is_Pow()) {
+        const ExprPtr& base = expr->args()[0];
+        const ExprPtr& exp = expr->args()[1];
+        out.sexpr = base;
+        if (eq(base, exp1())) {
+            if (exp->is_Rational()) {
+                out.sexpr = exp1();
+                out.rat_expo = exp;
+            } else if (exp->is_Mul()) {
+                std::pair<ExprPtr, ExprPtr> cm =
+                    collect_as_coeff_mul(exp, true);
+                out.sexpr = exp::make(cm.second);
+                out.rat_expo = cm.first;
+            }
+        } else if (exp->is_Number()) {
+            out.rat_expo = exp;
+        } else {
+            std::pair<ExprPtr, ExprPtr> cm = collect_as_coeff_mul(exp, false);
+            if (cm.first->is_Number()) {
+                out.rat_expo = cm.first;
+                out.sym_expo = cm.second;
+            } else {
+                out.sym_expo = exp;
+            }
+        }
+    } else if (expr->is_Exp()) {
+        const ExprPtr& arg = expr->args()[0];
+        if (arg->is_Rational()) {
+            out.sexpr = exp1();
+            out.rat_expo = arg;
+        } else if (arg->is_Mul()) {
+            std::pair<ExprPtr, ExprPtr> cm =
+                collect_as_coeff_mul(arg, true);
+            out.sexpr = exp::make(cm.second);
+            out.rat_expo = cm.first;
+        }
+    }
+    return out;
+}
+
+bool collect_sym_expo_eq(const ExprPtr& a, const ExprPtr& b) {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    return eq(a, b);
+}
+
+// Expr.match(elem) in the absence of Wild nodes is structural equality on
+// the parsed base, with symbolic exponents compared structurally as well.
+bool collect_parsed_match(const ExprPtr& term_base, const ExprPtr& pattern_base) {
+    return eq(term_base, pattern_base);
+}
+
+// parse_expression() of radsimp.py.  `exact` follows upstream: only the
+// False mode negotiates approximate exponents; True and None require exact
+// rational exponents.
+bool collect_parse_expression(const std::vector<CollectParsedTerm>& terms,
+                              const ExprPtr& pattern, CollectExact exact,
+                              std::vector<CollectParsedTerm>* remaining,
+                              std::vector<CollectParsedTerm>* elems) {
+    std::vector<ExprPtr> pattern_args = mul_args(pattern);
+    if (terms.size() < pattern_args.size()) return false;
+    std::vector<CollectParsedTerm> parsed_pattern;
+    parsed_pattern.reserve(pattern_args.size());
+    for (std::size_t i = 0; i < pattern_args.size(); ++i) {
+        parsed_pattern.push_back(collect_parse_term(pattern_args[i]));
+    }
+    std::vector<bool> alive(terms.size(), true);
+    elems->clear();
+    for (std::size_t p = 0; p < parsed_pattern.size(); ++p) {
+        const CollectParsedTerm& pe = parsed_pattern[p];
+        if (pe.sexpr->is_Number() && eq(pe.rat_expo, one()) && !pe.sym_expo) {
+            continue;
+        }
+        bool found = false;
+        for (std::size_t j = 0; j < terms.size(); ++j) {
+            if (!alive[j]) continue;
+            const CollectParsedTerm& t = terms[j];
+            if (!collect_parsed_match(t.sexpr, pe.sexpr)) continue;
+            if (!collect_sym_expo_eq(t.sym_expo, pe.sym_expo)) continue;
+            if (exact != CollectExactFalse &&
+                !eq(pe.rat_expo, t.rat_expo)) {
+                continue;
+            }
+            elems->push_back(t);
+            alive[j] = false;
+            found = true;
+            break;
+        }
+        if (!found) return false;
+    }
+    remaining->clear();
+    for (std::size_t j = 0; j < terms.size(); ++j) {
+        if (alive[j]) remaining->push_back(terms[j]);
+    }
+    return true;
+}
+
+ExprPtr collect_parsed_expr(const std::vector<CollectParsedTerm>& terms) {
+    std::vector<ExprPtr> args;
+    args.reserve(terms.size());
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        const CollectParsedTerm& t = terms[i];
+        ExprPtr exp = t.rat_expo;
+        if (t.sym_expo) exp = mul(exp, t.sym_expo);
+        if (eq(exp, one())) {
+            args.push_back(t.sexpr);
+        } else {
+            args.push_back(Pow::make(t.sexpr, exp));
+        }
+    }
+    if (args.empty()) return one();
+    if (args.size() == 1) return args[0];
+    return Mul::make(args);
+}
+
+struct CollectEntry {
+    ExprPtr key;
+    std::vector<ExprPtr> coeffs;
+};
+
+struct CollectRun {
+    ExprPtr value;
+    CollectDictionary dict;
+};
+
+bool collect_is_pattern_symbol_like(const ExprPtr& s) {
+    if (s->is_Symbol()) return true;
+    return negate_expr(s)->is_Symbol();
+}
+
+CollectRun collect_run(const ExprPtr& expr_in,
+                       const std::vector<ExprPtr>& syms_in,
+                       const CollectOptions& options, bool evaluate) {
+    std::vector<ExprPtr> syms = syms_in;
+    CollectOptions opts = options;
+
+    // replace syms[i] by Dummy if it is not x or -x (no Wild in this core)
+    std::vector<std::size_t> nonsym_idx;
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        if (!collect_is_pattern_symbol_like(syms[i])) nonsym_idx.push_back(i);
+    }
+    if (!nonsym_idx.empty()) {
+        std::set<std::string> used_names;
+        collect_collect_symbol_names(expr_in, &used_names);
+        for (std::size_t i = 0; i < syms.size(); ++i) {
+            collect_collect_symbol_names(syms[i], &used_names);
+        }
+        std::size_t counter = 0;
+        std::vector<ExprPtr> dummies;
+        std::vector<ExprPtr> originals;
+        std::vector<ExprPtr> sub_syms = syms;
+        for (std::size_t k = 0; k < nonsym_idx.size(); ++k) {
+            std::size_t idx = nonsym_idx[k];
+            ExprPtr d = collect_fresh_dummy(used_names, &counter);
+            used_names.insert(static_cast<const Symbol&>(*d).name());
+            dummies.push_back(d);
+            originals.push_back(syms[idx]);
+            sub_syms[idx] = d;
+        }
+        ExprPtr sub_expr = collect_subs_multi(expr_in, originals, dummies);
+        CollectRun rv = collect_run(sub_expr, sub_syms, opts, evaluate);
+        if (evaluate) {
+            rv.value = collect_replace_exact(rv.value, dummies, originals);
+        } else {
+            for (std::size_t i = 0; i < rv.dict.size(); ++i) {
+                rv.dict[i].first = collect_replace_exact(
+                    rv.dict[i].first, dummies, originals);
+                rv.dict[i].second = collect_replace_exact(
+                    rv.dict[i].second, dummies, originals);
+            }
+            std::sort(rv.dict.begin(), rv.dict.end(),
+                      [](const CollectTerm& a, const CollectTerm& b) {
+                          return detail::sort_key_cmp(a.first, b.first) < 0;
+                      });
+        }
+        return rv;
+    }
+
+    // exact=None discovery of compound generators (before evaluation).
+    if (opts.exact == CollectExactNone) {
+        std::vector<ExprPtr> extra;
+        std::vector<ExprPtr> add_terms;
+        if (expr_in->is_Add()) {
+            add_terms = expr_in->args();
+        } else {
+            add_terms.push_back(expr_in);
+        }
+        for (std::size_t i = 0; i < add_terms.size(); ++i) {
+            const ExprPtr& term = add_terms[i];
+            if (!collect_has_any(term, syms) ||
+                collect_eq_in_vec(term, syms)) {
+                continue;
+            }
+            ExprPtr g;
+            if (!term->is_Mul()) {
+                g = term;
+            } else {
+                std::vector<ExprPtr> dep;
+                const std::vector<ExprPtr>& factors = term->args();
+                for (std::size_t k = 0; k < factors.size(); ++k) {
+                    if (collect_has_any(factors[k], syms)) {
+                        dep.push_back(factors[k]);
+                    }
+                }
+                if (dep.empty()) {
+                    g = term;
+                } else if (dep.size() == 1) {
+                    g = dep[0];
+                } else {
+                    g = Mul::from_canonical_args(dep);
+                }
+            }
+            if (!collect_eq_in_vec(g, syms) &&
+                !collect_eq_in_vec(g, extra)) {
+                extra.push_back(g);
+            }
+        }
+        bool simple = true;
+        for (std::size_t i = 0; i < extra.size(); ++i) {
+            if (!extra[i]->is_Pow() ||
+                !collect_eq_in_vec(extra[i]->args()[0], syms)) {
+                simple = false;
+                break;
+            }
+        }
+        std::sort(extra.begin(), extra.end(), OrderedLess());
+        for (std::size_t i = 0; i < extra.size(); ++i) {
+            if (!collect_eq_in_vec(extra[i], syms)) syms.push_back(extra[i]);
+        }
+        if (!simple) {
+            CollectOptions recursive = opts;
+            recursive.exact = CollectExactFalse;
+            return collect_run(expr_in, syms, recursive, evaluate);
+        }
+    }
+
+    ExprPtr expr = expr_in;
+    if (evaluate) {
+        if (expr->is_Add()) {
+            std::vector<ExprPtr> terms;
+            const std::vector<ExprPtr>& args = expr->args();
+            terms.reserve(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                terms.push_back(collect_run(args[i], syms, opts, true).value);
+            }
+            expr = make_add_or_zero(terms);
+        } else if (expr->is_Mul()) {
+            std::vector<ExprPtr> factors;
+            const std::vector<ExprPtr>& args = expr->args();
+            factors.reserve(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                factors.push_back(collect_run(args[i], syms, opts, true).value);
+            }
+            CollectRun out;
+            out.value = Mul::make(factors);
+            return out;
+        } else if (expr->is_Pow()) {
+            ExprPtr base = collect_run(expr->args()[0], syms, opts, true).value;
+            CollectRun out;
+            out.value = Pow::make(base, expr->args()[1]);
+            return out;
+        }
+    }
+
+    // syms = [expand_power_base(i, deep=False) for i in syms]
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        syms[i] = expand_power_base(syms[i], false, false);
+    }
+
+    // Order terms are not represented in the current core; the
+    // distribute_order_term switch is accepted for signature compatibility.
+    std::vector<ExprPtr> summa;
+    if (expr->is_Add()) {
+        const std::vector<ExprPtr>& args = expr->args();
+        summa.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            summa.push_back(expand_power_base(args[i], false, false));
+        }
+    } else {
+        summa.push_back(expand_power_base(expr, false, false));
+    }
+
+    std::vector<CollectEntry> collected;
+    ExprPtr disliked = zero();
+    for (std::size_t pi = 0; pi < summa.size(); ++pi) {
+        const ExprPtr& product = summa[pi];
+        std::vector<ExprPtr> args = commutative_factors(product);
+        std::sort(args.begin(), args.end(), OrderedLess());
+        std::vector<CollectParsedTerm> terms;
+        terms.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            terms.push_back(collect_parse_term(args[i]));
+        }
+        bool matched = false;
+        for (std::size_t si = 0; si < syms.size(); ++si) {
+            std::vector<CollectParsedTerm> remaining;
+            std::vector<CollectParsedTerm> elems;
+            if (!collect_parse_expression(terms, syms[si], opts.exact,
+                                          &remaining, &elems)) {
+                continue;
+            }
+            ExprPtr index = collect_parsed_expr(elems);
+            ExprPtr rest = collect_parsed_expr(remaining);
+            ExprPtr coeff = expand_power_base(rest, false, false);
+            index = expand_power_base(index, false, false);
+            bool inserted = false;
+            for (std::size_t ci = 0; ci < collected.size(); ++ci) {
+                if (eq(collected[ci].key, index)) {
+                    collected[ci].coeffs.push_back(coeff);
+                    inserted = true;
+                    break;
+                }
+            }
+            if (!inserted) {
+                CollectEntry entry;
+                entry.key = index;
+                entry.coeffs.push_back(coeff);
+                collected.push_back(entry);
+            }
+            matched = true;
+            break;
+        }
+        if (!matched) {
+            disliked = Add::make(std::vector<ExprPtr>{disliked, product});
+        }
+    }
+
+    // collected = {k: Add(*v) for k, v in collected.items()}
+    std::vector<ExprPtr> values;
+    values.reserve(collected.size());
+    for (std::size_t ci = 0; ci < collected.size(); ++ci) {
+        values.push_back(make_add_or_zero(collected[ci].coeffs));
+    }
+    if (!collect_is_zero(disliked)) {
+        bool found_one = false;
+        for (std::size_t ci = 0; ci < collected.size(); ++ci) {
+            if (eq(collected[ci].key, one())) {
+                values[ci] = disliked;
+                found_one = true;
+                break;
+            }
+        }
+        if (!found_one) {
+            CollectEntry entry;
+            entry.key = one();
+            collected.push_back(entry);
+            values.push_back(disliked);
+        }
+    }
+    if (opts.func) {
+        for (std::size_t ci = 0; ci < values.size(); ++ci) {
+            values[ci] = opts.func(values[ci]);
+        }
+    }
+
+    if (evaluate) {
+        std::vector<ExprPtr> out_terms;
+        out_terms.reserve(collected.size());
+        for (std::size_t ci = 0; ci < collected.size(); ++ci) {
+            out_terms.push_back(mul(collected[ci].key, values[ci]));
+        }
+        CollectRun out;
+        out.value = make_add_or_zero(out_terms);
+        return out;
+    }
+
+    CollectRun out;
+    out.dict.reserve(collected.size());
+    for (std::size_t ci = 0; ci < collected.size(); ++ci) {
+        out.dict.push_back(std::make_pair(collected[ci].key, values[ci]));
+    }
+    std::sort(out.dict.begin(), out.dict.end(),
+              [](const CollectTerm& a, const CollectTerm& b) {
+                  return detail::sort_key_cmp(a.first, b.first) < 0;
+              });
+    return out;
+}
+
+std::vector<ExprPtr> collect_norm_syms(const ExprPtr& sym) {
+    std::vector<ExprPtr> syms;
+    syms.push_back(sym);
+    return syms;
+}
+
+ExprPtr rcollect_impl(const ExprPtr& expr,
+                      const std::vector<ExprPtr>& syms) {
+    if (expr->is_Atom() || !collect_has_any(expr, syms)) {
+        return expr;
+    }
+    std::vector<ExprPtr> args = expr->args();
+    std::vector<ExprPtr> new_args;
+    new_args.reserve(args.size());
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        new_args.push_back(rcollect_impl(args[i], syms));
+    }
+    ExprPtr rebuilt = collect_rebuild_node(expr, new_args);
+    if (rebuilt->is_Add()) {
+        CollectOptions opts;
+        return collect_run(rebuilt, syms, opts, true).value;
+    }
+    return rebuilt;
+}
+
+}  // namespace
+
+ExprPtr collect(const ExprPtr& expr, const ExprPtr& sym,
+                const CollectOptions& options) {
+    return collect(expr, collect_norm_syms(sym), options);
+}
+
+ExprPtr collect(const ExprPtr& expr, const std::vector<ExprPtr>& syms,
+                const CollectOptions& options) {
+    return collect_run(expr, syms, options, true).value;
+}
+
+CollectDictionary collect_dict(const ExprPtr& expr, const ExprPtr& sym,
+                               const CollectOptions& options) {
+    return collect_dict(expr, collect_norm_syms(sym), options);
+}
+
+CollectDictionary collect_dict(const ExprPtr& expr,
+                               const std::vector<ExprPtr>& syms,
+                               const CollectOptions& options) {
+    return collect_run(expr, syms, options, false).dict;
+}
+
+ExprPtr rcollect(const ExprPtr& expr, const ExprPtr& sym) {
+    return rcollect(expr, collect_norm_syms(sym));
+}
+
+ExprPtr rcollect(const ExprPtr& expr, const std::vector<ExprPtr>& syms) {
+    return rcollect_impl(expr, syms);
 }
 
 }  // namespace symcpp

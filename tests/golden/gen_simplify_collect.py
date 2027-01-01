@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Generate golden TSV for the symcpp collect/rcollect slice.
+
+Run from the symcpp directory with PYTHONDONTWRITEBYTECODE=1 and the frozen
+SymPy checkout on PYTHONPATH.
+"""
+import os
+
+from sympy import E, I, Symbol, exp, factorial, log, sqrt, sympify, srepr
+from sympy.simplify.radsimp import collect, rcollect
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOCALS = {
+    "x": Symbol("x"),
+    "y": Symbol("y"),
+    "z": Symbol("z"),
+    "a": Symbol("a"),
+    "b": Symbol("b"),
+    "c": Symbol("c"),
+    "d": Symbol("d"),
+    "E": E,
+    "I": I,
+    "exp": exp,
+    "log": log,
+    "sqrt": sqrt,
+    "factorial": factorial,
+}
+
+# (input, syms-list) evaluated for collect exact=False / True / None.
+COLLECT_CASES = [
+    ("a*x**2 + b*x**2 + a*x - b*x + c", ["x"]),
+    ("a*x**2 + b*x**2 + c*x", ["x"]),
+    ("a*x*y + b*x*y + c*x", ["x"]),
+    ("a*x*y + b*x*y + c*x", ["y"]),
+    ("a*x*y + b*x*y + c*x", ["x", "y"]),
+    ("a*x*y + b*x*y + c*x", ["y", "x"]),
+    ("x**2 + y*x**2 + x*y + y + a*y", ["x", "y"]),
+    ("a*x**3 + b*x**2 + c*x + d", ["x"]),
+    ("a*x**2 + b*x + c", ["y"]),
+    ("a*x**7 + b*x**7", ["x"]),
+    ("a*x**7 + b*x**7", ["x**7"]),
+    ("a*x**2 + b*x**2 + c*x", ["x**2"]),
+    ("a*x**2 + b*x**2 + c*x", ["x"]),
+    ("(x + 1)**2 + a*(x + 1)", ["x"]),
+    ("x*(x + 1) + a*(x + 1)", ["x + 1"]),
+    ("a*(x + y) + b*(x + y)", ["x + y"]),
+    ("a*x + b*x + c", ["-x"]),
+    ("a*x - b*x", ["-x"]),
+    ("a*x**2*y + b*x*y + c*x**2 + d*x", ["x"]),
+    ("a*x**2*y + b*x*y + c*x**2 + d*x", ["y"]),
+    ("a*x**2*y + b*x*y + c*x**2 + d*x", ["x", "y"]),
+    ("a*x**2*y**2 + b*x*y + c*x**2", ["x*y"]),
+    ("a*(x*y)**2 + b*x*y", ["x*y"]),
+    ("a*x**(2*y) + b*x**(2*y)", ["x"]),
+    ("a*x**(2*y) + b*x**(2*y)", ["x**y"]),
+    ("a*x**y + b*x**y", ["x"]),
+    ("a*x**y + b*x**y", ["x**y"]),
+    ("a*x**(y + 1) + b*x**(y + 1)", ["x"]),
+    ("a*x**(y + 1) + b*x**(y + 1)", ["x**y"]),
+    ("a*log(x) + b*log(x)", ["log(x)"]),
+    ("a*x*log(x) + b*x*log(x)", ["x*log(x)"]),
+    ("a*x*log(x) + b*x*log(x)", ["x"]),
+    ("a*exp(2*x) + b*exp(2*x)", ["exp(x)"]),
+    ("a*exp(2*x) + b*exp(2*x)", ["x"]),
+    ("a*exp(x) + b*exp(x) + c*x", ["exp(x)"]),
+    ("a*sqrt(2) + b*sqrt(2)", ["sqrt(2)"]),
+    ("a*sqrt(x) + b*sqrt(x)", ["sqrt(x)"]),
+    ("a*x**2 + b*x**2 + c*x", ["x", "x**2"]),
+    ("a*x**2 + b*x**2 + c*x", ["y", "x"]),
+    ("2*x + 3*x + 4*y", ["x"]),
+    ("x/2 + x/3 + y", ["x"]),
+    ("a*x/2 + b*x/2 + c*x/3", ["x"]),
+    ("a*(x + 1)*y + b*(x + 1)*y", ["y"]),
+    ("(a*x + b*x)*(y + 1)", ["x"]),
+    ("a*x + b*x + c*y + d*y", ["x", "y"]),
+    ("a*x**2 + b*x*y + c*y**2", ["x"]),
+    ("a*x**2 + b*x*y + c*y**2", ["y"]),
+    ("a*x*y + b*x*y + c*x*z + d*x*z", ["x*y"]),
+    ("a*factorial(x) + b*factorial(x)", ["factorial(x)"]),
+    ("a*x + b*x + factorial(x + 1)", ["x"]),
+    ("a*x*y + b*x*y + c*x + d*x", ["x*y"]),
+    ("a*x*y + b*x*y + c*x + d*x", ["x"]),
+]
+
+# rcollect cases.
+RCOLLECT_CASES = [
+    ("(x**2*y + x*y + x + y)/(x + y)", ["y"]),
+    ("(x**2*y + x*y + x + y)/(x + y)", ["x"]),
+    ("(x*y + x + y)/(y + 1)", ["y"]),
+    ("exp(x*y + x)", ["y"]),
+    ("log(x*y + x)", ["y"]),
+    ("(x + y)*(x*y + y)", ["y"]),
+    ("a*(x*y + x) + b*x", ["y"]),
+    ("(x*y + x)/(y + 1) + x*y", ["y"]),
+    ("factorial(x*y + x)", ["y"]),
+]
+
+# exact=None-oriented cases.
+NONE_CASES = [
+    ("x*exp(x) + 3*x + (y + 2)*exp(x)", ["x"]),
+    ("a*x*y + x*y + b*x + x", ["x", "y"]),
+    ("a*x**2 + b*x**2 + c", ["x"]),
+    ("a*x**2 + b*x**2 + c*x", ["x"]),
+    ("a*x*y + b*x*y + c*x", ["x"]),
+    ("a*(x + 1) + b*(x + 1)", ["x"]),
+    ("a*x*log(x) + b*x*log(x)", ["x"]),
+    ("a*exp(2*x) + b*exp(2*x)", ["x"]),
+]
+
+
+def parse_syms(text):
+    if not text:
+        return []
+    return [sympify(s, locals=LOCALS) for s in text.split(";")]
+
+
+def main():
+    path = os.path.join(HERE, "golden_simplify_collect.tsv")
+    rows = []
+    for expr_s, syms_s in COLLECT_CASES:
+        e = sympify(expr_s, locals=LOCALS)
+        syms = parse_syms(syms_s[0] if len(syms_s) == 1 else None) if False else None
+        # COLLECT_CASES entries store a list; convert through ';' format.
+        sym_text = ";".join(syms_s)
+        sym_exprs = parse_syms(sym_text)
+        sym_arg = sym_exprs[0] if len(sym_exprs) == 1 else sym_exprs
+        for op, exact in (
+            ("collect", False),
+            ("collect_exact", True),
+            ("collect_none", None),
+        ):
+            r = collect(e, sym_arg, exact=exact)
+            rows.append((op, expr_s, sym_text, str(r), srepr(r)))
+    for expr_s, syms_s in RCOLLECT_CASES:
+        e = sympify(expr_s, locals=LOCALS)
+        sym_text = ";".join(syms_s)
+        sym_exprs = parse_syms(sym_text)
+        r = rcollect(e, *sym_exprs)
+        rows.append(("rcollect", expr_s, sym_text, str(r), srepr(r)))
+    # Keep deterministic order in the file.
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write("# Generated by tests/golden/gen_simplify_collect.py from frozen SymPy\n")
+        out.write("# columns: op<TAB>input<TAB>syms<TAB>str<TAB>srepr\n")
+        for op, inp, sym_text, want_str, want_repr in rows:
+            out.write("%s\t%s\t%s\t%s\t%s\n" % (op, inp, sym_text, want_str, want_repr))
+    print("wrote", path, len(rows), "rows")
+
+
+if __name__ == "__main__":
+    main()

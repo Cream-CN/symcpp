@@ -45,7 +45,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -677,7 +677,7 @@
         系数乘正整数的平方根（与 `rad_rationalize` 上游文档域一致），非 Add、
         无根式项或符号根式（如 `sqrt(x)`）抛 `BaseCoreError`；`rad_rationalize`
         对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
-        检查处抛 `BaseCoreError`；`radsimp`、`collect`、`collect_const`、
+        检查处抛 `BaseCoreError`；`radsimp`、`collect_const`、
         `collect_abs`、`gcd_terms`、`Factors`、`sqrtdenest` 尚未移植。
     - 第三切片 `fraction_expand` / `numer_expand` / `denom_expand`（含
       `expand_fraction`/`expand_numer`/`expand_denom` 模块别名）：
@@ -698,6 +698,46 @@
         由包裹器覆盖为 `True`）；上游 `radsimp(...)` 主函数仍因依赖未移植的
         `collect`/`Factors` 等保持未移植。解析器未登记这些调用名，当前经 C++
         API 调用。
+    - 第四切片 `collect` / `rcollect`（`sympy/simplify/radsimp.py`）：
+      - `collect(expr, sym, options)` 与 `collect(expr, syms, options)` 实现
+        上游 `collect()` 的主流程：按 `ExpandOptions` 风格的
+        `CollectOptions`（`exact` 三态枚举 `CollectExactFalse` /
+        `CollectExactTrue` / `CollectExactNone`、`func` 回调、
+        `distribute_order_term` 兼容字段）收集幂、乘积、`exp`/`log` 及一般
+        子表达式模式；`exact=False` 允许指数近似匹配，`exact=True` 要求精确
+        整数/有理指数，`exact=None` 额外从项中发现复合生成元并按需回退到
+        `exact=False`。`collect_dict()` 提供 `evaluate=False` 的字典视图，
+        返回按 `default_sort_key` 排序的 `(key, value)` 向量（与上游 Python
+        dict 的键值语义一致，顺序固定）。
+      - 非 `Symbol`/`-Symbol` 模式按上游 `Dummy` 替换语义实现：以内部唯一
+        占位符号同时替换所有复合模式（`x*y`、`x*log(x)`、`x**y`、`exp(x)`、
+        `a*x + b*x` 等），递归调用收集后再 `xreplace` 还原；指数替换复刻
+        `Pow._eval_subs` 的整数幂比例拆分（`x**(y+1).subs(x**y, D) ->
+        D*x`、`x**(2*y) -> D**2`、`exp(2*x) -> D**2`），乘法模式按因子集合
+        替换并把独立因子留在剩余系数中。`func` 按上游递归位置的规则应用到
+        每个结果桶（包括未匹配桶）。
+      - `rcollect(expr, sym/syms)` 按上游递归：若表达式不含目标模式直接返回；
+        重建 Add/Mul/Pow/exp/log 与 factorial/subfactorial/factorial2/rf/ff/
+        binomial 子节点后，在 Add 节点调用默认 `collect`。
+      - 边界：当前核心没有 `Wild`、`Derivative`、`Order`、`Dummy` 节点；
+        因此通配符匹配、导数阶数与 `distribute_order_term`/`getO/removeO` 的
+        Order 项处理未启用（`distribute_order_term` 仅保留签名语义，Order 项
+        不进入表达式核心）；`Pow._eval_subs` 的分数幂合并分支需要
+        `positive`/`real` 假设，仅在整数比例时替换，带假设底数的分数幂
+        边界留待假设切片；乘法模式的替换按当前规范因子做集合匹配，不支持
+        上游 `Mul._eval_subs` 对非整数幂的 `breakup` 分解；`rcollect` 对
+        集合/布尔等非算术节点保持原样不遍历参数。解析器尚未登记
+        `collect`/`rcollect` 调用语法，当前经 C++ API 调用。
+      - 测试：`tests/golden/gen_simplify_collect.py` 生成
+        `tests/golden/golden_simplify_collect.tsv`（52 个表达式 ×
+        `collect`/`collect_exact`/`collect_none` 共 156 条，加上 9 条
+        `rcollect`，总计 165 条 `str`/`srepr`）；
+        `tests/golden/simplify_collect_runner.cpp` 回放，
+        `tests/simplify/simplify_collect_api_test.cpp` 覆盖 24 条
+        API/字典渲染/回调/纯净性检查。VM（Ubuntu 22.04，GCC 11.4，Ninja
+        Debug）下 golden 165/165、API 24/24 通过；额外随机差分（seed
+        20270105，规范化输入 796 条 `collect`/`rcollect` 对照）796/796
+        通过；完整 CTest 44/44 通过。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
     （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
@@ -759,13 +799,13 @@
       分配、`exp(I)**(1/3)`、嵌套 `Pow(I)` 等解析/求值规则上的已知差异，
       不涉及 signsimp 变换本身。
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
-    `sqrtdenest`、`collect`、`posify`、`nsimplify`、`nc_simplify`、
+    `sqrtdenest`、`posify`、`nsimplify`、`nc_simplify`、
     `combsimp`、`gammasimp`、`cse_main`、`fu`；解析器尚未登记
     `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`fraction_expand`/
     `numer_expand`/`denom_expand`/`expand_fraction`/`expand_numer`/
-    `expand_denom`/`collect_sqrt`/`split_surds`/`rad_rationalize`/
-    `logcombine`/`inversecombine`/`signsimp` 函数调用语法，当前经 C++ API
-    调用。
+    `expand_denom`/`collect`/`rcollect`/`collect_sqrt`/`split_surds`/
+    `rad_rationalize`/`logcombine`/`inversecombine`/`signsimp` 函数调用语法，
+    当前经 C++ API 调用。
   - 测试与验证：
     - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
       （98 个表达式 × 15 种标量操作，共 1470 条 `str`/`srepr`）与
@@ -797,6 +837,13 @@
       Debug）下该切片 golden 294/294、API 23/23 通过；完整 CTest 42/42
       通过（含既有 simplify/radsimp/logcombine/signsimp/expand golden 与
       核心回归）。
+    - `tests/golden/gen_simplify_collect.py` 生成
+      `tests/golden/golden_simplify_collect.tsv`（165 条 `collect`/
+      `collect_exact`/`collect_none`/`rcollect` 的 `str`/`srepr`）；
+      `tests/golden/simplify_collect_runner.cpp` 回放，
+      `tests/simplify/simplify_collect_api_test.cpp` 覆盖 24 条
+      API/字典/回调/纯净性检查；VM 随机差分（seed 20270105，796 条）全部
+      通过，完整 CTest 44/44 通过。
     - 本地 Windows MinGW Debug（历史回归）：simplify golden 1470/1470 +
       196/196、simplify_api 42/42、simplify_radsimp golden 153/153、
       simplify_radsimp_api 31/31 通过；同构建下选定回归测试 7/7 通过（核心
@@ -869,6 +916,7 @@ python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sq
 python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcombine.tsv 与 golden_simplify_inversecombine.tsv（logcombine 切片）
 python tests/golden/gen_signsimp.py  # 生成 golden_signsimp.tsv（signsimp 切片）
 python tests/golden/gen_simplify_fraction_expand.py  # 生成 golden_simplify_fraction_expand.tsv（fraction_expand/numer_expand/denom_expand 切片）
+python tests/golden/gen_simplify_collect.py  # 生成 golden_simplify_collect.tsv（collect/rcollect 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

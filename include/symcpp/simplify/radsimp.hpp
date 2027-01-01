@@ -16,6 +16,7 @@
 #define SYMCPP_SIMPLIFY_RADSIMP_HPP
 
 #include <cstddef>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -57,6 +58,47 @@ ExprPtr expand_numer(const ExprPtr& expr,
                      const ExpandOptions& hints = ExpandOptions());
 ExprPtr expand_denom(const ExprPtr& expr,
                      const ExpandOptions& hints = ExpandOptions());
+
+// collect() / rcollect() from sympy.simplify.radsimp.
+// `exact` mirrors the upstream tri-state: False collects non-exact
+// exponents, True requires exact rational exponents, None additionally
+// discovers compound generators from the terms (the C++ enum replaces
+// Python's None/False/True keyword).  `func`, when set, is applied to each
+// collected coefficient.
+enum CollectExact {
+    CollectExactFalse = 0,
+    CollectExactTrue = 1,
+    CollectExactNone = 2
+};
+
+struct CollectOptions {
+    CollectExact exact;
+    bool distribute_order_term;
+    std::function<ExprPtr(const ExprPtr&)> func;
+
+    CollectOptions();
+};
+
+ExprPtr collect(const ExprPtr& expr, const ExprPtr& sym,
+                const CollectOptions& options = CollectOptions());
+ExprPtr collect(const ExprPtr& expr, const std::vector<ExprPtr>& syms,
+                const CollectOptions& options = CollectOptions());
+
+// evaluate=False dictionary form.  The upstream Python dict preserves
+// insertion order; the C++ vector is sorted by default_sort_key so callers
+// and golden comparisons get a deterministic order.
+typedef std::pair<ExprPtr, ExprPtr> CollectTerm;
+typedef std::vector<CollectTerm> CollectDictionary;
+CollectDictionary collect_dict(const ExprPtr& expr, const ExprPtr& sym,
+                               const CollectOptions& options = CollectOptions());
+CollectDictionary collect_dict(const ExprPtr& expr,
+                               const std::vector<ExprPtr>& syms,
+                               const CollectOptions& options = CollectOptions());
+
+// rcollect(expr, *vars): recursively collect sums through Add/Mul/Pow/exp/log
+// and the factorial/binomial node family, then apply collect() at Add nodes.
+ExprPtr rcollect(const ExprPtr& expr, const ExprPtr& sym);
+ExprPtr rcollect(const ExprPtr& expr, const std::vector<ExprPtr>& syms);
 
 // collect_sqrt(expr, evaluate=True): collect terms sharing a numeric square
 // root (or I), mirroring sympy.simplify.radsimp.collect_sqrt.
