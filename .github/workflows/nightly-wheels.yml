@@ -9,10 +9,8 @@
 # ------------------------------------------------------------------ #
 
 name: nightly-wheel-upload
-on:
-  push:
-    branches:
-      - master
+# Upstream SymPy CI kept for reference only; the C++ fork uses symcpp-build.yml.
+on: workflow_dispatch
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

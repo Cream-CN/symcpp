@@ -1,10 +1,7 @@
 name: zizmor
 
-on:
-  push:
-    branches:
-      - master
-  pull_request:
+# Upstream SymPy CI kept for reference only; the C++ fork uses symcpp-build.yml.
+on: workflow_dispatch
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
