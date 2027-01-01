@@ -84,7 +84,18 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
             terms.push_back(it->first);
         } else {
             ExprPtr c = detail::nv_to_expr(it->second);
-            terms.push_back(mul(std::vector<ExprPtr>{c, it->first}));
+            if (it->first->is_Add()) {
+                // sympy Add.flatten: elif s.is_Add:
+                //     newseq.append(Mul(c, s, evaluate=False))
+                // Keep the raw Mul so later Add rebuilds do not distribute
+                // a coefficient that was intentionally kept factored (e.g.
+                // collect_const's 2*(x + y) term).
+                std::vector<ExprPtr> raw{c, it->first};
+                std::sort(raw.begin(), raw.end(), detail::BasicCompareLess());
+                terms.push_back(Mul::from_canonical_args(raw));
+            } else {
+                terms.push_back(mul(std::vector<ExprPtr>{c, it->first}));
+            }
         }
     }
 

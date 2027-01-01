@@ -284,7 +284,25 @@ std::string print_mul(const ExprPtr& expr, int level) {
     if (c->is_Number() && detail::numval_is_negative_expr(c)) {
         sign = "-";
         ExprPtr negc = detail::numval_neg_expr(c);
-        e = mul(std::vector<ExprPtr>{negc, rest});
+        // Rebuild the positive-factor view without re-evaluating Mul: a
+        // numeric coefficient in front of a lone Add must stay unevaluated
+        // so that -2*(y + z) prints as such instead of -(2*y + 2*z).
+        std::vector<ExprPtr> raw;
+        if (!eq(negc, one())) raw.push_back(negc);
+        if (rest->is_Mul()) {
+            const std::vector<ExprPtr>& rest_args = rest->args();
+            raw.insert(raw.end(), rest_args.begin(), rest_args.end());
+        } else if (!eq(rest, one())) {
+            raw.push_back(rest);
+        }
+        if (raw.empty()) {
+            e = one();
+        } else if (raw.size() == 1) {
+            e = raw[0];
+        } else {
+            std::sort(raw.begin(), raw.end(), detail::BasicCompareLess());
+            e = Mul::from_canonical_args(raw);
+        }
     }
 
     std::vector<ExprPtr> args = as_ordered_factors(e);

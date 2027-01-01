@@ -1,13 +1,14 @@
 // SymC++ simplify/radsimp.cpp
 // Port of fraction(), numer(), denom(), fraction_expand(), numer_expand(),
-// denom_expand(), collect(), rcollect(), collect_sqrt(), split_surds() and
-// rad_rationalize() from sympy/simplify/radsimp.py
+// denom_expand(), collect(), rcollect(), collect_const(), collect_sqrt(),
+// split_surds() and rad_rationalize() from sympy/simplify/radsimp.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 #include "symcpp/simplify/radsimp.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -25,6 +26,7 @@
 #include "symcpp/core/symbol.hpp"
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
+#include "core/exprtools_factors.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
 
@@ -1314,7 +1316,156 @@ ExprPtr rcollect_impl(const ExprPtr& expr,
     return rebuilt;
 }
 
+std::vector<ExprPtr> cc_mul_args(const ExprPtr& e) {
+    if (e->is_Mul()) return e->args();
+    return std::vector<ExprPtr>{e};
+}
+
+std::vector<ExprPtr> cc_add_args(const ExprPtr& e) {
+    if (e->is_Add()) return e->args();
+    return std::vector<ExprPtr>{e};
+}
+
+ExprPtr cc_unevaluated_add(const std::vector<ExprPtr>& args) {
+    std::vector<ExprPtr> work(args.begin(), args.end());
+    std::vector<ExprPtr> nonnums;
+    ExprPtr co = zero();
+    for (std::size_t i = 0; i < work.size(); ++i) {
+        const ExprPtr& a = work[i];
+        if (a->is_Add()) {
+            work.insert(work.end(), a->args().begin(), a->args().end());
+        } else if (a->is_Number()) {
+            co = add(co, a);
+        } else {
+            nonnums.push_back(a);
+        }
+    }
+    std::sort(nonnums.begin(), nonnums.end(), detail::BasicCompareLess());
+    std::vector<ExprPtr> out;
+    if (!eq(co, zero())) out.push_back(co);
+    out.insert(out.end(), nonnums.begin(), nonnums.end());
+    if (out.empty()) return zero();
+    if (out.size() == 1) return out[0];
+    return Add::from_canonical_args(out);
+}
+
+ExprPtr cc_collect_const_impl(const ExprPtr& expr_in, std::vector<ExprPtr> vars,
+                              bool recurse, bool numbers) {
+    if (!expr_in->is_Add()) return expr_in;
+    ExprPtr expr = expr_in;
+
+    if (vars.empty()) {
+        recurse = true;
+        std::set<ExprPtr, detail::BasicCompareLess> seen;
+        for (const ExprPtr& a : expr->args()) {
+            std::vector<ExprPtr> factors = cc_mul_args(a);
+            for (const ExprPtr& m : factors) {
+                if (expr_is_number(*m)) seen.insert(m);
+            }
+        }
+        vars.assign(seen.begin(), seen.end());
+    } else if (recurse) {
+        // Explicit vars never recurse in upstream.
+        recurse = false;
+    }
+    if (!numbers) {
+        std::vector<ExprPtr> filtered;
+        for (const ExprPtr& v : vars) {
+            if (!v->is_Number()) filtered.push_back(v);
+        }
+        vars.swap(filtered);
+    }
+    // ordered(vars): node count, then default_sort_key, deduplicated.
+    std::sort(vars.begin(), vars.end(), OrderedLess());
+    std::vector<ExprPtr> unique_vars;
+    for (const ExprPtr& v : vars) {
+        if (unique_vars.empty() || !eq(unique_vars.back(), v)) {
+            unique_vars.push_back(v);
+        }
+    }
+    vars.swap(unique_vars);
+
+    for (std::size_t vi = 0; vi < vars.size(); ++vi) {
+        const ExprPtr v = vars[vi];
+        detail::Factors Fv(v);
+        std::map<ExprPtr, std::vector<ExprPtr>, OrderedLess> terms;
+        for (const ExprPtr& m : cc_add_args(expr)) {
+            detail::Factors f(m);
+            std::pair<detail::Factors, detail::Factors> qr = f.div(Fv);
+            if (qr.second.is_one()) {
+                bool bad = false;
+                for (std::map<ExprPtr, ExprPtr, detail::BasicCompareLess>::
+                         const_iterator it = qr.first.factors().begin();
+                     it != qr.first.factors().end(); ++it) {
+                    std::map<ExprPtr, ExprPtr, detail::BasicCompareLess>::
+                        const_iterator was = f.factors().find(it->first);
+                    if (was != f.factors().end() && was->second->is_Integer() &&
+                        !it->second->is_Integer()) {
+                        bad = true;
+                        break;
+                    }
+                }
+                if (!bad) {
+                    terms[v].push_back(qr.first.as_expr());
+                    continue;
+                }
+            }
+            terms[one()].push_back(m);
+        }
+
+        std::vector<ExprPtr> args;
+        bool hit = false;
+        bool uneval = false;
+        for (std::map<ExprPtr, std::vector<ExprPtr>, OrderedLess>::iterator it =
+                 terms.begin();
+             it != terms.end(); ++it) {
+            const ExprPtr k = it->first;
+            std::vector<ExprPtr> vv = it->second;
+            if (eq(k, one())) {
+                args.insert(args.end(), vv.begin(), vv.end());
+                continue;
+            }
+            ExprPtr val;
+            if (vv.size() > 1) {
+                val = Add::make(vv);
+                hit = true;
+                if (recurse && !eq(val, expr)) vars.push_back(val);
+            } else if (!vv.empty()) {
+                val = vv[0];
+            } else {
+                continue;
+            }
+            if (numbers && k->is_Number() && val->is_Add()) {
+                args.push_back(detail::factors_keep_coeff(k, val, true, true));
+                uneval = true;
+            } else {
+                args.push_back(mul(k, val));
+            }
+        }
+        if (hit) {
+            expr = uneval ? cc_unevaluated_add(args) : Add::make(args);
+            if (!expr->is_Add()) break;
+        }
+    }
+    return expr;
+}
+
 }  // namespace
+
+ExprPtr collect_const(const ExprPtr& expr) {
+    return cc_collect_const_impl(expr, std::vector<ExprPtr>(), true, true);
+}
+
+ExprPtr collect_const(const ExprPtr& expr, const ExprPtr& var, bool numbers) {
+    std::vector<ExprPtr> vars;
+    vars.push_back(var);
+    return cc_collect_const_impl(expr, vars, false, numbers);
+}
+
+ExprPtr collect_const(const ExprPtr& expr, const std::vector<ExprPtr>& vars,
+                      bool numbers) {
+    return cc_collect_const_impl(expr, vars, false, numbers);
+}
 
 ExprPtr collect(const ExprPtr& expr, const ExprPtr& sym,
                 const CollectOptions& options) {

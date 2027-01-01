@@ -68,15 +68,20 @@ int class_rank(const Basic& b) {
         case NodeKind_Pow: return 30;            // Pow
         case NodeKind_Mul: return 31;            // Mul
         case NodeKind_Add: return 32;            // Add
-        case NodeKind_Exp: return 33;            // exp
-        case NodeKind_Log: return 34;            // log
+        // Note: SymPy's ordering_of_classes contains 'Exp'/'Log' (capitalized),
+        // while the actual classes are lowercase `exp`/`log`; they are absent
+        // from the table and therefore belong to the unknown-class bucket,
+        // where Basic.compare orders them by class name.  This puts
+        // factorial/binomial before exp < log.
         case NodeKind_RisingFactorial: return 35;  // RisingFactorial
         case NodeKind_FallingFactorial: return 36; // FallingFactorial
         case NodeKind_Factorial: return 37;        // factorial
         case NodeKind_Binomial: return 38;         // binomial
-        // Classes absent from ordering_of_classes: ComplexInfinity,
-        // factorial2, subfactorial and the Boolean classes.  Rank 39 is the
-        // "unknown class" bucket, ties are broken by type name.
+        // Classes absent from ordering_of_classes: ComplexInfinity, exp,
+        // log, factorial2, subfactorial and the Boolean classes.  Rank 39 is
+        // the "unknown class" bucket, ties are broken by type name.
+        case NodeKind_Exp:
+        case NodeKind_Log:
         case NodeKind_ComplexInfinity:
         case NodeKind_Factorial2:
         case NodeKind_Subfactorial:

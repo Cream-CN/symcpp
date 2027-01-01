@@ -26,6 +26,7 @@ set(SYMCPP_SOURCES
     src/core/power.cpp
     src/core/evalf.cpp
     src/core/expand.cpp
+    src/core/exprtools_factors.cpp
     src/core/assumptions.cpp
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
@@ -325,6 +326,19 @@ if(SYMCPP_BUILD_TESTS)
     target_link_libraries(symcpp_simplify_clear_coefficients_api_test PRIVATE symcpp)
     add_test(NAME simplify_clear_coefficients_api
         COMMAND symcpp_simplify_clear_coefficients_api_test)
+
+    add_executable(symcpp_simplify_collect_const_runner
+        tests/golden/simplify_collect_const_runner.cpp)
+    target_link_libraries(symcpp_simplify_collect_const_runner PRIVATE symcpp)
+    add_test(NAME simplify_collect_const_golden
+        COMMAND symcpp_simplify_collect_const_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_collect_const.tsv")
+
+    add_executable(symcpp_simplify_collect_const_api_test
+        tests/simplify/simplify_collect_const_api_test.cpp)
+    target_link_libraries(symcpp_simplify_collect_const_api_test PRIVATE symcpp)
+    add_test(NAME simplify_collect_const_api
+        COMMAND symcpp_simplify_collect_const_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)

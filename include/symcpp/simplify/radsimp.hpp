@@ -10,8 +10,9 @@
 // collect_sqrt_unevaluated(expr), split_surds(expr) and
 // rad_rationalize(num, den).  Third slice: fraction_expand, numer_expand and
 // denom_expand (plus their expand_* aliases), thin wrappers around the core
-// expand() hints.  radsimp() itself depends on simplification passes not
-// ported yet and is intentionally not declared here.
+// expand() hints.  Fourth slice: collect_const(expr, *vars, Numbers=True).
+// radsimp() itself depends on simplification passes not ported yet and is
+// intentionally not declared here.
 #ifndef SYMCPP_SIMPLIFY_RADSIMP_HPP
 #define SYMCPP_SIMPLIFY_RADSIMP_HPP
 
@@ -99,6 +100,18 @@ CollectDictionary collect_dict(const ExprPtr& expr,
 // and the factorial/binomial node family, then apply collect() at Add nodes.
 ExprPtr rcollect(const ExprPtr& expr, const ExprPtr& sym);
 ExprPtr rcollect(const ExprPtr& expr, const std::vector<ExprPtr>& syms);
+
+// collect_const(expr, *vars, Numbers=True): non-greedy collection of terms
+// sharing factors in an Add expression.  With no explicit vars, numeric
+// factors (including rational radicals) are discovered recursively from the
+// terms; passing `numbers=false` drops Number targets.  Non-Add inputs are
+// returned unchanged.
+ExprPtr collect_const(const ExprPtr& expr);
+ExprPtr collect_const(const ExprPtr& expr, const ExprPtr& var,
+                      bool numbers = true);
+ExprPtr collect_const(const ExprPtr& expr,
+                      const std::vector<ExprPtr>& vars,
+                      bool numbers = true);
 
 // collect_sqrt(expr, evaluate=True): collect terms sharing a numeric square
 // root (or I), mirroring sympy.simplify.radsimp.collect_sqrt.
