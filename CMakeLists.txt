@@ -59,6 +59,7 @@ set(SYMCPP_SOURCES
     src/simplify/radsimp.cpp
     src/simplify/simplify.cpp
     src/matrices/matrices.cpp
+    src/solvers/solvers.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -420,6 +421,19 @@ if(SYMCPP_BUILD_TESTS)
     target_link_libraries(symcpp_matrices_eigen_api_test PRIVATE symcpp)
     add_test(NAME matrices_eigen_api
         COMMAND symcpp_matrices_eigen_api_test)
+
+    add_executable(symcpp_solvers_equations_runner
+        tests/golden/solvers_equations_runner.cpp)
+    target_link_libraries(symcpp_solvers_equations_runner PRIVATE symcpp)
+    add_test(NAME solvers_equations_golden
+        COMMAND symcpp_solvers_equations_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_equations.tsv")
+
+    add_executable(symcpp_solvers_equations_api_test
+        tests/solvers/solvers_equations_api_test.cpp)
+    target_link_libraries(symcpp_solvers_equations_api_test PRIVATE symcpp)
+    add_test(NAME solvers_equations_api
+        COMMAND symcpp_solvers_equations_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
