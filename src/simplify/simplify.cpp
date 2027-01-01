@@ -1,5 +1,5 @@
 // SymC++ simplify/simplify.cpp
-// Port of logcombine() and inversecombine() from sympy/simplify/simplify.py
+// Port of logcombine(), inversecombine() and signsimp() from sympy/simplify/simplify.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
 // Slice boundaries (recorded in docs/symcpp-mapping.md):
@@ -17,6 +17,10 @@
 //  * _bottom_up rebuilds Add/Mul/Pow/exp/log nodes; other function-like nodes
 //    are kept as-is (their arguments are not traversed), matching the slice
 //    boundary used by powsimp deep=True.
+//  * signsimp implements default evaluate=True; evaluate=False needs an
+//    unevaluated Mul(-1, Add) marker that is not part of the public core.
+//    Mul/Pow sign choices use could_extract_minus_sign() over Number/Add/Mul;
+//    traversal rebuilds Add/Mul/Pow/exp/log and the factorial/binomial family.
 #include "symcpp/simplify/simplify.hpp"
 
 #include <algorithm>
@@ -29,6 +33,7 @@
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/simplify/radsimp.hpp"
 #include "core/internal.hpp"
@@ -406,6 +411,114 @@ ExprPtr inversecombine_node(const ExprPtr& rv, bool) {
     return result;
 }
 
+bool could_extract_minus_sign(const ExprPtr& e);
+
+// sympy.core.expr.Expr.could_extract_minus_sign for the ported node kinds
+// (Number, Mul, Add; all other expressions default to False).
+bool could_extract_minus_sign(const ExprPtr& e) {
+    if (e->is_Add()) {
+        const std::vector<ExprPtr>& args = e->args();
+        std::size_t negative_args = 0;
+        for (const ExprPtr& a : args) {
+            if (could_extract_minus_sign(a)) ++negative_args;
+        }
+        std::size_t positive_args = args.size() - negative_args;
+        if (positive_args > negative_args) return false;
+        if (positive_args < negative_args) return true;
+        if (args.size() == 2) {
+            const ExprPtr& a = args[0];
+            const ExprPtr& b = args[1];
+            bool a_num = expr_is_number(*a);
+            bool b_num = expr_is_number(*b);
+            if (a_num != b_num) {
+                return could_extract_minus_sign(a_num ? b : a);
+            }
+        }
+        return detail::sort_key_cmp(e, negate_expr(e)) < 0;
+    }
+    if (e->is_Mul()) {
+        ExprPtr neg = negate_expr(e);
+        if (eq(e, neg)) return false;  // e.g. zoo*x == -zoo*x
+        if (e->args().empty()) return false;
+        const ExprPtr& c = e->args()[0];
+        return c->is_Number() &&
+               ask(c, "extended_negative") == Tri_True;
+    }
+    if (e->is_Number()) {
+        return ask(e, "extended_negative") == Tri_True;
+    }
+    return false;
+}
+
+// Default-evaluate signsimp: rewrite Add factors of Mul and Add bases of
+// integer/rational Pow through their canonical sign choice, recursively.
+ExprPtr signsimp_node(const ExprPtr& e) {
+    if (e->is_Atom()) return e;
+    if (e->is_Add()) {
+        std::vector<ExprPtr> args;
+        args.reserve(e->args().size());
+        for (const ExprPtr& a : e->args()) {
+            args.push_back(signsimp_node(a));
+        }
+        return Add::make(args);
+    }
+    if (e->is_Mul()) {
+        std::vector<ExprPtr> factors;
+        factors.reserve(e->args().size() + 1);
+        bool flip = false;
+        for (const ExprPtr& a : e->args()) {
+            ExprPtr f = signsimp_node(a);
+            if (f->is_Add() && could_extract_minus_sign(f)) {
+                f = negate_expr(f);
+                flip = !flip;
+            }
+            factors.push_back(f);
+        }
+        if (flip) factors.push_back(negative_one());
+        return Mul::make(factors);
+    }
+    if (e->is_Pow()) {
+        ExprPtr b = signsimp_node(e->args()[0]);
+        ExprPtr ex = signsimp_node(e->args()[1]);
+        if (b->is_Add() && could_extract_minus_sign(b) &&
+            (ex->is_Integer() || ex->is_Rational())) {
+            ExprPtr nb = negate_expr(b);
+            // Unevaluated Mul(-1, nb) marker (canonical args order), letting
+            // Pow dispatch extract the sign exactly as upstream's
+            // Mul._from_args([-1, -a]) marker does.
+            ExprPtr marker = Mul::from_canonical_args(
+                std::vector<ExprPtr>{negative_one(), nb});
+            return pow(marker, ex);
+        }
+        return pow(b, ex);
+    }
+    if (e->is_Exp()) {
+        return exp::make(signsimp_node(e->args()[0]));
+    }
+    if (e->is_Log()) {
+        return log::make(signsimp_node(e->args()[0]));
+    }
+    switch (e->kind()) {
+        case NodeKind_Factorial:
+            return factorial::make(signsimp_node(e->args()[0]));
+        case NodeKind_Subfactorial:
+            return subfactorial::make(signsimp_node(e->args()[0]));
+        case NodeKind_Factorial2:
+            return factorial2::make(signsimp_node(e->args()[0]));
+        case NodeKind_RisingFactorial:
+            return RisingFactorial::make(signsimp_node(e->args()[0]),
+                                         signsimp_node(e->args()[1]));
+        case NodeKind_FallingFactorial:
+            return FallingFactorial::make(signsimp_node(e->args()[0]),
+                                          signsimp_node(e->args()[1]));
+        case NodeKind_Binomial:
+            return binomial::make(signsimp_node(e->args()[0]),
+                                  signsimp_node(e->args()[1]));
+        default:
+            return e;
+    }
+}
+
 typedef ExprPtr (*NodeTransform)(const ExprPtr&, bool);
 
 // Recursive post-order rebuild matching sympy's bottom_up().
@@ -447,6 +560,11 @@ ExprPtr logcombine(const ExprPtr& expr, bool force) {
 
 ExprPtr inversecombine(const ExprPtr& expr) {
     return bottom_up(expr, inversecombine_node, false);
+}
+
+ExprPtr signsimp(const ExprPtr& expr) {
+    if (expr->is_Atom()) return expr;
+    return signsimp_node(expr);
 }
 
 }  // namespace symcpp

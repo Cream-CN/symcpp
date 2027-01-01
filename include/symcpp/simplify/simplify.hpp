@@ -2,10 +2,10 @@
 // Port surface of sympy/simplify/simplify.py (frozen upstream:
 // 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
-// Slice: logcombine() and inversecombine() for the expression core currently
-// available (Symbol, exact Rational, Add, Mul, Pow, exp, log).  The main
-// simplify() pipeline, trigsimp(), signsimp(), radsimp(), and the rest of
-// simplify.py are not ported yet.
+// Slice: logcombine(), inversecombine() and signsimp() for the expression
+// core currently available (Symbol, exact Rational, Add, Mul, Pow, exp, log,
+// plus the factorial family).  The main simplify() pipeline, trigsimp(),
+// radsimp(), and the rest of simplify.py are not ported yet.
 #ifndef SYMCPP_SIMPLIFY_SIMPLIFY_HPP
 #define SYMCPP_SIMPLIFY_SIMPLIFY_HPP
 
@@ -32,6 +32,19 @@ ExprPtr logcombine(const ExprPtr& expr, bool force = false);
 // exp(log(x)) / E**log(x); the other inverse pairs (trigonometric and
 // hyperbolic functions) are not part of the core yet.
 ExprPtr inversecombine(const ExprPtr& expr);
+
+// signsimp(expr): make Add sub-expressions canonical with respect to sign
+// (sympy.simplify.simplify.signsimp, default evaluate=True).  Add factors of
+// Mul and Add bases of integer/rational Pow are rewritten through their
+// could_extract_minus_sign() sign choice, e.g. x*(y - x) -> -x*(x - y),
+// (y - x)**2 -> (x - y)**2 and (y - x)**3 -> -(x - y)**3.
+//
+// Boundary: the upstream keyword `evaluate=False` uses an unevaluated
+// Mul(NegativeOne, Add(...)) marker to preserve a hollow sign; the core has
+// no general evaluate=False constructor yet, so that keyword is not exposed
+// here.  Traversal rebuilds Add/Mul/Pow/exp/log and the factorial/binomial
+// node family; other function-like nodes are left unchanged.
+ExprPtr signsimp(const ExprPtr& expr);
 
 }  // namespace symcpp
 

@@ -45,7 +45,7 @@
 | `sympy/polys/polytools.py`（首切片）、`sympy/polys/{polyutils,polyoptions,polyclasses,densearith,euclidtools,densetools,sqfreetools}.py`（所需子集） | `include/symcpp/polys/polytools.hpp` | `src/polys/polytools.cpp` | 切片完成（稀疏多变量 `Poly` over ZZ/QQ、`PolyOrExpr`/`poly()`、算术、递归 DMP 除法律、`gcd`/`lcm`/`cofactors`、`content`/`primitive`/`monic`、`diff`/`eval`、`homogenize`、`sqf_part`/`is_sqf`、单变量 `resultant`/`discriminant`；公共头无 Boost） |
 | `sympy/utilities/{iterables,memoization,timeutils}.py`（含异构容器） | `include/symcpp/utilities/{iterables,numbering,memoization,timeutils,exceptions,utilities,py_container}.hpp` | `src/utilities/{timeutils,iterables,py_container}.cpp`（其余为 C++14 模板头） | 边界补齐完成（`iterables` 序列/图/整数分区/多重集组合工具、`reshape` 与 `flatten_levels`、`numbered_symbols`、`capture`、`recurrence_memo`/`assoc_recurrence_memo`、`timed`/`timethis`；`PyValue` 自研异构嵌套容器并接入 `flatten`/`unflatten`/`reshape`/`is_palindromic`；无 Boost） |
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
-| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`logcombine` 含 `force` 与 `inversecombine` 的 exp/log 逆对；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
+| `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 切片完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`logcombine` 含 `force`、`inversecombine` 的 exp/log 逆对与 `signsimp` 默认符号规范化；无 `simplify` 主流程、`trigsimp`、`radsimp`、`powdenest(polar=True)`） |
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -675,10 +675,10 @@
         无根式项或符号根式（如 `sqrt(x)`）抛 `BaseCoreError`；`rad_rationalize`
         对上游会无限递归的非法符号分母（如 `x + sqrt(2)`）在 64 轮或符号根式
         检查处抛 `BaseCoreError`；`radsimp`、`collect`、`collect_const`、
-        `collect_abs`、`signsimp`、`gcd_terms`、`Factors`、`sqrtdenest`、
+        `collect_abs`、`gcd_terms`、`Factors`、`sqrtdenest`、
         `fraction_expand`/`numer_expand`/`denom_expand` 尚未移植。
   - `include/symcpp/simplify/simplify.hpp` + `src/simplify/simplify.cpp`
-    （`logcombine` / `inversecombine` 切片）：
+    （`logcombine` / `inversecombine` / `signsimp` 切片）：
     - `logcombine(expr, force=False)` 实现上游 `_bottom_up(expr, f)` 流程：
       `gooda`/`goodlog` 沿用三值 `ask()` 判断（`force=True` 对未知假设放行，
       对已判定 `False` 不放行），对 Add 项与 Mul 项分类（纯 log、多 log 乘积、
@@ -705,12 +705,44 @@
       节点原样保留（不遍历其参数）；当前核心无三角/双曲函数，
       `inversecombine` 的其余逆函数对不在本切片；解析器尚未登记
       `logcombine`/`inversecombine` 调用语法，当前经 C++ API 调用。
+  - `signsimp(expr)` 切片（仍在 `include/symcpp/simplify/simplify.hpp` +
+    `src/simplify/simplify.cpp`）：
+    - 实现默认 `evaluate=True` 语义：内部 `could_extract_minus_sign` 按上游
+      `_could_extract_minus_sign` 处理 Add（负项/正项计数、两项且仅一项为
+      number 时取另一项、平局比较 `sort_key()` 与 `-expr` 的 `sort_key()`），
+      Mul 首位 `Number` 的 `extended_negative`，以及 Number 的
+      `extended_negative`；其余节点默认 False。
+    - Mul 中可提取负号的 Add 因子改写为其相反数并翻转整体符号（两个负 Add
+      因子则符号抵消）；Pow 的 Add 底数在整数/有理指数下通过未求值
+      `Mul(-1, -base)` 标记走核心 `pow` 分发，例如：
+      `x*(y - x) -> -x*(x - y)`、`exp(x)*(y - x) -> -(x - y)*exp(x)`、
+      `(1 - x)*(y - x) -> (x - 1)*(x - y)`、
+      `(y - x)**2 -> (x - y)**2`、`(y - x)**3 -> -(x - y)**3`、
+      `(y - x)**(-1) -> -1/(x - y)`、`(y - x)**z` / `(y - x)**(1/2)` /
+      `(y - x)**I` 保持；递归重建 Add/Mul/Pow/exp/log 以及 factorial /
+      subfactorial / factorial2 / RisingFactorial / FallingFactorial /
+      binomial 参数（如 `log((1-x)*(1-y)) -> log((x-1)*(y-1))`、
+      `factorial(x*(y-x)) -> factorial(-x*(x-y))`）；顶层 Add 仍返回原
+      规范形式（`signsimp(y-x) == y-x`）。
+    - 边界：上游 `evaluate=False` 需要保留未求值
+      `Mul(-1, Add(..., evaluate=False))` 空心形式；核心尚无通用
+      `evaluate=False` 构造，未暴露该关键字（`signsimp(expr)` 仅默认路径）。
+      三角/关系/集合等非核心节点不在本切片遍历范围。
+    - 测试：`tests/golden/gen_signsimp.py` 生成
+      `tests/golden/golden_signsimp.tsv`（110 条 `str`/`srepr`），
+      `tests/golden/simplify_signsimp_runner.cpp` 回放，
+      `tests/simplify/simplify_signsimp_api_test.cpp` 覆盖 45 条
+      API/符号/嵌套/纯净性检查。VM GCC 11.4 Ninja Debug 下 golden
+      110/110、API 45/45 通过；额外随机差分（seed 20270103，298 条）
+      292/298 一致，6 条差异均来自既有核心与上游在 `Pow(Mul, rational)`
+      分配、`exp(I)**(1/3)`、嵌套 `Pow(I)` 等解析/求值规则上的已知差异，
+      不涉及 signsimp 变换本身。
   - 尚未移植的 simplify 其余部分：`simplify` 主流程、`trigsimp`、`ratsimp`、
-    `sqrtdenest`、`collect`、`signsimp`、`posify`、`nsimplify`、`nc_simplify`、
+    `sqrtdenest`、`collect`、`posify`、`nsimplify`、`nc_simplify`、
     `combsimp`、`gammasimp`、`cse_main`、`fu`；解析器尚未登记
     `powsimp`/`powdenest`/`fraction`/`numer`/`denom`/`collect_sqrt`/
-    `split_surds`/`rad_rationalize`/`logcombine`/`inversecombine` 函数调用
-    语法，当前经 C++ API 调用。
+    `split_surds`/`rad_rationalize`/`logcombine`/`inversecombine`/`signsimp`
+    函数调用语法，当前经 C++ API 调用。
   - 测试与验证：
     - `tests/golden/gen_simplify.py` 生成 `tests/golden/golden_simplify.tsv`
       （98 个表达式 × 15 种标量操作，共 1470 条 `str`/`srepr`）与
@@ -802,6 +834,7 @@ python tests/golden/gen_expand.py           # 生成 golden_expand.tsv（curated
 python tests/golden/gen_simplify.py         # 生成 golden_simplify.tsv 与 golden_simplify_fraction.tsv（powsimp/powdenest/fraction 首切片）
 python tests/golden/gen_simplify_radsimp.py  # 生成 golden_simplify_collect_sqrt*/split_surds/rad_rationalize.tsv（radsimp 第二切片）
 python tests/golden/gen_simplify_logcombine.py  # 生成 golden_simplify_logcombine.tsv 与 golden_simplify_inversecombine.tsv（logcombine 切片）
+python tests/golden/gen_signsimp.py  # 生成 golden_signsimp.tsv（signsimp 切片）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）
