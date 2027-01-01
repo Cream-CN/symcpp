@@ -62,6 +62,7 @@ set(SYMCPP_SOURCES
     src/solvers/solvers.cpp
     src/series/series.cpp
     src/series/limits.cpp
+    src/integrals/integrals.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -472,6 +473,13 @@ if(SYMCPP_BUILD_TESTS)
     add_executable(symcpp_limits_api_test tests/series/limits_api_test.cpp)
     target_link_libraries(symcpp_limits_api_test PRIVATE symcpp)
     add_test(NAME limits_api COMMAND symcpp_limits_api_test)
+
+    add_executable(symcpp_integrals_runner tests/golden/integrals_runner.cpp)
+    target_link_libraries(symcpp_integrals_runner PRIVATE symcpp)
+    add_test(NAME integrals_golden COMMAND symcpp_integrals_runner "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_integrals.tsv")
+    add_executable(symcpp_integrals_api_test tests/integrals/integrals_api_test.cpp)
+    target_link_libraries(symcpp_integrals_api_test PRIVATE symcpp)
+    add_test(NAME integrals_api COMMAND symcpp_integrals_api_test)
 
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
