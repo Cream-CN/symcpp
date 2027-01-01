@@ -435,6 +435,25 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME solvers_equations_api
         COMMAND symcpp_solvers_equations_api_test)
 
+    add_executable(symcpp_solvers_extras_runner
+        tests/golden/solvers_extras_runner.cpp)
+    target_link_libraries(symcpp_solvers_extras_runner PRIVATE symcpp)
+    add_test(NAME solvers_systems_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_systems.tsv")
+    add_test(NAME solvers_inequalities_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_inequalities.tsv")
+    add_test(NAME solvers_ode_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_ode.tsv")
+
+    add_executable(symcpp_solvers_extras_api_test
+        tests/solvers/solvers_extras_api_test.cpp)
+    target_link_libraries(symcpp_solvers_extras_api_test PRIVATE symcpp)
+    add_test(NAME solvers_extras_api
+        COMMAND symcpp_solvers_extras_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
     add_test(NAME robustness COMMAND symcpp_robustness_test)

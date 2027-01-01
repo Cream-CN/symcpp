@@ -1,0 +1,19 @@
+# op	a	b	param	sstr	srepr	latex
+solve_inequality	x**2 - 1		<	Interval.open(-1, 1)	Interval(Integer(-1), Integer(1), true, true)	\left(-1, 1\right)
+solve_inequality	x**2 - 1		<=	Interval(-1, 1)	Interval(Integer(-1), Integer(1), false, false)	\left[-1, 1\right]
+solve_inequality	x**2 - 1		==	{-1, 1}	FiniteSet(Integer(-1), Integer(1))	\left\{-1, 1\right\}
+solve_inequality	x**2 - 3*x + 2		<	Interval.open(1, 2)	Interval(Integer(1), Integer(2), true, true)	\left(1, 2\right)
+solve_inequality	x**2 - 3*x + 2		<=	Interval(1, 2)	Interval(Integer(1), Integer(2), false, false)	\left[1, 2\right]
+solve_inequality	x**2 - 4		<	Interval.open(-2, 2)	Interval(Integer(-2), Integer(2), true, true)	\left(-2, 2\right)
+solve_inequality	x**2 - 4		<=	Interval(-2, 2)	Interval(Integer(-2), Integer(2), false, false)	\left[-2, 2\right]
+solve_inequality	x**2 + 2*x + 2		<	EmptySet	EmptySet	\emptyset
+solve_inequality	x**2 + 2*x + 2		<=	EmptySet	EmptySet	\emptyset
+solve_inequality	(x - 1)**2		<=	{1}	FiniteSet(Integer(1))	\left\{1\right\}
+solve_inequality	(x - 1)**2		<	EmptySet	EmptySet	\emptyset
+solve_inequality	x**2		<=	{0}	FiniteSet(Integer(0))	\left\{0\right\}
+solve_inequality	x**2		<	EmptySet	EmptySet	\emptyset
+solve_inequality	1/x - 1		>	Interval.open(0, 1)	Interval(Integer(0), Integer(1), true, true)	\left(0, 1\right)
+solve_inequality	(x - 1)/(x - 2)		<=	Interval.Ropen(1, 2)	Interval(Integer(1), Integer(2), false, true)	\left[1, 2\right)
+solve_inequality	x/(x - 1)		<	Interval.open(0, 1)	Interval(Integer(0), Integer(1), true, true)	\left(0, 1\right)
+solve_inequality	(x - 1)/(x + 1)		<=	Interval.Lopen(-1, 1)	Interval(Integer(-1), Integer(1), true, false)	\left(-1, 1\right]
+solve_inequality	(x**2 - 1)/(x**2 - 4)		<=	Union(Interval.Lopen(-2, -1), Interval.Ropen(1, 2))	Union(Interval(Integer(-2), Integer(-1), true, false), Interval(Integer(1), Integer(2), false, true))	\left(-2, -1\right] \cup \left[1, 2\right)

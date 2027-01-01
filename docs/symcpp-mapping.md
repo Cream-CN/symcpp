@@ -48,7 +48,7 @@
 | `sympy/sets/sets.py` 及 `sympy/sets/handlers/{union,intersection,issubset}.py`（集合首切片） | `include/symcpp/sets/sets.hpp` | `src/sets/sets.cpp` | 切片完成（`FiniteSet`、有限实数端点 `Interval`、`Union`/`Intersection`/`Complement`、`SymmetricDifference`、`EmptySet`/`UniversalSet` 单例；三值成员/子集/真子集/超集/真超集/互斥/为空/有限集查询；`str`/`srepr`/`latex` 打印与解析器构造；无 `Infinity`/`Reals`/`Range`/`ImageSet`/`ProductSet`） |
 | `sympy/simplify/{powsimp,radsimp,simplify}.py`（化简切片） | `include/symcpp/simplify/{powsimp,radsimp,simplify}.hpp` | `src/simplify/{powsimp,radsimp,simplify}.cpp` | 当前核心可表示范围完成（`powsimp` 的 `combine='all'/'exp'/'base'`、`deep`、`force` 与有理幂 Mul 底数重组；`powdenest` 默认/`force` 路径、exp-log 去嵌套、嵌套幂与整数完美幂底数去嵌套；`fraction`/`numer`/`denom` 含 `exact`；`fraction_expand`/`numer_expand`/`denom_expand` 与 `expand_*` 别名；`collect`（`exact=False/True/None`、`collect_dict` 与 `func` 回调）与 `rcollect`；`collect_const`（含自动/显式因子目标、`Numbers=False`、`Factors` 因子映射与未求值负号分组）；`clear_coefficients`；`logcombine`/`inversecombine`/`signsimp`；`gcd_terms`/`factor_terms`；`radsimp(expr, symbolic, max_terms)` 主流程；`count_ops` 与 `simplify(expr, options)` 主流程以及组合函数比值约简；`trigsimp`/`ratsimp`/`sqrtdenest`/`posify`/`nsimplify` 通用路径等依赖缺失核心节点的部分见边界） |
 | `sympy/matrices/{exceptions,matrixbase,repmatrix,dense,determinant,inverse,utilities,eigen}.py`（显式稠密矩阵 basic + det/inverse + eigen） | `include/symcpp/matrices/{exceptions,matrices}.hpp` | `src/matrices/matrices.cpp`；`src/printing/{str,repr,latex}.cpp` 增加 `Matrix` 打印重载 | 切片完成（`Matrix`/`MutableDenseMatrix` 独立类；构造/形状/负索引/赋值、`row`/`col`/`extract`/`reshape`/`transpose`/`T`、`applyfunc`、`trace`、`multiply_elementwise`、整数幂含负数幂（递归 dotprodsimp 展开及有理分式约简）、`same_shape_and_entries`/`equals`/`is_zero_matrix`、加减矩阵乘标量左右乘除；`det`（0×0..3×3 硬编码公式 + 4×4 以上 Bareiss 分数自由消元，`bareis`/`det_lu` 别名及方法名校验）、`adjugate`/`cofactor_matrix`/`cofactor`/`minor`/`minor_submatrix`、`inv`/`inverse_ADJ`；`charpoly_expr`（精确有理矩阵 Faddeev-LeVerrier、1×1/2×2 符号 trace/det 公式）、`eigenvals`/`eigenvects`（有理根定理 + 至多一个不可约二次因子、有理数域或二次扩域上的精确零空间）、`is_diagonalizable`、`diagonalize(reals_only)`；`sstr` 多行右对齐（Float 元素按嵌套 print level 去尾零）、`srepr` `MutableDenseMatrix(...)`、`latex` 矩阵环境；相关边界见下方说明）
-| `sympy/solvers/solvers.py`（单方程 `solve` 首切片） | `include/symcpp/solvers/solvers.hpp` | `src/solvers/solvers.cpp` | 切片进行中（单方程 `solve(equation, symbol)` / `solve(equation)`：线性有理与符号系数、分母合并与增根剔除、Q 上一元多项式（有理线性因子 + 至多一个不可约二次因子）、`sqrt`/`exp`/`log` 简单反演；方程组、`solveset`/`linsolve` 等见边界，接口仍为 active）
+| `sympy/solvers/{solvers,inequalities}.py`、`sympy/solvers/ode/`（首切片） | `include/symcpp/solvers/solvers.hpp` | `src/solvers/solvers.cpp` | 切片完成（单方程 `solve`（线性/符号系数/分式增根剔除/Q 多项式/简单 `sqrt`/`exp`/`log` 反演/自动符号推断）、线性方程组 `solve(eqs, syms)`（高斯消元，唯一解与不相容判定）、单变量有理函数不等式 `solve_univariate_inequality` 与 `reduce_inequalities`（返回核心 sets 集合）、一阶 ODE `dsolve(rhs, x, y)`（RHS 形式，积分/齐次线性/常系数线性仿射）；方程组/不等式/ODE 其余能力见边界）
 
 ## 当前切片的已知边界（后续切片补齐）
 
@@ -1212,44 +1212,88 @@
     173/173 通过；`tests/matrices/matrices_eigen_api_test.cpp` 覆盖 49 条 API/异常/
     边界检查，49/49 通过。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整 CTest 60/60
     通过。
-- `solvers` 切片边界（接口 active；当前完成 equations 子模块的单方程 `solve` 首切片）：
-  - 已覆盖 `solve(equation, symbol)`：把 `equation == 0` 作为目标，支持
-    1) 线性方程（含符号系数 `a*x+b`、其他符号常数 `x+y`、有理系数与分式）：
-       由展开后的项分解为 `A*x+B`，解为 `simplify(-B/A)`，`A` 恒零时返回空解集；
-    2) 有理方程：递归合并 Add/Mul/Pow 的分式得到公共分母，原始分母基与化简后的
-       分母都参与增根检查（`(x**2-1)/(x-1)` 返回 `[-1]`，`1/x-2` 返回 `[1/2]`）；
-    3) Q 上一元多项式：有理根定理（清分母、枚举常数项/最高项正因数、合成除法）
-       提取有理线性因子，剩余二次因子用求根公式（负判别式经 `sqrt` 产生 `±I*sqrt`
-       分支），重根在返回列表中合并去重；
-    4) 简单初等反演：`sqrt(x)=r` / `(g(x))**(1/2)=r` 通过平方回代验证并剔除增根
-       （`sqrt(x)+1` 返回 `[]`）；`log(g(x))=r` 化为 `g(x)=exp(r)` 后递归求解；
-       `exp(x)=r` 仅在指数参数为待求符号本身时返回 `log(r)`（`2*exp(x)-4` 先剥离
-       符号无关系数）；
-    5) 解集按 `default_sort_key` 排序（与上游 `ordered()` / `solve` 输出顺序一致），
-       重复解去重；`solve(equation)` 自动从表达式中收集唯一自由 Symbol。
-  - 当前边界：只支持单方程单未知数；方程组（`solve([...], [...])`、`solve_linear_system`、
-    `linsolve`、`nonlinsolve`、`polysys`）、`solveset`、不等式
-    （`reduce_inequalities`/`solve_univariate_inequality` 等）、ODE/`dsolve`、差分
-    `rsolve`、丢番图/线性规划/PDE 等尚未移植；不支持 `Eq`/关系式节点（核心无
-    `Equality`/`Relational`），调用方传入 `lhs - rhs`；`solve` 上游大量 flags
-    （`dict`/`set`/`exclude`/`check`/`simplify`/`rational`/`manual`/`particular`/
-    `quick`/`cubics`/`quartics`/`quintics` 等）未暴露；Q 上不可约三次及以上多项式
-    （`x**3-2`、`x**4+1` 等）、含多个不可约二次因子的多项式（如 `x**6-1` 剩余
-    `x**4+x**2+1`）、符号系数二次方程（如 `x**2-y**2`）抛
-    `SolverNotImplementedError("No algorithms are implemented to solve equation <expr>")`；
-    `exp(k*x)`（`k != 1`）的周期分支未实现并抛明确边界异常（上游
-    `solve(exp(2*x)-1)` 返回 `[0, I*pi]`）；除 `sqrt`/平方根外的一般分数幂、
-    任意函数节点（三角/双曲/Abs/gamma 等核心未移植节点）均不支持；有理根搜索使用
-    64 位整数清分母与因数枚举（系数超过 1e12 或溢出抛边界异常）；核心没有
-    `subs` 公共 API，内部实现仅覆盖 Add/Mul/Pow/exp/log 的替换验证，其他节点遇到
-    候选验证时抛边界异常。
-  - 测试与验证：`tests/golden/gen_solvers_equations.py` 生成
-    `tests/golden/golden_solvers_equations.tsv` 72 条（线性/符号系数/有理方程/
-    多项式/根式/exp/log/自动符号推断），`tests/golden/solvers_equations_runner.cpp`
-    回放 72/72 通过；`tests/solvers/solvers_equations_api_test.cpp` 覆盖 71 条
-    API/边界/顺序检查，71/71 通过。VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整
-    CTest 62/62 通过。
-
+- `solvers` 切片边界（接口完成，覆盖 equations / inequalities / ode 三个子模块的首切片）：
+  - **equations**：
+    - `solve(equation, symbol)`：把 `equation == 0` 作为目标，支持线性方程（含符号
+      系数 `a*x+b`、其他符号常数 `x+y`、有理系数与分式）、分式方程通分与增根剔除
+      （`(x**2-1)/(x-1)` 返回 `[-1]`，`1/x-2` 返回 `[1/2]`）、Q 上一元多项式
+      （有理根定理 + 合成除法提取有理线性因子，剩余二次因子用求根公式，负判别式
+      经 `sqrt` 产生 `±I*sqrt` 分支，重根去重），以及 `sqrt`/`log`/`exp(x)` 简单
+      反演与回代验证；解集按 `default_sort_key` 排序（与上游 `ordered()` 顺序一致）。
+      `solve(equation)` 自动从表达式中收集唯一自由 Symbol。
+    - 线性方程组 `solve(equations, symbols)`：展开后逐项分解为各符号的一次系数与
+      常数项，构造增广矩阵做高斯-约当消元（快速零判定 + `simplify`），返回
+      `std::vector<SolutionMap>`（`SolutionMap = std::map<std::string, ExprPtr>`）；
+      唯一解返回单元素列表，不相容返回空列表；欠定系统与含变量分母/非线性系统抛
+      `SolverNotImplementedError` 边界。符号系数方程组如 `a*x+y=1, x-b*y=0` 返回
+      `x=b/(a*b+1), y=1/(a*b+1)`；上游 `solve([...])` 返回字典/列表的约定在 C++
+      中以上述类型承载。
+    - 边界：上游 `solveset`/`linsolve`/`nonlinsolve`/`solve_linear_system`（矩阵增广
+      接口）/`polysys`/`diophantine`/`rsolve`/`pde`/`simplex` 等未移植；核心无
+      `Eq`/关系式节点，调用方传入 `lhs - rhs`；上游 `solve` 的 `dict`/`set`/
+      `exclude`/`check`/`simplify`/`rational`/`manual`/`particular`/`quick`/
+      `cubics`/`quartics`/`quintics` 等 flags 未暴露；Q 上不可约三次及以上多项式
+      （`x**3-2`、`x**4+1` 等）、多个不可约二次因子、符号系数二次方程抛
+      `SolverNotImplementedError("No algorithms are implemented to solve equation
+      <expr>")`；`exp(k*x)`（`k != 1`）周期分支未实现并抛边界异常；一般分数幂与
+      非 `sqrt`/`exp`/`log` 函数节点不支持；有理根搜索使用 64 位整数清分母与因数
+      枚举（系数超过 1e12 或溢出抛边界异常）；内部候选替换验证仅覆盖 Add/Mul/Pow/
+      exp/log 节点。
+    - 测试：`tests/golden/gen_solvers_equations.py` 生成 `golden_solvers_equations.tsv`
+      72 条（线性/符号系数/有理方程/多项式/根式/exp/log/自动符号推断），
+      `solvers_equations_runner.cpp` 回放 72/72 通过；
+      `tests/solvers/solvers_equations_api_test.cpp` 71 条检查 71/71 通过。
+      `tests/golden/gen_solvers_systems.py` 生成 `golden_solvers_systems.tsv` 9 条
+      线性方程组（含符号系数、不相容、3×3），`solvers_extras_runner.cpp` 回放
+      9/9 通过；`tests/solvers/solvers_extras_api_test.cpp` 覆盖系统边界检查。
+  - **inequalities**：
+    - `solve_univariate_inequality(expr, symbol, RelationalOp)`：支持 Q 上一元有理
+      函数不等式（分子/分母多项式均需有有理线性根分解；重根允许；二次剩余因子
+      无实根允许，存在无理实根抛边界），按所有临界点分割实轴、取区间中点与临界点
+      精确有理求值构造符号表，返回核心 sets 集合：有界区间（`Interval`/`Interval.open`/
+      `Lopen`/`Ropen`）、有限点集（`FiniteSet`）、`EmptySet`、`UniversalSet`；
+      定义域外分母零点自动排除；`==` 返回分子根有限集；`!=` 返回
+      `Complement(UniversalSet, FiniteSet(...))`；解集为两个无界射线时返回
+      `Complement(UniversalSet, 有界补集)` 作为核心 sets 可表达的等价表示（打印与
+      SymPy 的 `Union(Interval.open(-oo,...))` 不同，见边界）。
+    - `reduce_inequalities(pairs, symbol)`：把多个不等式合并为统一符号表求交（可把
+      两个无界半直线合并为有界 `Interval` 等），空列表返回 `UniversalSet`。
+    - 边界：核心 sets 无 `Infinity`/`-oo`，`Interval` 端点仅支持有限实数
+      （Integer/Rational/Float），因此单个无界半直线解集（如 `x <= 1`、
+      `x**3-x <= 0`）抛 `SolverNotImplementedError`；无理端点（如 `x**2-2 < 0` 的
+      `±sqrt(2)`）不可表示抛边界；核心无 `Relational`/`Abs`/`Piecewise` 节点，
+      调用方以 `lhs - rhs` 加 `RelationalOp` 枚举传参，未移植 `reduce_abs_inequality`/
+      `solve_poly_inequality(Poly, rel)` 的 Poly 接口与 relational 布尔输出；高次
+      不可约多项式（不能全部分解为有理线性因子）抛边界。
+    - 测试：`tests/golden/gen_solvers_inequalities.py` 生成
+      `golden_solvers_inequalities.tsv` 18 条（有界区间/开闭端点/重复根/空集/
+      分式极点/等式有限集），`solvers_extras_runner.cpp` 回放 18/18 通过；
+      `tests/solvers/solvers_extras_api_test.cpp` 含补集表示、半直线/无理根边界与
+      `reduce_inequalities` 检查。
+  - **ode**：
+    - 核心没有 `Function`/`Derivative`/`Eq` 节点，ODE 子模块以右端形式暴露
+      `dsolve(rhs, x, y [, constant])`（表示 `dy/dx = rhs(x, y)`，返回以显式积分
+      常数 `C1` 或自定义 Symbol 为参数的 y 的表达式向量），内部实现基础原函数
+      `integrate_basic`（常数、多项式幂、`x**-1 -> log(x)`、`a*x+b` 的指数函数、
+      `x*log(x)-x` 以及线性组合/常数倍）。
+    - 支持的 RHS：独立于 y 的表达式（积分得 `C1 + ∫f dx`，包括多项式、常数、
+      `a`、`exp(x)`、`exp(a*x)`）；齐次线性 `p(x)*y`（`y = C1*exp(∫p dx)`，包括
+      `y`、`a*y`、`x*y`、`x**2*y`）；常系数线性仿射 `a*y+b`（`a,b` 与 x,y 无关，
+      解 `C1*exp(a*x) - b/a`，包括 `y+1`、`2*y+4`、`y-1`、`a*y+1`）；`y` 常数项
+      缺失时退化为齐次分支；`exp(k*x)` 的积分支持常系数 k。
+    - 边界：未移植上游 `dsolve` 对 `Eq/Derivative/Function` 表达式节点的输入输出、
+      `classify_ode`/`checkodesol`/`ode_order`/`homogeneous_order`、高阶 ODE、
+      非线性/可分离方程、非齐次变系数一阶线性 ODE（如 `y'=x*y+1`）、积分因子法、
+      ODE 分类与隐式解；不支持核心未移植函数（三角/双曲/Abs/gamma 等）与 `x` 为
+      因变量以外的未知函数；RHS 定义域/singular 分支未做检查。
+    - 测试：`tests/golden/gen_solvers_ode.py` 生成 `golden_solvers_ode.tsv` 16 条
+      （从 SymPy `dsolve(Eq(Derivative(y(x), x), rhs), y(x))` 提取显式 RHS），
+      `solvers_extras_runner.cpp` 回放 16/16 通过；
+      `tests/solvers/solvers_extras_api_test.cpp` 含自定义常数、非线性/变系数边界
+      与参数检查。
+  - 完整验证：VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整 CTest **66/66**
+    通过；solvers 相关测试为 equations golden 72/72 + systems 9/9 +
+    inequalities 18/18 + ode 16/16，equations API 71/71，extras API 59/59。
 - 鲁棒性边界（云电脑攻击型数据加固）：
   - `sstr`/`srepr`/`latex`、假设查询与 `evalf` 都带线程局部递归深度上限 512；
     超过时抛 `BaseCoreError("... maximum recursion depth exceeded")`（C ABI 映射为
@@ -1319,6 +1363,9 @@ python tests/golden/gen_matrices_basic.py  # 生成 golden_matrices_basic.tsv（
 python tests/golden/gen_matrices_det.py  # 生成 golden_matrices_det.tsv（矩阵 det/inverse 切片）
 python tests/golden/gen_matrices_eigen.py  # 生成 golden_matrices_eigen.tsv（矩阵 eigen 切片）
 python tests/golden/gen_solvers_equations.py  # 生成 golden_solvers_equations.tsv（solvers 单方程首切片）
+python tests/golden/gen_solvers_systems.py  # 生成 golden_solvers_systems.tsv（solvers 线性方程组）
+python tests/golden/gen_solvers_inequalities.py  # 生成 golden_solvers_inequalities.tsv（solvers 不等式）
+python tests/golden/gen_solvers_ode.py  # 生成 golden_solvers_ode.tsv（solvers 一阶 ODE）
 python tests/golden/differential.py          # 随机差分：多组 seed × N 条 recipe
 python tools/gen_parsing_globals.py          # 重新生成 src/parsing/sympy_global_names.hpp（SymPy __all__ + 希腊名表）
 python tools/gen_unicode_classes.py          # 重新生成 src/printing/unicode_classes.hpp（Py3 re.UNICODE 表）

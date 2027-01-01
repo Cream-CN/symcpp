@@ -6,6 +6,7 @@
 #include <cctype>
 #include <climits>
 #include <exception>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "symcpp/polys/domains/pythonrational.hpp"
 #include "symcpp/polys/polytools.hpp"
 #include "symcpp/printing/str.hpp"
+#include "symcpp/sets/sets.hpp"
 #include "symcpp/simplify/radsimp.hpp"
 #include "symcpp/simplify/simplify.hpp"
 
@@ -665,6 +667,593 @@ std::vector<ExprPtr> solve_expression(const ExprPtr& equation,
     return elementary;
 }
 
+
+// ---------------------------------------------------------------------------
+// Linear systems.
+// ---------------------------------------------------------------------------
+
+int find_symbol_index(const std::vector<std::string>& names,
+                      const std::string& sym_name) {
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (names[i] == sym_name) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+bool split_linear_multi(const ExprPtr& expr,
+                        const std::vector<std::string>& names,
+                        std::vector<ExprPtr>* coeffs, ExprPtr* constant) {
+    ExprPtr expanded = expand_mul(expand_multinomial(expr, true), true);
+    std::vector<ExprPtr> terms;
+    if (expanded->is_Add()) {
+        terms = expanded->args();
+    } else {
+        terms.push_back(expanded);
+    }
+    ExprPtr c = zero();
+    for (std::size_t i = 0; i < names.size(); ++i) (*coeffs)[i] = zero();
+    for (std::size_t ti = 0; ti < terms.size(); ++ti) {
+        const ExprPtr& term = terms[ti];
+        bool has_any = false;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            if (contains_symbol(term, names[i])) has_any = true;
+        }
+        if (!has_any) {
+            c = add(c, term);
+            continue;
+        }
+        std::vector<ExprPtr> factors;
+        if (term->is_Mul()) {
+            factors = term->args();
+        } else {
+            factors.push_back(term);
+        }
+        int target_index = -1;
+        int target_count = 0;
+        std::vector<ExprPtr> rest;
+        for (std::size_t fi = 0; fi < factors.size(); ++fi) {
+            const ExprPtr& f = factors[fi];
+            int idx = -1;
+            if (f->is_Symbol()) {
+                idx = find_symbol_index(
+                    names, static_cast<const Symbol*>(f.get())->name());
+            } else {
+                for (std::size_t ni = 0; ni < names.size(); ++ni) {
+                    if (contains_symbol(f, names[ni])) {
+                        return false;
+                    }
+                }
+            }
+            if (idx >= 0) {
+                if (target_index != -1 && target_index != idx) return false;
+                target_index = idx;
+                ++target_count;
+            } else if (idx == -1 &&
+                       f->is_Symbol() &&
+                       find_symbol_index(
+                           names,
+                           static_cast<const Symbol*>(f.get())->name()) < 0) {
+                rest.push_back(f);
+            } else if (!f->is_Symbol()) {
+                rest.push_back(f);
+            }
+        }
+        if (target_count != 1) return false;
+        ExprPtr coef = rest.empty() ? one() : mul(rest);
+        (*coeffs)[target_index] = add((*coeffs)[target_index], coef);
+    }
+    *constant = c;
+    return true;
+}
+
+std::vector<SolutionMap> solve_linear_system_impl(
+    const std::vector<ExprPtr>& equations,
+    const std::vector<ExprPtr>& symbols) {
+    std::size_t n = equations.size();
+    std::size_t m = symbols.size();
+    std::vector<std::string> names;
+    for (std::size_t i = 0; i < m; ++i) {
+        if (!symbols[i] || !symbols[i]->is_Symbol()) {
+            throw std::invalid_argument("solve: system symbols must be Symbols");
+        }
+        names.push_back(static_cast<const Symbol*>(symbols[i].get())->name());
+    }
+    std::vector<std::vector<ExprPtr> > M(
+        n, std::vector<ExprPtr>(m + 1, zero()));
+    for (std::size_t row = 0; row < n; ++row) {
+        std::vector<ExprPtr> coeffs(m, zero());
+        ExprPtr constant;
+        // Reject denominators depending on system symbols before expansion.
+        std::pair<ExprPtr, ExprPtr> frac = as_rational_fraction(equations[row]);
+        for (std::size_t i = 0; i < m; ++i) {
+            if (contains_symbol(frac.second, names[i])) {
+                throw SolverNotImplementedError(
+                    "solve: rational systems with variables in denominators "
+                    "are not supported in this slice");
+            }
+        }
+        if (!split_linear_multi(equations[row], names, &coeffs, &constant)) {
+            throw SolverNotImplementedError(
+                "solve: nonlinear systems are not supported in this slice");
+        }
+        for (std::size_t j = 0; j < m; ++j) M[row][j] = coeffs[j];
+        M[row][m] = mul(negative_one(), constant);
+    }
+    std::size_t rank = 0;
+    std::vector<std::size_t> pivot_cols;
+    for (std::size_t col = 0; col < m && rank < n; ++col) {
+        std::size_t sel = rank;
+        while (sel < n && is_provably_zero(M[sel][col])) ++sel;
+        if (sel == n) continue;
+        if (sel != rank) std::swap(M[sel], M[rank]);
+        ExprPtr pivot = M[rank][col];
+        for (std::size_t j = col; j <= m; ++j) {
+            M[rank][j] = simplify(div(M[rank][j], pivot));
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            if (i == rank || is_provably_zero(M[i][col])) continue;
+            ExprPtr factor = M[i][col];
+            for (std::size_t j = col; j <= m; ++j) {
+                M[i][j] = simplify(
+                    sub(M[i][j], mul(factor, M[rank][j])));
+            }
+        }
+        pivot_cols.push_back(col);
+        ++rank;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        bool all_zero = true;
+        for (std::size_t j = 0; j < m; ++j) {
+            if (!is_provably_zero(M[i][j])) {
+                all_zero = false;
+                break;
+            }
+        }
+        if (all_zero && !is_provably_zero(M[i][m])) {
+            return std::vector<SolutionMap>();
+        }
+    }
+    if (rank < m) {
+        throw SolverNotImplementedError(
+            "solve: underdetermined linear systems are not supported in "
+            "this slice");
+    }
+    SolutionMap solution;
+    for (std::size_t i = 0; i < pivot_cols.size(); ++i) {
+        solution[names[pivot_cols[i]]] = simplify(M[i][m]);
+    }
+    return std::vector<SolutionMap>(1, solution);
+}
+
+// ---------------------------------------------------------------------------
+// Inequalities.
+// ---------------------------------------------------------------------------
+
+std::vector<std::pair<PythonRational, int> > factor_rational_roots_multi(
+    std::vector<PythonRational> poly, const ExprPtr& original) {
+    std::map<PythonRational, int> mult;
+    int zero_mult = 0;
+    while (poly.size() > 1 && poly.back() == 0) {
+        poly.pop_back();
+        ++zero_mult;
+    }
+    if (zero_mult > 0) mult[PythonRational(0)] += zero_mult;
+
+    while (poly.size() > 1) {
+        if (poly.size() == 2) {
+            PythonRational root = -(poly[1] / poly[0]);
+            mult[root] += 1;
+            break;
+        }
+        std::vector<long long> ints;
+        if (!clear_denominators(poly, &ints)) {
+            throw SolverNotImplementedError(
+                "inequality: polynomial coefficient out of range");
+        }
+        long long constant = ints.back();
+        long long leading = ints.front();
+        if (constant < 0) constant = -constant;
+        if (leading < 0) leading = -leading;
+        std::vector<long long> pdiv = positive_divisors(constant);
+        std::vector<long long> qdiv = positive_divisors(leading);
+        bool found = false;
+        PythonRational root(0);
+        for (std::size_t pi = 0; pi < pdiv.size() && !found; ++pi) {
+            for (std::size_t qi = 0; qi < qdiv.size() && !found; ++qi) {
+                long long p = pdiv[pi];
+                long long q = qdiv[qi];
+                long long g = gcd_ll(p, q);
+                PythonRational cp(p / g, q / g);
+                PythonRational cn(-(p / g), q / g);
+                std::vector<PythonRational> quotient;
+                if (divide_by_root(poly, cp, &quotient)) {
+                    root = cp;
+                    poly.swap(quotient);
+                    found = true;
+                } else if (divide_by_root(poly, cn, &quotient)) {
+                    root = cn;
+                    poly.swap(quotient);
+                    found = true;
+                }
+            }
+        }
+        if (found) {
+            mult[root] += 1;
+            continue;
+        }
+        if (poly.size() == 3) {
+            PythonRational a = poly[0];
+            PythonRational b = poly[1] / a;
+            PythonRational c = poly[2] / a;
+            PythonRational disc = b * b - PythonRational(4) * c;
+            if (disc < 0) {
+                break;  // irreducible quadratic with no real roots
+            }
+            if (disc == 0) {
+                mult[-(b / PythonRational(2))] += 2;
+                break;
+            }
+            // Positive discriminant but no rational root found: irrational
+            // real roots cannot be represented by the finite-rational
+            // Interval endpoints of this core slice.
+            throw SolverNotImplementedError(
+                "inequality: irrational real roots cannot be represented as "
+                "Interval endpoints in this slice: " +
+                printing::sstr(original));
+        }
+        throw SolverNotImplementedError(
+            "inequality: polynomial does not split into rational linear "
+            "factors in this slice: " + printing::sstr(original));
+    }
+    std::vector<std::pair<PythonRational, int> > out;
+    for (std::map<PythonRational, int>::const_iterator it = mult.begin();
+         it != mult.end(); ++it) {
+        out.push_back(*it);
+    }
+    return out;
+}
+
+PythonRational eval_rat_poly(const std::vector<PythonRational>& coeffs,
+                             const PythonRational& x) {
+    PythonRational value(0);
+    for (std::size_t i = 0; i < coeffs.size(); ++i) {
+        value = value * x + coeffs[i];
+    }
+    return value;
+}
+
+bool sign_satisfies(int sign, RelationalOp op) {
+    switch (op) {
+        case RelationalOp::Less: return sign < 0;
+        case RelationalOp::LessEqual: return sign <= 0;
+        case RelationalOp::Greater: return sign > 0;
+        case RelationalOp::GreaterEqual: return sign >= 0;
+        default: return false;
+    }
+}
+
+bool op_allows_zero(RelationalOp op) {
+    return op == RelationalOp::Equal || op == RelationalOp::LessEqual ||
+           op == RelationalOp::GreaterEqual;
+}
+
+ExprPtr build_union_of_sets(const std::vector<ExprPtr>& pieces) {
+    if (pieces.empty()) return empty_set();
+    if (pieces.size() == 1) return pieces[0];
+    return set_union(pieces);
+}
+
+struct InequalityTerm {
+    std::vector<PythonRational> pcoeffs;
+    std::vector<PythonRational> qcoeffs;
+    RelationalOp op;
+};
+
+bool eval_term_at(const InequalityTerm& term, const PythonRational& pt,
+                  bool is_sample) {
+    PythonRational nv = eval_rat_poly(term.pcoeffs, pt);
+    PythonRational dv = eval_rat_poly(term.qcoeffs, pt);
+    if (dv == 0) return false;
+    if (term.op == RelationalOp::Equal) {
+        if (is_sample) return false;
+        return nv == 0;
+    }
+    if (term.op == RelationalOp::NotEqual) {
+        if (is_sample) return true;
+        return nv != 0;
+    }
+    int sign = nv.sign() * dv.sign();
+    return sign_satisfies(sign, term.op);
+}
+
+ExprPtr build_bounded_pieces(const std::vector<PythonRational>& pts,
+                             const std::vector<bool>& point_in,
+                             const std::vector<bool>& seg) {
+    std::size_t k = pts.size();
+    std::vector<bool> covered(k, false);
+    std::vector<ExprPtr> pieces;
+    for (std::size_t i = 1; i <= k; ++i) {
+        if (!seg[i]) continue;
+        PythonRational a = pts[i - 1];
+        PythonRational b = pts[i];
+        bool lop = !point_in[i - 1];
+        bool rop = !point_in[i];
+        pieces.push_back(interval(rat_to_expr(a), rat_to_expr(b), lop, rop));
+        if (point_in[i - 1]) covered[i - 1] = true;
+        if (point_in[i]) covered[i] = true;
+    }
+    for (std::size_t i = 0; i < k; ++i) {
+        if (point_in[i] && !covered[i]) {
+            pieces.push_back(finite_set({rat_to_expr(pts[i])}));
+        }
+    }
+    return build_union_of_sets(pieces);
+}
+
+ExprPtr build_set_from_conditions(const std::vector<InequalityTerm>& terms,
+                                  const std::vector<PythonRational>& pts) {
+    std::size_t k = pts.size();
+    std::vector<bool> point_in(k, false);
+    for (std::size_t i = 0; i < k; ++i) {
+        bool ok = true;
+        for (std::size_t t = 0; t < terms.size(); ++t) {
+            if (!eval_term_at(terms[t], pts[i], false)) {
+                ok = false;
+                break;
+            }
+        }
+        point_in[i] = ok;
+    }
+    std::vector<bool> seg(k + 1, false);
+    for (std::size_t s = 0; s <= k; ++s) {
+        PythonRational sample(0);
+        if (k == 0) {
+            sample = PythonRational(0);
+        } else if (s == 0) {
+            sample = pts[0] - PythonRational(1);
+        } else if (s == k) {
+            sample = pts[k - 1] + PythonRational(1);
+        } else {
+            sample = (pts[s - 1] + pts[s]) / PythonRational(2);
+        }
+        bool ok = true;
+        for (std::size_t t = 0; t < terms.size(); ++t) {
+            if (!eval_term_at(terms[t], sample, true)) {
+                ok = false;
+                break;
+            }
+        }
+        seg[s] = ok;
+    }
+    if (k == 0) {
+        return seg[0] ? universal_set() : empty_set();
+    }
+    bool left_ray = seg[0];
+    bool right_ray = seg[k];
+    if (left_ray != right_ray) {
+        throw SolverNotImplementedError(
+            "inequality: unbounded half-line solution sets are not "
+            "representable by the finite-core sets slice");
+    }
+    if (left_ray && right_ray) {
+        std::vector<bool> inv_point(k, false);
+        std::vector<bool> inv_seg(k + 1, false);
+        for (std::size_t i = 0; i < k; ++i) inv_point[i] = !point_in[i];
+        for (std::size_t i = 0; i <= k; ++i) inv_seg[i] = !seg[i];
+        ExprPtr excluded = build_bounded_pieces(pts, inv_point, inv_seg);
+        if (set_is_empty(excluded) == Tri_True) return universal_set();
+        return set_complement(universal_set(), excluded);
+    }
+    return build_bounded_pieces(pts, point_in, seg);
+}
+
+ExprPtr solve_inequality_impl(const ExprPtr& expr, const ExprPtr& symbol,
+                              RelationalOp op) {
+    const std::string name =
+        static_cast<const Symbol*>(symbol.get())->name();
+    std::pair<ExprPtr, ExprPtr> frac = as_rational_fraction(expr);
+    ExprPtr num_exp = expand_mul(expand_multinomial(frac.first, true), true);
+    ExprPtr den_exp = expand_mul(expand_multinomial(frac.second, true), true);
+    polys::Poly P = polys::Poly::from_expr(num_exp, {name});
+    polys::Poly Q = polys::Poly::from_expr(den_exp, {name});
+    if (Q.is_zero()) {
+        throw SolverNotImplementedError(
+            "inequality: zero denominator expression");
+    }
+    InequalityTerm term;
+    term.pcoeffs = poly_coefficients(P);
+    term.qcoeffs = poly_coefficients(Q);
+    term.op = op;
+    std::vector<InequalityTerm> terms(1, term);
+    std::set<PythonRational> allset;
+    std::vector<std::pair<PythonRational, int> > nroots =
+        factor_rational_roots_multi(term.pcoeffs, expr);
+    std::vector<std::pair<PythonRational, int> > droots =
+        factor_rational_roots_multi(term.qcoeffs, expr);
+    for (std::size_t i = 0; i < nroots.size(); ++i) allset.insert(nroots[i].first);
+    for (std::size_t i = 0; i < droots.size(); ++i) allset.insert(droots[i].first);
+    // A zero numerator polynomial has no critical points; the generic
+    // evaluator handles the constant zero function directly.
+    std::vector<PythonRational> pts(allset.begin(), allset.end());
+    return build_set_from_conditions(terms, pts);
+}
+
+ExprPtr reduce_inequalities_impl(
+    const std::vector<std::pair<ExprPtr, RelationalOp> >& inequalities,
+    const ExprPtr& symbol) {
+    const std::string name =
+        static_cast<const Symbol*>(symbol.get())->name();
+    if (inequalities.empty()) return universal_set();
+    std::vector<InequalityTerm> terms;
+    std::set<PythonRational> allset;
+    for (std::size_t i = 0; i < inequalities.size(); ++i) {
+        const ExprPtr& expr = inequalities[i].first;
+        std::pair<ExprPtr, ExprPtr> frac = as_rational_fraction(expr);
+        ExprPtr num_exp =
+            expand_mul(expand_multinomial(frac.first, true), true);
+        ExprPtr den_exp =
+            expand_mul(expand_multinomial(frac.second, true), true);
+        polys::Poly P = polys::Poly::from_expr(num_exp, {name});
+        polys::Poly Q = polys::Poly::from_expr(den_exp, {name});
+        if (Q.is_zero()) {
+            throw SolverNotImplementedError(
+                "inequality: zero denominator expression");
+        }
+        InequalityTerm term;
+        term.pcoeffs = poly_coefficients(P);
+        term.qcoeffs = poly_coefficients(Q);
+        term.op = inequalities[i].second;
+        terms.push_back(term);
+        std::vector<std::pair<PythonRational, int> > nroots =
+            factor_rational_roots_multi(term.pcoeffs, expr);
+        std::vector<std::pair<PythonRational, int> > droots =
+            factor_rational_roots_multi(term.qcoeffs, expr);
+        for (std::size_t j = 0; j < nroots.size(); ++j)
+            allset.insert(nroots[j].first);
+        for (std::size_t j = 0; j < droots.size(); ++j)
+            allset.insert(droots[j].first);
+    }
+    std::vector<PythonRational> pts(allset.begin(), allset.end());
+    return build_set_from_conditions(terms, pts);
+}
+
+// ---------------------------------------------------------------------------
+// Basic integration and first-order ODEs.
+// ---------------------------------------------------------------------------
+
+bool integrate_basic(const ExprPtr& e, const ExprPtr& x, ExprPtr* out) {
+    const std::string name =
+        static_cast<const Symbol*>(x.get())->name();
+    if (!contains_symbol(e, name)) {
+        *out = mul(e, x);
+        return true;
+    }
+    if (e->is_Add()) {
+        ExprPtr sum = zero();
+        for (std::size_t i = 0; i < e->args().size(); ++i) {
+            ExprPtr part;
+            if (!integrate_basic(e->args()[i], x, &part)) return false;
+            sum = add(sum, part);
+        }
+        *out = sum;
+        return true;
+    }
+    if (e->is_Mul()) {
+        ExprPtr coeff = one();
+        std::vector<ExprPtr> dep;
+        for (std::size_t i = 0; i < e->args().size(); ++i) {
+            if (contains_symbol(e->args()[i], name)) {
+                dep.push_back(e->args()[i]);
+            } else {
+                coeff = mul(coeff, e->args()[i]);
+            }
+        }
+        if (dep.size() != 1) return false;
+        ExprPtr part;
+        if (!integrate_basic(dep[0], x, &part)) return false;
+        *out = mul(coeff, part);
+        return true;
+    }
+    if (is_target_symbol(e, name)) {
+        *out = div(pow(x, Integer::make(2)), Integer::make(2));
+        return true;
+    }
+    if (e->kind() == NodeKind_Exp) {
+        ExprPtr A;
+        ExprPtr B;
+        if (!split_symbolic_linear(e->args()[0], name, &A, &B)) return false;
+        if (!is_provably_zero(B)) return false;
+        if (is_provably_zero(A)) return false;
+        *out = div(e, A);
+        return true;
+    }
+    if (e->kind() == NodeKind_Log) {
+        if (is_target_symbol(e->args()[0], name)) {
+            *out = sub(mul(x, e), x);
+            return true;
+        }
+        return false;
+    }
+    if (e->is_Pow() && is_target_symbol(e->args()[0], name) &&
+        e->args()[1]->is_Rational()) {
+        const Rational& r = static_cast<const Rational&>(*e->args()[1]);
+        if (r.p_str() == "-1" && r.q_str() == "1") {
+            *out = log::make(x);
+            return true;
+        }
+        ExprPtr exponent = e->args()[1];
+        if (ask(exponent, "negative") == Tri_True && false) {
+            // unreachable; kept for clarity of boundary
+        }
+        ExprPtr new_exp = add(exponent, one());
+        if (is_provably_zero(new_exp)) {
+            *out = log::make(x);
+            return true;
+        }
+        ExprPtr power = pow(x, new_exp);
+        *out = div(power, new_exp);
+        return true;
+    }
+    return false;
+}
+
+std::vector<ExprPtr> dsolve_impl(const ExprPtr& rhs, const ExprPtr& x,
+                                 const ExprPtr& y,
+                                 const ExprPtr& constant) {
+    const std::string yname =
+        static_cast<const Symbol*>(y.get())->name();
+    if (!contains_symbol(rhs, yname)) {
+        ExprPtr integral;
+        if (!integrate_basic(rhs, x, &integral)) {
+            throw SolverNotImplementedError(
+                "dsolve: cannot integrate this right-hand side in this slice");
+        }
+        return std::vector<ExprPtr>(1, add(constant, integral));
+    }
+    ExprPtr A;
+    ExprPtr B;
+    if (!split_symbolic_linear(rhs, yname, &A, &B)) {
+        throw SolverNotImplementedError(
+            "dsolve: nonlinear right-hand side is not supported in this "
+            "slice");
+    }
+    if (is_provably_zero(B)) {
+        ExprPtr P;
+        if (!integrate_basic(A, x, &P)) {
+            throw SolverNotImplementedError(
+                "dsolve: cannot integrate homogeneous coefficient in this "
+                "slice");
+        }
+        return std::vector<ExprPtr>(
+            1, mul(constant, exp::make(P)));
+    }
+    const std::string xname =
+        static_cast<const Symbol*>(x.get())->name();
+    if (contains_symbol(B, xname) || !contains_symbol(A, xname)) {
+        if (contains_symbol(B, xname) || contains_symbol(A, xname)) {
+            throw SolverNotImplementedError(
+                "dsolve: non-constant linear coefficients are not supported "
+                "in this slice");
+        }
+        // Constant-coefficient linear ODE y' = a*y + b.
+        if (is_provably_zero(A)) {
+            ExprPtr integral;
+            if (!integrate_basic(B, x, &integral)) {
+                throw SolverNotImplementedError(
+                    "dsolve: cannot integrate this right-hand side in this "
+                    "slice");
+            }
+            return std::vector<ExprPtr>(1, add(constant, integral));
+        }
+        ExprPtr homogeneous = mul(constant, exp::make(mul(A, x)));
+        ExprPtr particular = mul(negative_one(), div(B, A));
+        return std::vector<ExprPtr>(1, add(homogeneous, particular));
+    }
+    throw SolverNotImplementedError(
+        "dsolve: non-constant forcing with variable coefficients is not "
+        "supported in this slice");
+}
+
 }  // namespace
 
 std::vector<ExprPtr> solve(const ExprPtr& equation, const ExprPtr& symbol) {
@@ -688,6 +1277,61 @@ std::vector<ExprPtr> solve(const ExprPtr& equation) {
     }
     ExprPtr sym = Symbol::make(names[0]);
     return solve_expression(equation, sym, 0);
+}
+
+
+std::vector<SolutionMap> solve(const std::vector<ExprPtr>& equations,
+                               const std::vector<ExprPtr>& symbols) {
+    if (equations.empty()) {
+        throw std::invalid_argument("solve: empty equation list");
+    }
+    if (symbols.empty()) {
+        throw std::invalid_argument("solve: empty symbol list");
+    }
+    return solve_linear_system_impl(equations, symbols);
+}
+
+ExprPtr solve_univariate_inequality(const ExprPtr& expr,
+                                    const ExprPtr& symbol,
+                                    RelationalOp op) {
+    if (!expr) throw std::invalid_argument("solve_univariate_inequality: null expression");
+    if (!symbol || !symbol->is_Symbol()) {
+        throw std::invalid_argument(
+            "solve_univariate_inequality: symbol must be a Symbol");
+    }
+    return solve_inequality_impl(expr, symbol, op);
+}
+
+ExprPtr reduce_inequalities(
+    const std::vector<std::pair<ExprPtr, RelationalOp> >& inequalities,
+    const ExprPtr& symbol) {
+    if (!symbol || !symbol->is_Symbol()) {
+        throw std::invalid_argument(
+            "reduce_inequalities: symbol must be a Symbol");
+    }
+    return reduce_inequalities_impl(inequalities, symbol);
+}
+
+std::vector<ExprPtr> dsolve(const ExprPtr& rhs, const ExprPtr& x,
+                            const ExprPtr& y) {
+    return dsolve(rhs, x, y, Symbol::make("C1"));
+}
+
+std::vector<ExprPtr> dsolve(const ExprPtr& rhs, const ExprPtr& x,
+                            const ExprPtr& y, const ExprPtr& constant) {
+    if (!rhs || !x || !y || !constant) {
+        throw std::invalid_argument("dsolve: null argument");
+    }
+    if (!x->is_Symbol() || !y->is_Symbol() || !constant->is_Symbol()) {
+        throw std::invalid_argument(
+            "dsolve: x, y and constant must be Symbols");
+    }
+    if (static_cast<const Symbol*>(x.get())->name() ==
+        static_cast<const Symbol*>(y.get())->name()) {
+        throw std::invalid_argument(
+            "dsolve: independent and dependent symbols must differ");
+    }
+    return dsolve_impl(rhs, x, y, constant);
 }
 
 }  // namespace symcpp
