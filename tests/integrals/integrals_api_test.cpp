@@ -29,7 +29,8 @@ void run(){
  ck(throws_def("1/(x-1)","0","2"), "definite rational crossing pole");
  ck(throws_def("log(x)","0","1"), "definite log endpoint singularity");
  ck(eq(simplify(sub(integrate_definite(P("1/x**2"),X(),Integer::make(-2),Integer::make(-1)),P("1/2"))),zero()), "definite 1/x^2 away from pole");
- ck(throws_int("x**100000000000000000000"), "huge exponent integral boundary");
- ck(throws_int("(x+1)**100000000000000000000"), "huge linear power boundary");
+ { ExprPtr n1=add(Integer::make_str("100000000000000000000"),one());
+   ck(eq(integrate(P("x**100000000000000000000"), X()), div(pow(X(), n1), n1)), "huge exponent exact power-rule integral");
+   ck(eq(integrate(P("(x+1)**100000000000000000000"), X()), div(pow(add(X(),one()), n1), n1)), "huge linear power exact integral"); }
 }}
 int main(){run();std::cout<<"integrals_api: "<<(c-f)<<"/"<<c<<" checks passed\n";return f?1:0;}

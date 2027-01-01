@@ -104,8 +104,8 @@
 - `functions.elementary` 当前仅覆盖 `exp` / `log` / `Exp1` / `Pi` 切片：
   `trigonometric.py`、`hyperbolic.py`、`piecewise.py`、`complexes.py`、
   `miscellaneous.py`、`integers.py`、`_trigonometric_special.py` 与 `Function` /
-  `Application` 基础设施尚未移植。`log(0)` 目前仍抛 `BaseCoreError`（尚未切到上游
-  返回 `zoo` 的行为）；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
+  `Application` 基础设施尚未移植。`log(0)` 与 `log(zoo)` 对齐上游返回 `zoo`
+  （核心无 `NaN` 节点，`exp(zoo)` 抛 `BaseCoreError`）；`exp` 的 Add 合并、Mul 中 `pi*I` 系数与单个 `log` 因子合并
   按上游 `eval` 路径实现，其余分支保持未求值；`log` 的复数代数化仅覆盖
   `r ± r*I`（`log(2+2*I)` 等）的 `atan_table` 特例，其他有理复数的辐角表待后续补齐。
 - C ABI 新增 `sym_evalf(expr, n)`（等价于 `Expr.evalf(n)` 的默认参数）。
@@ -170,7 +170,20 @@
   `simplify_logic`、`conjuncts`/`disjuncts`、`gateinputcount`、`truth_table`、
   `term_to_integer`/`integer_to_term`、整数下标的 `sym_sop_form`/`sym_pos_form`、
   `sym_anf_form`/`sym_anf_coeffs` 与 `sym_bool_minterm`/`maxterm`/`monomial`；
-  `BoolInput` 的位列表/partial 变体只保留 C++ 接口。
+  `BoolInput` 的位列表/partial 变体只保留 C++ 接口。边界加固：位列表/展开项长度
+  超过 `variables.size()` 时 `convert_to_vars_sop/pos/anf` 抛
+  `BaseCoreError("tuple index out of range")`（对齐 Python `IndexError`，杜绝
+  `std::vector::operator[]` 越界读）；Quine-McCluskey 的 `check_pair`/`rem_redundancy`
+  显式拒绝不同位宽行配对并校验行宽一致；`ANFform` 对 `n_vars >= 63` 直接按上游
+  消息格式抛 `BaseCoreError`（避免 `size_t` 移位 `1 << n_vars` 溢出 UB）。
+  切片资源预算：真值表/组合枚举变量数上限 16（`all_product_bits`、partial 非指定变量
+  展开、`truth_table`、`POSform` 全集枚举、`get_truthtable` 与 `simplify_logic`
+  的 `table_vars` 上限均为 16，超限抛 `BaseCoreError`）；显式位列表 `SOPform`
+  不走 `2^n` 枚举，`variables.size() > 16` 仍可按位宽正常计算（位宽上限 65,536，
+  输入项列表单项上限 4,096 项，`simplified_pairs` 项数上限 16,384 项，支配矩阵
+  规模上限 16M 格）；`ANFform` 变量数上限 16；`integer_to_term` 的 `bits` 上限
+  1,000,000（负数 `bits` 仍按 `ibin` 上游语义抛错）。注意 `POSform` 在 `minterms`
+  为空时返回 `False`，与冻结上游 `if not minterms: return false` 完全一致（保留上游语义）。
 - `parsing.sympify` 当前切片：
   - 公共入口位于 `symcpp::parsing`，并在 `symcpp` 根命名空间导出
     `using parsing::parse_expr; using parsing::sympify;`。包含
@@ -207,13 +220,24 @@
       未启用 `ConvertXor` 时做整数异或或 `Xor`。`//`/`%` 仅支持整数并实现 Python
       的 floor/mod 语义，除零抛 `ParseError`；`/` 走 SymPy 除法。
     - 数字字面量拒绝前导零与非法下划线；有理字符串指数限制在 ±1,000,000 以防
-      DoS；任意大整数通过 `cpp_int` 保持。`parse_expr` 不剥离顶层换行，括号内
+      DoS。为与 Python 3.12 `sys.get_int_max_str_digits() == 4300` 对齐并防止
+      O(d²) 十进制转换 DoS，十进制整数字面量（`parse_int_literal_cpp`、
+      `Integer::make_str` 十进制串）与 `Rational` 十进制字符串的十进制数字位数
+      上限为 **4,300**（下划线剥离后、前导零计数），超限抛 `ParseError`/`BaseCoreError`；
+      非十进制 `0x`/`0b`/`0o` 字面量不受 4,300 位限制，采用分治合并（`parse_cpp_int_base_rec`
+      + `pow_base_cpp`）避免 O(N²) 逐位左移。`parse_expr`/`sympify` 输入字符串总长度
+      上限 **4,000,000** 字节（超限抛 `ParseError`）。`Float` 十进制构造的尾数位数切片上限
+      1,000,000 位（内部用分治十进制转大整数 + 位长估计 `msb+log10(2)` 精确校正位数，
+      不再将大整数 `convert_to<std::string>()` 做 O(dps²) 十进制展开），`Float` `dps`
+      限 `1..1,000,000`、`precision`（二进制精度）限 `1..10,000,000`、十进制指数
+      `exp10` 绝对值限 `1,000,000`。`parse_expr` 不剥离顶层换行，括号内
       换行忽略；`sympify` 按上游剥离全部 `\n`（因此 `"x\ny"` 变为 `Symbol('xy')`）。
     - 字符串字面量支持单双引号、三引号、`r/u/b` 前缀与 Python 转义，`f` 前缀明确
       拒绝；`b` 前缀只产生解码后的字符串 token，不区分 Python `bytes` 类型。
     - `oo`/`nan`/`Infinity`/`NegativeInfinity`/`ComplexInfinity`/`NaN` 节点尚缺失，
-      裸用或调用明确报 `ParseError`；`log(0)` 目前仍继承 `functions.elementary` 切片
-      抛 `BaseCoreError` 的边界，上游 `log(zoo)`、`exp(Float)`、`log(Float)`、
+      裸用或调用明确报 `ParseError`；`log(0)` 与 `log(zoo)` 直接求值为 `zoo()`（在
+      `limit` 中因无 `Infinity/-oo` 节点、发散极限仍由 `limits` 切片抛 `LimitError`），
+      `exp(zoo)` 抛 `BaseCoreError`；上游 `exp(Float)`、`log(Float)`、
       `sqrt(complex Float)` 等自动数值求值未接入，解析 golden 随机语料因此只覆盖
       已移植的符号/精确算术与函数构造。`Integer(Float)`、`Rational(Float)` 在本切片
       明确拒绝。
@@ -256,7 +280,9 @@
     `factorrat`/`mersenne_prime_exponent`/`cycle_length`/`randprime`/`Sieve`/
     `sieve`/`factor_cache`、`smoothness`。
   - 已知边界：素数筛缓存上限 `kSieveLimit = 20000000`，`prime`/`primepi` 超过该
-    上限抛 `BaseCoreError`；`composite` 顺序扫描上限 5,000,000；`primerange`
+    上限抛 `BaseCoreError`；`composite` 顺序扫描上限 5,000,000；`nextprime` 的
+    `ith` 扫描上限为 100,000（`ith <= 0` 仍按上游语义抛 `BaseCoreError`，超出
+    扫描上限亦抛 `BaseCoreError`）；`primerange`
     需要显式有限上界；`primorial` 结果必须能装入 `long long`；`isprime` 对
     signed 64 位使用确定性 7 基数 Miller-Rabin；`factorint` 先试除到 1000，再用
     确定性 Pollard Rho（`c=1..1999`、每轮迭代上限 200000），极端困难半素数可能
@@ -1370,8 +1396,40 @@
   `.0`（`1/(x*y)`），并支持 SymPy 的立方根 `cbrt(...)` 特例。测试：
   golden 45/45、API 41/41。
 
-四个接口完成后完整验证：VM（Ubuntu 22.04，GCC 11.4，Ninja Debug）完整
-CTest **74/74** 通过；累计 golden 4713 条、API 794 条。
+四个接口完成后完整验证：VM（Ubuntu 22.04，GCC 11.4）完整 CTest **74/74** 通过。
+
+全量测试计数口径（按 74 个 CTest 目标的实际输出汇总，可直接复现，替代早期
+未写明范围的历史局部累加值 `4713`/`794`）：
+- 输出对照 golden（各 golden runner 打印的全部 `X/Y passed` 行求和，含
+  `str`/`srepr`/LaTeX/设置矩阵与 `evalf` 数值对照，不含 `assumptions`）：
+  **14,893 / 14,893** 通过（38 个目标）；
+- 假设属性 golden（`golden`/`elementary`/`combinatorial` 三个 `assumptions` 测试
+  的 `X/Y passed` 合计）：**24,128 / 24,128** 通过；
+- 直接 API 断言（31 个 `*_api` 测试二进制，按每个目标只取一种输出格式计一次：
+  优先 `X/Y passed`，否则 `passed X/Y`，否则 `N checks passed`；含
+  `ntheory_api` 106、`domains_api` 150、`polytools_api` 169 这类只打印
+  `N checks passed` 的目标）：**2,128 / 2,128** 条全部通过；
+- `capi_smoke`（输出 `capi smoke: ok`）与 `robustness`（输出 `robustness: ok`，
+  内含敌意/边界根源回归断言集）为独立专项测试目标，通过但不在上述 `N/M` 求和内。
+
+## 深度加固与资源预算汇总（第 3–5 批根源修复）
+
+本节汇总在边界攻击/敌意 fuzz 与通读源码过程中定位并根源修复的问题，以及为
+防止无 Swap 小内存机器出现 OOM-kill（SIGKILL 无法被 `try/catch` 捕获）和长任务
+挂死而设定的显式切片预算。所有超预算路径均抛受控异常（C ABI 映射为非 `SYM_OK`
+的 `sym_last_status()`），不做外层 try/catch 吞错糊弄。
+
+| 范围 | 根因修复与对齐上游的行为 | 资源预算 / 边界 |
+|---|---|---|
+| 大整数开方 `isqrt_int` | 原直接调 Boost `eval_integer_sqrt` 逐位非恢复开方（O(N²)），高精度 `Float('1e100000')**(1/10**23)` 反复调用时单次 25s+；改为 mpmath `isqrt_fast` 结构的 Newton 倒数开方（`bitlen > 1024` 精度倍增 Newton，小整数保留精确 `sqrt`），末步用纯增量 `s²` 比较加减精确校正到 `floor(sqrt(x))` | 20,000 随机大整数与 Boost 结果一致；该 `Float` 幂在 Release 约 4s 完成（上游纯 Python mpmath 约 6.4s，字符串逐位一致） |
+| 整数幂与精确开方 | `pow_int` 位长预算与平方累乘、`exact_nth_root` Newton 化 | `pow_int` 20M-bit 预算 |
+| `mpf` 工作精度与指数 | `mpf_log_hypot` 原 `prec + extra - min_exp` 裸加减溢出，改 checked 指数运算并夹紧工作精度；`ln2/pi/ln10/e` 常数表内部预留 guard bits 不被护栏误拒；`agm_fixed`/`exp_series` 的迭代次数与 `v*v` 平方耗时经纯 Python mpmath（无 gmpy2）实测对照确认与上游一致且 SymC++ 快 1.5–2.2 倍（非移植 bug，保持上游公式不改） | `kMaxMpfWorkPrec = 2,000,000` bit 工作精度上限（覆盖 `mpf_sqrt/pow_int/ln/exp/atan/atan2/pow/log_hypot/cos_sin/constant_mpf`；不影响 `Float('1e100000')` 的 332,199 bit 与 `evalf` 10 万 dps）；`mpf_to_str` 小数位 `1..1,000,000`；`evalf` `n <= 100,000`、`maxn <= 1,000,000` |
+| 哈希与十进制位数热路径 | `num_digits_int` 原对大整数 `convert_to<std::string>()` 求十进制位数（O(dps²)，`1e100000`/`2e5`/`4e5` 实测 81ms/367ms/1282ms），改 `msb+1` 估位数 + `pow_int(10, est)` 精确校正一次；`decimal_to_rational` 尾数改分治解析；`Rational::hash`/`Float::hash` 原每次把大整数转十进制字符串再逐字符 mix，改基于 limb 的 `std::hash<cpp_int>`（与 `==` 一致）；`parse_decimal` 指数先剥前导零再判位数 | 见解析器/Float 4,300 位与 100 万位上限；`Float('1e1000000')` 构造瞬时完成且 `_prec == 3,321,935` 与上游一致 |
+| 字符串往返与 64 位截断 | `Matrices`/`integrals`/`integerring`/`rationalfield` 中 `std::stoll(r.p_str())`、`p_str()=="0"` 等字符串中转全部改为直接读 `Rational` 内部 `p/q`（`cpp_int`）做范围比较后 `convert_to<long long>()`；超 signed 64 位仍抛原有异常类型与原文案（`MatrixError`/`BaseCoreError`），彻底避开 Boost 超范围 `convert_to` 静默按模 \(2^{64}\) 截断与 `stoll` 异常类型漂移 | `ZZ`/`QQ` 域 64 位存储、`Matrix` 有理特征多项式系数 64 位、`Matrix` 整数幂指数 64 位（同既有契约） |
+| `PyValue` 深链析构栈溢出 | 原 `SequenceData` 默认析构按 `shared_ptr` 嵌套深度递归释放，构造 10 万/50 万层深链离开作用域即 `stack-overflow`（`repr`/`compare` 的 512 深度护栏挡不住析构）；改为自定义 `~SequenceData()` 在堆上用 `pending` 栈迭代拆链：仅当子链 `use_count()==1` 时接管并先 `reset` 子引用再释放节点，共享子树安全降引用，公开头布局不变 | `repr`/`str`/`compare` 深度上限 512（超限抛 `UtilitiesError`）；任意深度深链析构无栈溢出、无泄漏（ASan+LSan `detect_leaks=1` 验证 30 万层交替链与 10 万层共享子树深链） |
+| 布尔代数 `boolalg` 越界与移位 UB | `convert_to_vars_sop/pos/anf` 按位列表长度循环直接 `variables[n]`，上游 Python 此处抛 `IndexError` 而 C++ 越界读；实测 `SOPform({}, {0})`、`bool_minterm({1,0,1}, {x})` 等 4 入口在 Release 下 3 个 SIGSEGV、1 个野指针 SIGABRT。已根源修复为超 `variables.size()` 抛 `BaseCoreError("tuple index out of range")`；`check_pair`/`rem_redundancy` 补行宽相等判断；`ANFform` 与 `simplify_logic` 的 `1 << n` 移位在移位前判上限杜绝 `size_t` 移位 UB | 真值表/组合枚举 16 变量上限、显式位列表 `SOPform` 位宽 65,536、输入项列表 4,096、Quine-McCluskey 项数 16,384、支配矩阵 16M 格、`ANFform` 16 变量、`integer_to_term` `bits <= 1,000,000` |
+| 求和分组比较器 `Add::make` | 原用 `std::map<ExprPtr, NumVal, SortKeyLess>` 做同类项分组，`SortKeyLess` 走无缓存的 `default_sort_key` 全键比较：每次 map 查找/插入都重建 KeyInfo，内部还对 Add 调 `as_ordered_terms`（再建多个 `SortKeyLess` map 并排序）、对数字调 `number_str` 转十进制串；expand 构造千项 Add 时放大成千万次比较。上游 SymPy `Add.flatten` 只用哈希 dict 分组、最后按 `Basic.compare` 排序；C++ 的 `Basic::compare` 已是覆盖全部 35 个 `NodeKind` 的结构全序（无平局）。改为 `std::map<ExprPtr, NumVal, BasicCompareLess>` 分组后最终排序比较器不变，语义一致 | 敌意 `limit(e, x, 2)` 复现中 `sort_key_cmp` 调用 10,870,558 → 3,481 次；`simplify(sub)` 1029 → 298 ms，`limit` 2063 → 397 ms（Release），ASan+UBSan 实测 6.95 s（fuzz 驱动器 AST 模式 run alarm 相应上调至 15 s） |
+| 数论 `nextprime` 扫描预算 | 原 `nextprime(n, ith)` 对 `ith` 无上限，`ith=10^12` 会执行万亿次素性测试挂死（`ith <= 0` 与 64 位溢出原已拦截）；补 `ith` 扫描预算。另实测 `n < 2` 时 `ith=1..6` 矩阵与冻结 SymPy `[2,3,5,7,11,13]` 完全一致 | `nextprime` `1 <= ith <= 100,000`（`composite` 上限 5,000,000、`kSieveLimit = 20,000,000` 维持不变） |
 
 ## 构建与测试
 

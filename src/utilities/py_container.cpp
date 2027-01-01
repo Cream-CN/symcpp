@@ -78,7 +78,40 @@ struct PyValue::SequenceData {
     SequenceData() : items() {}
     explicit SequenceData(std::vector<PyValue> values)
         : items(std::move(values)) {}
+    ~SequenceData();
 };
+
+PyValue::SequenceData::~SequenceData() {
+    // Iterative teardown: default shared_ptr destruction recurses once per
+    // nesting level (~vector<PyValue> -> ~PyValue -> ~shared_ptr -> _M_dispose),
+    // overflowing the call stack for deeply nested containers even though
+    // repr/compare depth guards never run during scope-exit destruction.
+    std::vector<std::shared_ptr<SequenceData> > pending;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        std::shared_ptr<const SequenceData>& ref = items[i].sequence_;
+        if (ref.use_count() == 1) {
+            pending.push_back(std::const_pointer_cast<SequenceData>(ref));
+        }
+        ref.reset();
+    }
+    items.clear();
+
+    while (!pending.empty()) {
+        std::shared_ptr<SequenceData> node = std::move(pending.back());
+        pending.pop_back();
+        SequenceData* raw = node.get();
+        for (std::size_t i = 0; i < raw->items.size(); ++i) {
+            std::shared_ptr<const SequenceData>& child = raw->items[i].sequence_;
+            if (child.use_count() == 1) {
+                pending.push_back(std::const_pointer_cast<SequenceData>(child));
+            }
+            child.reset();
+        }
+        raw->items.clear();
+        // `node` now owns a SequenceData with no remaining child buffers, so
+        // its own ~SequenceData() on scope exit does no recursive teardown.
+    }
+}
 
 PyValue::PyValue()
     : kind_(NONE),

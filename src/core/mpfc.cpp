@@ -3,9 +3,11 @@
 // needed by sympy.core.evalf.  All fixed-point routines keep mpmath's
 // floor-rounding shift semantics.
 #include "core/mpf_internal.hpp"
+#include "symcpp/core/coreerrors.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <utility>
 
@@ -15,13 +17,11 @@ namespace detail {
 // ---- fixed-point helpers ----------------------------------------------------
 
 cpp_int rshift(const cpp_int& x, long long n) {
-    if (n >= 0) return cpp_int(x >> static_cast<unsigned long long>(n));
-    return cpp_int(x << static_cast<unsigned long long>(-n));
+    return shr(x, n);
 }
 
 cpp_int lshift(const cpp_int& x, long long n) {
-    if (n >= 0) return cpp_int(x << static_cast<unsigned long long>(n));
-    return cpp_int(x >> static_cast<unsigned long long>(-n));
+    return shl(x, n);
 }
 
 namespace {
@@ -165,6 +165,7 @@ cpp_int e_compute(long long prec) {
 
 // def_mpf_constant (libelefun.py:101).
 Mpf constant_mpf(cpp_int (*fixed)(long long), long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     const long long wp = prec + 20;
     cpp_int v = fixed(wp);
     if (rnd == RoundUp || rnd == RoundCeiling) v += 1;
@@ -542,29 +543,44 @@ IntPair cos_sin_basecase(const cpp_int& xin, long long prec) {
 // mod_pi2 (libelefun.py:1288).
 void mod_pi2(const cpp_int& man, long long exp, long long mag, long long wp, cpp_int& t_out,
              cpp_int& n_out, long long& wp_out) {
+    // Argument reduction for sin/cos/tan needs roughly mag extra bits of pi to
+    // recover precision after cancelling x's integer part.  Without a budget,
+    // a tiny input string like "sin(1e1000000000)" (mag ~ 3.3e9 bits) would try
+    // to compute pi to billions of bits and hang/OOM.  Bound working precision
+    // and convergence iterations (also avoiding 20LL << i shift UB for i>=59).
+    if (mag > 2000000LL || wp > 2000000LL) {
+        throw BaseCoreError("mpf: trig argument reduction precision exceeds slice budget");
+    }
     if (mag > 0) {
         long long i = 0;
         while (true) {
-            const long long cancellation_prec = 20LL << i;
-            const long long wpmod = wp + mag + cancellation_prec;
+            if (i >= 20) {
+                throw BaseCoreError("mpf: trig argument reduction failed to converge");
+            }
+            const long long cancellation_prec = 20LL * (1LL << i);
+            const long long wpmod = checked_add_exp(checked_add_exp(wp, mag), cancellation_prec);
+            if (wpmod > 8000000LL) {
+                throw BaseCoreError("mpf: trig argument reduction precision exceeds slice budget");
+            }
             const cpp_int pi2 = pi_fixed(wpmod - 1);
             const cpp_int pi4 = pi2 >> 1;
-            const long long offset = wpmod + exp;
+            const long long offset = checked_add_exp(wpmod, exp);
             cpp_int t = shl(man, offset);
             const cpp_int n = t / pi2;
             const cpp_int y = t - n * pi2;
             cpp_int small = (y > pi4) ? (pi2 - y) : y;
-            if ((small >> static_cast<unsigned long long>(wp + mag - 10)) != 0) {
+            const long long sh_mag = checked_sub_exp(checked_add_exp(wp, mag), 10);
+            if (shr(small, sh_mag) != 0) {
                 n_out = n;
-                t_out = y >> static_cast<unsigned long long>(mag);
-                wp_out = wpmod - mag;
+                t_out = shr(y, mag);
+                wp_out = checked_sub_exp(wpmod, mag);
                 return;
             }
             ++i;
         }
     }
-    wp += -mag;
-    const long long offset = exp + wp;
+    wp = checked_sub_exp(wp, mag);
+    const long long offset = checked_add_exp(exp, wp);
     t_out = shl(man, offset);
     n_out = 0;
     wp_out = wp;
@@ -575,6 +591,7 @@ void mod_pi2(const cpp_int& man, long long exp, long long mag, long long wp, cpp
 // ---- constants --------------------------------------------------------------
 
 cpp_int ln2_fixed(long long prec) {
+    check_mpf_work_prec(prec + 10000);
     static FixedMemo memo;
     cpp_int out;
     if (memo_lookup(memo, prec, out)) return out;
@@ -585,6 +602,7 @@ cpp_int ln2_fixed(long long prec) {
 }
 
 cpp_int ln10_fixed(long long prec) {
+    check_mpf_work_prec(prec + 10000);
     static FixedMemo memo;
     cpp_int out;
     if (memo_lookup(memo, prec, out)) return out;
@@ -595,6 +613,7 @@ cpp_int ln10_fixed(long long prec) {
 }
 
 cpp_int pi_fixed(long long prec) {
+    check_mpf_work_prec(prec + 10000);
     static FixedMemo memo;
     cpp_int out;
     if (memo_lookup(memo, prec, out)) return out;
@@ -605,6 +624,7 @@ cpp_int pi_fixed(long long prec) {
 }
 
 cpp_int e_fixed(long long prec) {
+    check_mpf_work_prec(prec + 10000);
     static FixedMemo memo;
     cpp_int out;
     if (memo_lookup(memo, prec, out)) return out;
@@ -622,6 +642,7 @@ Mpf mpf_e(long long prec, Round rnd) { return constant_mpf(&e_fixed, prec, rnd);
 // ---- elementary functions ---------------------------------------------------
 
 Mpf mpf_pow(const Mpf& s, const Mpf& t, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (s.sign && t.exp < 0) {
         throw ComplexResult("negative number raised to a fractional power");
     }
@@ -648,18 +669,22 @@ Mpf mpf_pow(const Mpf& s, const Mpf& t, long long prec, Round rnd) {
 }
 
 Mpf mpf_ln(const Mpf& x, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (x.man == 0) {
         if (mpf_eq(x, fzero())) return fninf();
         if (mpf_eq(x, finf())) return finf();
         if (mpf_is_nan(x)) return fnan();
     }
     if (x.sign) throw ComplexResult("logarithm of a negative number");
-    long long wp = prec + 20;
+    long long wp = checked_add_exp(prec, 20);
     if (x.man == 1) {
         if (x.exp == 0) return fzero();
         return from_man_exp(cpp_int(x.exp) * ln2_fixed(wp), -wp, prec, rnd);
     }
-    const long long mag = x.exp + x.bc;
+    const long long mag = checked_add_exp(x.exp, x.bc);
+    if (mag == std::numeric_limits<long long>::min()) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
     const long long abs_mag = mag < 0 ? -mag : mag;
     if (abs_mag <= 1) {
         const int tsign = static_cast<int>(1 - abs_mag);
@@ -669,10 +694,10 @@ Mpf mpf_ln(const Mpf& x, long long prec, Round rnd) {
         const long long tbc = bitlen(tman);
         const long long cancellation = x.bc - tbc;
         if (cancellation > wp) {
-            const Mpf t = normalize(tsign, tman, abs_mag - x.bc, tbc, tbc, RoundNearest);
+            const Mpf t = normalize(tsign, tman, checked_sub_exp(abs_mag, x.bc), tbc, tbc, RoundNearest);
             return mpf_perturb(t, tsign, prec, rnd);
         }
-        wp += cancellation;
+        wp = checked_add_exp(wp, cancellation);
         const long long wpb = bitlen(cpp_int(wp));
         if (wpb <= cancellation) {
             const cpp_int a = to_fixed(x, wp);
@@ -687,13 +712,13 @@ Mpf mpf_ln(const Mpf& x, long long prec, Round rnd) {
     }
     cpp_int m;
     if (wp <= 2500) {
-        m = log_taylor_cached(lshift(x.man, wp - x.bc), wp);
+        m = log_taylor_cached(lshift(x.man, checked_sub_exp(wp, x.bc)), wp);
         if (mag != 0) m += cpp_int(mag) * ln2_fixed(wp);
     } else {
         const long long optimal_mag = -wp / 20;
-        const long long n = optimal_mag - mag;
+        const long long n = checked_sub_exp(optimal_mag, mag);
         Mpf xs = mpf_shift(x, n);
-        wp += (-optimal_mag);
+        wp = checked_add_exp(wp, -optimal_mag);
         m = -log_agm(to_fixed(xs, wp), wp);
         m -= cpp_int(n) * ln2_fixed(wp);
     }
@@ -701,31 +726,45 @@ Mpf mpf_ln(const Mpf& x, long long prec, Round rnd) {
 }
 
 Mpf mpf_exp(const Mpf& x, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (x.man != 0) {
-        const long long mag = x.bc + x.exp;
-        const long long wp = prec + 14;
+        // mag = bc + exp is the binary order of magnitude of x (bit length of
+        // the integer part for |x| >= 1).  Use checked 64-bit exponent math
+        // throughout so crafted exponents cannot wrap long long.
+        const long long mag = checked_add_exp(x.bc, x.exp);
+        const long long wp = checked_add_exp(prec, 14);
+        // exp(x) has binary exponent about x / ln(2).  Once |x| >= 2**50 the
+        // exponent exceeds ~1.6e15, beyond this slice's fixed-width Mpf
+        // exponent budget (cf. kMaxDecimalExponent in mpf.cpp) and dangerous
+        // for fixed-point shifts.  Reject as a domain error before shifting.
+        if (mag > 50) {
+            throw BaseCoreError("mpf: exponent overflow");
+        }
         cpp_int man = x.sign ? -x.man : x.man;
         if (prec > 600 && x.exp >= 0) {
-            const Mpf e = mpf_e(wp + static_cast<long long>(1.45 * static_cast<double>(mag)));
+            const cpp_int extra = (cpp_int(mag) * 145) / 100;
+            const long long eprec = checked_add_exp(wp, checked_cpp_to_ll(extra));
+            const Mpf e = mpf_e(eprec);
             return mpf_pow_int(e, man << static_cast<unsigned long long>(x.exp), prec, rnd);
         }
         if (mag < -wp) return mpf_perturb(fone(), x.sign, prec, rnd);
         cpp_int t;
         cpp_int n = 0;
         if (mag > 1) {
-            const long long wpmod = wp + mag;
-            const long long offset = x.exp + wpmod;
-            t = shl(man, offset);
+            const long long wpmod = checked_add_exp(wp, mag);
+            const long long offset = checked_add_exp(x.exp, wpmod);
+            t = lshift(man, offset);
             const cpp_int lg2 = ln2_fixed(wpmod);
             n = floor_div(t, lg2);
             t = floor_mod(t, lg2);
-            t >>= static_cast<unsigned long long>(mag);
+            t = lshift(t, -mag);
         } else {
-            const long long offset = x.exp + wp;
-            t = shl(man, offset);
+            const long long offset = checked_add_exp(x.exp, wp);
+            t = lshift(man, offset);
         }
         const cpp_int r = exp_basecase(t, wp);
-        return from_man_exp(r, n.convert_to<long long>() - wp, prec, rnd);
+        const long long n_ll = checked_cpp_to_ll(n);
+        return from_man_exp(r, checked_sub_exp(n_ll, wp), prec, rnd);
     }
     if (x.exp == 0) return fone();
     if (mpf_eq(x, fninf())) return fzero();
@@ -733,6 +772,7 @@ Mpf mpf_exp(const Mpf& x, long long prec, Round rnd) {
 }
 
 Mpf mpf_log_hypot(const Mpf& a_in, const Mpf& b_in, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     Mpf a = a_in;
     Mpf b = b_in;
     if (b.man == 0) std::swap(a, b);
@@ -749,26 +789,32 @@ Mpf mpf_log_hypot(const Mpf& a_in, const Mpf& b_in, long long prec, Round rnd) {
     Mpf a2 = mpf_mul(a, a);
     Mpf b2 = mpf_mul(b, b);
     const long long extra = 20;
-    Mpf h2 = mpf_add(a2, b2, prec + extra);
+    const long long wp0 = checked_add_exp(prec, extra);
+    Mpf h2 = mpf_add(a2, b2, wp0);
     const Mpf cancelled = mpf_add(h2, fnone(), 10);
     const long long mag_cancelled = cancelled.exp + cancelled.bc;
     if (mpf_eq(cancelled, fzero()) || mag_cancelled < -extra / 2) {
-        h2 = mpf_add(a2, b2, prec + extra - std::min(a2.exp, b2.exp));
+        long long wp_c = checked_sub_exp(wp0, std::min(a2.exp, b2.exp));
+        if (wp_c > kMaxMpfWorkPrec) wp_c = kMaxMpfWorkPrec;
+        if (wp_c < 1) wp_c = 1;
+        h2 = mpf_add(a2, b2, wp_c);
     }
     return mpf_shift(mpf_ln(h2, prec, rnd), -1);
 }
 
 Mpf mpf_atan(const Mpf& x, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (x.man == 0) {
         if (mpf_eq(x, fzero())) return fzero();
         if (mpf_eq(x, finf())) return atan_inf(0, prec, rnd);
         if (mpf_eq(x, fninf())) return atan_inf(1, prec, rnd);
         return fnan();
     }
-    const long long mag = x.exp + x.bc;
-    if (mag > prec + 20) return atan_inf(x.sign, prec, rnd);
-    if (-mag > prec + 20) return mpf_perturb(x, 1 - x.sign, prec, rnd);
-    long long wp = prec + 30 + (mag < 0 ? -mag : mag);
+    const long long mag = checked_add_exp(x.exp, x.bc);
+    const long long prec_bound = checked_add_exp(prec, 20);
+    if (mag > prec_bound) return atan_inf(x.sign, prec, rnd);
+    if (mag < -prec_bound) return mpf_perturb(x, 1 - x.sign, prec, rnd);
+    long long wp = checked_add_exp(checked_add_exp(prec, 30), (mag < 0 ? -mag : mag));
     Mpf xx = x;
     bool reciprocal = false;
     if (mag >= 2) {
@@ -787,6 +833,7 @@ Mpf mpf_atan(const Mpf& x, long long prec, Round rnd) {
 }
 
 Mpf mpf_atan2(const Mpf& y, const Mpf& x, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (y.man == 0) {
         if (mpf_eq(y, fzero()) && !mpf_is_nan(x)) {
             if (mpf_sign(x) >= 0) return fzero();
@@ -826,12 +873,13 @@ Mpf mpf_atan2(const Mpf& y, const Mpf& x, long long prec, Round rnd) {
 namespace {
 
 Mpf cos_sin_impl(const Mpf& x, long long prec, Round rnd, int which) {
+    check_mpf_work_prec(prec);
     if (x.man == 0) {
         if (which == 1 || which == 3) return fone();
         return fzero();
     }
-    const long long mag = x.bc + x.exp;
-    long long wp = prec + 10;
+    const long long mag = checked_add_exp(x.bc, x.exp);
+    long long wp = checked_add_exp(prec, 10);
     if (mag < 0 && mag < -wp) {
         if (which == 1) return mpf_perturb(fone(), 1, prec, rnd);
         return mpf_perturb(x, 1 - x.sign, prec, rnd);
@@ -864,12 +912,13 @@ Mpf cos_sin_impl(const Mpf& x, long long prec, Round rnd, int which) {
 }  // namespace
 
 std::pair<Mpf, Mpf> mpf_cos_sin(const Mpf& x, long long prec, Round rnd, int which) {
+    check_mpf_work_prec(prec);
     if (which == 1) return std::make_pair(cos_sin_impl(x, prec, rnd, 1), fzero());
     if (which == 2) return std::make_pair(cos_sin_impl(x, prec, rnd, 2), fzero());
     if (which == 3) return std::make_pair(cos_sin_impl(x, prec, rnd, 3), fzero());
     if (x.man == 0) return std::make_pair(fone(), fzero());
-    const long long mag = x.bc + x.exp;
-    long long wp = prec + 10;
+    const long long mag = checked_add_exp(x.bc, x.exp);
+    long long wp = checked_add_exp(prec, 10);
     if (mag < 0 && mag < -wp) {
         return std::make_pair(mpf_perturb(fone(), 1, prec, rnd),
                               mpf_perturb(x, 1 - x.sign, prec, rnd));
@@ -1054,26 +1103,33 @@ Mpc mpc_pow_int(const Mpc& z, const cpp_int& n, long long prec, Round rnd) {
     if (n < 0) return mpc_reciprocal(mpc_pow_int(z, -n, prec + 4), prec, rnd);
     cpp_int aman = z.re.sign ? -z.re.man : z.re.man;
     cpp_int bman = z.im.sign ? -z.im.man : z.im.man;
-    const long long de = z.re.exp - z.im.exp;
-    const long long abs_de = de < 0 ? -de : de;
+    const cpp_int de_cpp = cpp_int(z.re.exp) - cpp_int(z.im.exp);
+    const cpp_int abs_de_cpp = de_cpp < 0 ? -de_cpp : de_cpp;
     const long long ab = std::max(z.re.bc, z.im.bc);
-    const bool small_n = n < 1000000;
-    const cpp_int exact_size = n * cpp_int(abs_de + ab);
-    if (small_n && exact_size < 10000 && std::min(z.re.bc, z.im.bc) >= 0) {
+    const bool small_n = n < 1000000 && n > -1000000;
+    const cpp_int exact_size = n * (abs_de_cpp + cpp_int(ab));
+    if (small_n && exact_size >= 0 && exact_size < 10000 &&
+        abs_de_cpp < cpp_int(100000) && ab < 100000 &&
+        std::min(z.re.bc, z.im.bc) >= 0) {
+        const long long de = de_cpp.convert_to<long long>();
+        const long long abs_de = abs_de_cpp.convert_to<long long>();
+        (void)abs_de;
         long long aexp = z.re.exp;
         long long bexp = z.im.exp;
         if (de > 0) {
-            aman <<= static_cast<unsigned long long>(de);
+            aman = aman << static_cast<unsigned long long>(de);
             aexp = bexp;
         } else {
-            bman <<= static_cast<unsigned long long>(-de);
+            bman = bman << static_cast<unsigned long long>(-de);
             bexp = aexp;
         }
         const std::pair<cpp_int, cpp_int> ri = complex_int_pow(aman, bman, n);
-        const cpp_int ne = n * aexp;
-        const cpp_int nb = n * bexp;
-        return mpc_make(from_man_exp(ri.first, ne.convert_to<long long>(), prec, rnd),
-                        from_man_exp(ri.second, nb.convert_to<long long>(), prec, rnd));
+        const cpp_int ne = n * cpp_int(aexp);
+        const cpp_int nb = n * cpp_int(bexp);
+        const long long ne_ll = checked_cpp_to_ll(ne);
+        const long long nb_ll = checked_cpp_to_ll(nb);
+        return mpc_make(from_man_exp(ri.first, ne_ll, prec, rnd),
+                        from_man_exp(ri.second, nb_ll, prec, rnd));
     }
     return mpc_exp(mpc_mul_int(mpc_ln(z, prec + 10), n, prec + 10), prec, rnd);
 }

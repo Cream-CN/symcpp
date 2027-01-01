@@ -4,6 +4,7 @@
 #include "symcpp/core/exprtools.hpp"
 
 #include <algorithm>
+#include <climits>
 #include <map>
 #include <set>
 #include <utility>
@@ -95,16 +96,11 @@ std::pair<ExprPtr, ExprPtr> as_coeff_mul_rational(const ExprPtr& expr) {
     return std::make_pair(one(), expr);
 }
 
-long long cpp_int_to_ll(const cpp_int& v) {
-    try {
-        return v.convert_to<long long>();
-    } catch (const std::exception&) {
-        throw BaseCoreError("decompose_power: exponent out of range");
-    }
-}
-
-// decompose_power(expr) -> (base, integer exponent).
-std::pair<ExprPtr, long long> decompose_power(const ExprPtr& expr) {
+// decompose_power(expr) -> (base, integer exponent). Keep exponents as exact
+// cpp_int values like upstream's unbounded Python ints: Term's num_map/den_map
+// already store ExprPtr integer exponents, so narrowing to long long silently
+// truncated large exponents via convert_to or overflowed on |LLONG_MIN|=2**63.
+std::pair<ExprPtr, cpp_int> decompose_power(const ExprPtr& expr) {
     std::pair<ExprPtr, ExprPtr> be = detail::factors_as_base_exp(expr);
     ExprPtr base = be.first;
     ExprPtr exp = be.second;
@@ -115,15 +111,15 @@ std::pair<ExprPtr, long long> decompose_power(const ExprPtr& expr) {
             if (!exp->is_Integer()) {
                 base = pow(base, detail::make_rat(cpp_int(1), q));
             }
-            return std::make_pair(base, cpp_int_to_ll(p));
+            return std::make_pair(base, p);
         }
-        return std::make_pair(expr, 1);
+        return std::make_pair(expr, cpp_int(1));
     }
     std::pair<ExprPtr, ExprPtr> cm = as_coeff_mul_rational(exp);
     ExprPtr coeff = cm.first;
     ExprPtr tail = cm.second;
     if (eq(coeff, negative_one())) {
-        return std::make_pair(pow(base, tail), -1);
+        return std::make_pair(pow(base, tail), cpp_int(-1));
     }
     if (!eq(coeff, one())) {
         if (!coeff->is_Rational()) return std::make_pair(expr, 1);
@@ -131,9 +127,9 @@ std::pair<ExprPtr, long long> decompose_power(const ExprPtr& expr) {
         detail::rat_parts(coeff, p, q);
         ExprPtr frac = detail::make_rat(cpp_int(1), q);
         ExprPtr new_tail = detail::factors_keep_coeff(frac, tail, true, false);
-        return std::make_pair(pow(base, new_tail), cpp_int_to_ll(p));
+        return std::make_pair(pow(base, new_tail), p);
     }
-    return std::make_pair(expr, 1);
+    return std::make_pair(expr, cpp_int(1));
 }
 
 ExprPtr raw_add_terms(std::vector<ExprPtr> args) {
@@ -222,16 +218,16 @@ struct Term {
         std::map<ExprPtr, ExprPtr, detail::BasicCompareLess> num_map;
         std::map<ExprPtr, ExprPtr, detail::BasicCompareLess> den_map;
         for (const ExprPtr& factor : cm.second) {
-            std::pair<ExprPtr, long long> de = decompose_power(factor);
+            std::pair<ExprPtr, cpp_int> de = decompose_power(factor);
             ExprPtr base = de.first;
-            long long exp = de.second;
+            const cpp_int exp = de.second;
             if (base->is_Add()) {
                 std::pair<ExprPtr, ExprPtr> prim = add_primitive(base);
-                coeff = mul(coeff, pow(prim.first, Integer::make(exp)));
+                coeff = mul(coeff, pow(prim.first, detail::make_int(exp)));
                 base = prim.second;
             }
             if (exp > 0) {
-                ExprPtr ie = Integer::make(exp);
+                ExprPtr ie = detail::make_int(exp);
                 auto it = num_map.find(base);
                 if (it == num_map.end()) {
                     num_map[base] = ie;
@@ -239,7 +235,7 @@ struct Term {
                     it->second = Add::make({it->second, ie});
                 }
             } else if (exp < 0) {
-                ExprPtr ie = Integer::make(-exp);
+                ExprPtr ie = detail::make_int(-exp);
                 auto it = den_map.find(base);
                 if (it == den_map.end()) {
                     den_map[base] = ie;
@@ -269,11 +265,6 @@ struct Term {
 
     Term quo(const Term& other) const { return mul_term(other.inv()); }
 
-    Term pow_term(long long other) const {
-        if (other < 0) return inv().pow_term(-other);
-        ExprPtr c = pow(coeff, Integer::make(other));
-        return Term(c, numer.pow(other), denom.pow(other));
-    }
 };
 
 ExprPtr rational_coeff_or_throw(const ExprPtr& c) {
@@ -440,6 +431,7 @@ std::pair<ExprPtr, ExprPtr> acp_add(const ExprPtr& expr, bool radical,
         std::set<cpp_int> common_q;
         bool have_common = false;
         bool all_processed = true;
+        bool radical_budget_ok = true;
         for (const ExprPtr& m : args) {
             std::vector<ExprPtr> factors;
             if (m->is_Mul()) {
@@ -459,10 +451,24 @@ std::pair<ExprPtr, ExprPtr> acp_add(const ExprPtr& expr, bool radical,
                 cpp_int bp, bq;
                 detail::rat_parts(b, bp, bq);
                 cpp_int ab = bp < 0 ? -bp : bp;
-                cpp_int val = 1;
-                for (cpp_int k = 0; k < ep; ++k) val *= ab;
+                // Upstream computes abs(b)**e.p to extract gcd roots; linear
+                // multiplication by ep loops forever and materializes exabyte
+                // integers for exponents like (10**23-23)/10**23. Use binary
+                // pow_int under an explicit bit budget; radical extraction is
+                // an optional identity-preserving refactor, so skipping it on
+                // over-budget powers is mathematically exact.
+                const cpp_int ab_bits =
+                    ab == 0 ? cpp_int(1)
+                            : cpp_int(static_cast<unsigned long long>(
+                                          boost::multiprecision::msb(ab))) + 1;
+                if (ep * ab_bits > cpp_int(1000000)) {
+                    radical_budget_ok = false;
+                    break;
+                }
+                cpp_int val = detail::pow_int(ab, ep);
                 term_rads[eq].push_back(val);
             }
+            if (!radical_budget_ok) break;
             if (term_rads.empty()) {
                 all_processed = false;
                 break;
@@ -490,21 +496,36 @@ std::pair<ExprPtr, ExprPtr> acp_add(const ExprPtr& expr, bool radical,
             }
             rads.push_back(term_rads);
         }
-        if (all_processed && !common_q.empty()) {
+        if (all_processed && radical_budget_ok && !common_q.empty()) {
             std::vector<std::map<cpp_int, cpp_int> > reduced;
             for (std::size_t ri = 0; ri < rads.size(); ++ri) {
                 std::map<cpp_int, cpp_int> one_map;
                 for (std::set<cpp_int>::const_iterator it = common_q.begin();
                      it != common_q.end(); ++it) {
                     cpp_int prod = 1;
+                    unsigned long long pbits = 0;
                     const std::vector<cpp_int>& vals = rads[ri][*it];
                     for (std::size_t vi = 0; vi < vals.size(); ++vi) {
-                        prod *= vals[vi];
+                        const cpp_int& vv = vals[vi];
+                        cpp_int av = vv < 0 ? -vv : vv;
+                        unsigned long long vb =
+                            av == 0 ? 1ULL
+                                    : static_cast<unsigned long long>(
+                                          boost::multiprecision::msb(av)) + 1ULL;
+                        if (pbits + vb > 4000000ULL) {
+                            radical_budget_ok = false;
+                            break;
+                        }
+                        prod *= vv;
+                        pbits += vb;
                     }
+                    if (!radical_budget_ok) break;
                     one_map[*it] = prod;
                 }
+                if (!radical_budget_ok) break;
                 reduced.push_back(one_map);
             }
+            if (!radical_budget_ok) return std::make_pair(con, prim);
             std::vector<ExprPtr> G;
             for (std::set<cpp_int>::const_iterator it = common_q.begin();
                  it != common_q.end(); ++it) {

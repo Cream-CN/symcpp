@@ -40,28 +40,42 @@ bool shifts_down(Round rnd, int sign) {
     }
 }
 
-// mpmath round_int (libmpf.py:86).
+// Upper bound for a single left shift (in bits, ~12 MB).  Right shifts of a
+// cpp_int never allocate larger than the input and are left unrestricted.
+const long long kMaxLeftShiftBits = 100000000LL;
+
+// mpmath round_int (libmpf.py:86), made safe for n <= 0 and LLONG_MIN.
 cpp_int round_int(const cpp_int& x, long long n, Round rnd) {
+    if (n == 0) return x;
+    if (n < 0) {
+        if (n == std::numeric_limits<long long>::min()) {
+            throw BaseCoreError("mpf: shift exponent overflow");
+        }
+        return shl(x, -n);
+    }
+    const long long half = n - 1;  // n > 0 so half >= 0
     if (rnd == RoundNearest) {
         if (x >= 0) {
-            cpp_int t = x >> (n - 1);
+            cpp_int t = shr(x, half);
             bool up = (t & 1) != 0 &&
-                      (((t & 2) != 0) || ((x & ((cpp_int(1) << (n - 1)) - 1)) != 0));
+                      (((t & 2) != 0) || ((x & (shl(cpp_int(1), half) - 1)) != 0));
             if (up) return (t >> 1) + 1;
             return t >> 1;
         }
         return -round_int(-x, n, rnd);
     }
-    if (rnd == RoundFloor) return x >> n;
-    if (rnd == RoundCeiling) return -((-x) >> n);
+    if (rnd == RoundFloor) return shr(x, n);
+    if (rnd == RoundCeiling) return -shr(-x, n);
     if (rnd == RoundDown) {
-        if (x >= 0) return x >> n;
-        return -((-x) >> n);
+        if (x >= 0) return shr(x, n);
+        return -shr(-x, n);
     }
     // RoundUp
-    if (x >= 0) return -((-x) >> n);
-    return x >> n;
+    if (x >= 0) return -shr(-x, n);
+    return shr(x, n);
 }
+
+}  // namespace
 
 // Checked exponent arithmetic: Mpf stores the binary exponent in a signed
 // 64-bit integer, while SymPy/mpmath support arbitrary Python integer
@@ -74,6 +88,23 @@ long long checked_add_exp(long long a, long long b) {
         throw BaseCoreError("mpf: exponent overflow");
     }
     return a + b;
+}
+
+long long checked_sub_exp(long long a, long long b) {
+    if ((b > 0 && a < std::numeric_limits<long long>::min() + b) ||
+        (b < 0 && a > std::numeric_limits<long long>::max() + b)) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
+    return a - b;
+}
+
+long long checked_cpp_to_ll(const cpp_int& v, long long margin) {
+    const cpp_int lo = std::numeric_limits<long long>::min() + margin;
+    const cpp_int hi = std::numeric_limits<long long>::max() - margin;
+    if (v < lo || v > hi) {
+        throw BaseCoreError("mpf: exponent overflow");
+    }
+    return v.convert_to<long long>();
 }
 
 long long checked_mul_exp(long long a, long long b) {
@@ -95,6 +126,8 @@ long long checked_mul_exp_cpp(long long a, const cpp_int& b) {
     }
     return v.convert_to<long long>();
 }
+
+namespace {
 
 // mpmath supports arbitrary Python integer decimal exponents; this slice
 // keeps a signed 64-bit binary exponent and bounds the decimal exponent to a
@@ -146,11 +179,23 @@ long long bitlen(const cpp_int& x) {
 }
 
 cpp_int shl(const cpp_int& x, long long n) {
-    if (n >= 0) return x << static_cast<unsigned long long>(n);
+    if (n >= 0) {
+        if (n > kMaxLeftShiftBits) {
+            throw BaseCoreError("mpf: left shift exceeds slice size budget");
+        }
+        return x << static_cast<unsigned long long>(n);
+    }
+    if (n == std::numeric_limits<long long>::min()) return cpp_int(0);
     return x >> static_cast<unsigned long long>(-n);
 }
 
-cpp_int shr(const cpp_int& x, long long n) { return shl(x, -n); }
+cpp_int shr(const cpp_int& x, long long n) {
+    if (n >= 0) return x >> static_cast<unsigned long long>(n);
+    if (n == std::numeric_limits<long long>::min()) {
+        throw BaseCoreError("mpf: shift exponent overflow");
+    }
+    return shl(x, -n);
+}
 
 cpp_int floor_div(const cpp_int& a, const cpp_int& b) {
     cpp_int q = a / b;
@@ -160,9 +205,100 @@ cpp_int floor_div(const cpp_int& a, const cpp_int& b) {
 
 cpp_int floor_mod(const cpp_int& a, const cpp_int& b) { return a - floor_div(a, b) * b; }
 
+namespace {
+
+std::vector<long long> isqrt_giant_steps(long long start, long long target) {
+    std::vector<long long> out;
+    out.push_back(target);
+    while (out.back() > start * 2) {
+        out.push_back(out.back() / 2 + 2);
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+}  // namespace
+
 cpp_int isqrt_int(const cpp_int& x) {
     if (x <= 0) return cpp_int(0);
-    return boost::multiprecision::sqrt(x);
+    const long long bl = bitlen(x);
+    // boost::multiprecision::sqrt uses bit-by-bit non-restoring square root
+    // (O(N^2) limb shifts per call), which stalls for multi-hundred-thousand-bit
+    // radicands (e.g. log_agm/agm_fixed/exp_series at Float('1e100000') precision).
+    // Keep it only for small radicands and use Newton's method above.
+    if (bl <= 1024) return boost::multiprecision::sqrt(x);
+
+    // Division-free Newton iteration for 1/sqrt(x) at doubling precision
+    // (mirrors mpmath isqrt_fast), followed by exact Heron refinement and a
+    // floor correction so the result is mathematically exact floor(sqrt(x)).
+    const long long guard_bits = 10;
+    const cpp_int xx = x << (2 * guard_bits);
+    long long bc = bl + 2 * guard_bits;
+    bc += (bc & 1);
+    const long long hbc = bc / 2;
+    const long long startprec = std::min(50LL, hbc);
+
+    const cpp_int top = xx >> static_cast<unsigned long long>(bc - 2 * startprec);
+    const double xd = top.convert_to<double>();
+    const double rd = std::ldexp(1.0, static_cast<int>(2 * startprec)) * std::pow(xd, -0.5);
+    cpp_int r = static_cast<long long>(std::floor(rd + 0.5));
+    if (r < 1) r = 1;
+
+    long long pp = startprec;
+    long long last_p = startprec;
+    const std::vector<long long> steps = isqrt_giant_steps(startprec, hbc);
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        const long long p = steps[i];
+        const long long r2sh = 2 * pp - p;
+        const cpp_int rr = r * r;
+        cpp_int r2;
+        if (r2sh >= 0) r2 = rr >> static_cast<unsigned long long>(r2sh);
+        else r2 = rr << static_cast<unsigned long long>(-r2sh);
+        const long long xsh = bc - p;
+        cpp_int xs;
+        if (xsh >= 0) xs = xx >> static_cast<unsigned long long>(xsh);
+        else xs = xx << static_cast<unsigned long long>(-xsh);
+        cpp_int xr2 = xs * r2;
+        if (p >= 0) xr2 = xr2 >> static_cast<unsigned long long>(p);
+        else xr2 = xr2 << static_cast<unsigned long long>(-p);
+        r = (r * ((cpp_int(3) << static_cast<unsigned long long>(p)) - xr2)) >>
+            static_cast<unsigned long long>(pp + 1);
+        pp = p;
+        last_p = p;
+    }
+    cpp_int s = (r * (xx >> static_cast<unsigned long long>(hbc))) >>
+                static_cast<unsigned long long>(last_p + guard_bits);
+    if (s < 1) s = 1;
+
+    // Exact floor(sqrt(x)) correction.  Reciprocal Newton computes s to ~hbc
+    // bits of precision, so s is within a few integer units of isqrt(x).  Keep
+    // s2 = s*s updated incrementally ((s+-1)^2 = s^2 +- 2s + 1) to avoid any
+    // O(N^2) long division.  Fall back to exact Heron only in pathological cases.
+    cpp_int s2 = s * s;
+    long long corr_steps = 0;
+    while (s2 > x) {
+        if (++corr_steps > 4096) break;
+        --s;
+        if (s < 0) { s = 0; s2 = 0; break; }
+        s2 -= (s << 1) + 1;
+    }
+    while (s2 + (s << 1) + 1 <= x) {
+        if (++corr_steps > 8192) break;
+        s2 += (s << 1) + 1;
+        ++s;
+    }
+    if (corr_steps > 4096) {
+        // Rare defensive fallback (never expected on converged Newton result).
+        s = (s + x / s) >> 1;
+        for (;;) {
+            const cpp_int t = (s + x / s) >> 1;
+            if (t >= s) break;
+            s = t;
+        }
+        while (s * s > x) --s;
+        while ((s + 1) * (s + 1) <= x) ++s;
+    }
+    return s;
 }
 
 // ---- named constants --------------------------------------------------------
@@ -195,9 +331,13 @@ long long prec_to_dps(long long n) {
 }
 
 long long dps_to_prec(long long n) {
-    static const double blog2_10 = 3.3219280948873626;
-    const long long v = static_cast<long long>(std::nearbyint(static_cast<double>(n + 1) * blog2_10));
-    return v < 1 ? 1 : v;
+    static const long double blog2_10 = 3.32192809488736234787L;
+    if (n < 1) return 1;
+    const long double scaled = std::nearbyint((static_cast<long double>(n) + 1.0L) * blog2_10);
+    if (scaled > static_cast<long double>(std::numeric_limits<long long>::max()) / 4.0L) {
+        throw BaseCoreError("mpf: precision exceeds slice range");
+    }
+    return static_cast<long long>(scaled);
 }
 
 long long repr_dps(long long n) {
@@ -284,16 +424,17 @@ cpp_int to_int(const Mpf& s, Round rnd) {
         cpp_int v = shl(s.man, s.exp);
         return s.sign ? -v : v;
     }
+    const long long pos_exp = checked_sub_exp(0, s.exp);
     if (rnd == kRoundFast) {
-        cpp_int v = s.man >> (-s.exp);
+        cpp_int v = shr(s.man, pos_exp);
         return s.sign ? -v : v;
     }
-    if (s.sign) return round_int(-s.man, -s.exp, rnd);
-    return round_int(s.man, -s.exp, rnd);
+    if (s.sign) return round_int(-s.man, pos_exp, rnd);
+    return round_int(s.man, pos_exp, rnd);
 }
 
 cpp_int to_fixed(const Mpf& s, long long prec) {
-    const long long offset = s.exp + prec;
+    const long long offset = checked_add_exp(s.exp, prec);
     cpp_int v = shl(s.man, offset);
     return s.sign ? -v : v;
 }
@@ -343,7 +484,7 @@ Mpf mpf_abs(const Mpf& s, long long prec, Round rnd) {
 
 Mpf mpf_shift(const Mpf& s, long long n) {
     if (s.man == 0) return s;
-    return make_mpf(s.sign, s.man, s.exp + n, s.bc);
+    return make_mpf(s.sign, s.man, checked_add_exp(s.exp, n), s.bc);
 }
 
 int mpf_cmp(const Mpf& s, const Mpf& t) {
@@ -416,24 +557,25 @@ Mpf mpf_add_impl(const Mpf& s, const Mpf& t_in, long long prec, Round rnd, bool 
     const long long tbc = t_in.bc;
 
     if (sman != 0 && tman != 0) {
-        const long long offset = sexp - texp;
+        const long long offset = checked_sub_exp(sexp, texp);
         if (offset > 0) {
             if (offset > 100 && prec != 0) {
-                const long long delta = sbc + sexp - tbc - texp;
+                const long long delta = checked_sub_exp(
+                    checked_sub_exp(checked_add_exp(sbc, sexp), tbc), texp);
                 if (delta > prec + 4) {
-                    const long long off = prec + 4;
-                    cpp_int sm = sman << off;
+                    const long long off = checked_add_exp(prec, 4);
+                    cpp_int sm = shl(sman, off);
                     if (tsign == ssign) sm += 1;
                     else sm -= 1;
-                    return normalize_impl(ssign, sm, sexp - off, bitlen(sm), prec, rnd);
+                    return normalize_impl(ssign, sm, checked_sub_exp(sexp, off), bitlen(sm), prec, rnd);
                 }
             }
             cpp_int man;
             if (ssign == tsign) {
-                man = tman + (sman << offset);
+                man = tman + shl(sman, offset);
             } else {
-                if (ssign) man = tman - (sman << offset);
-                else man = (sman << offset) - tman;
+                if (ssign) man = tman - shl(sman, offset);
+                else man = shl(sman, offset) - tman;
                 if (man >= 0) ssign = 0;
                 else {
                     man = -man;
@@ -445,21 +587,23 @@ Mpf mpf_add_impl(const Mpf& s, const Mpf& t_in, long long prec, Round rnd, bool 
         }
         if (offset < 0) {
             if (offset < -100 && prec != 0) {
-                const long long delta = tbc + texp - sbc - sexp;
+                const long long delta = checked_sub_exp(
+                    checked_sub_exp(checked_add_exp(tbc, texp), sbc), sexp);
                 if (delta > prec + 4) {
-                    const long long off = prec + 4;
-                    cpp_int tm = tman << off;
+                    const long long off = checked_add_exp(prec, 4);
+                    cpp_int tm = shl(tman, off);
                     if (ssign == tsign) tm += 1;
                     else tm -= 1;
-                    return normalize_impl(tsign, tm, texp - off, bitlen(tm), prec, rnd);
+                    return normalize_impl(tsign, tm, checked_sub_exp(texp, off), bitlen(tm), prec, rnd);
                 }
             }
+            const long long nshift = checked_sub_exp(0, offset);
             cpp_int man;
             if (ssign == tsign) {
-                man = sman + (tman << (-offset));
+                man = sman + shl(tman, nshift);
             } else {
-                if (tsign) man = sman - (tman << (-offset));
-                else man = (tman << (-offset)) - sman;
+                if (tsign) man = sman - shl(tman, nshift);
+                else man = shl(tman, nshift) - sman;
                 if (man >= 0) ssign = 0;
                 else {
                     man = -man;
@@ -519,10 +663,11 @@ Mpf mpf_mul(const Mpf& s, const Mpf& t, long long prec, Round rnd) {
     cpp_int man = s.man * t.man;
     if (man != 0) {
         const long long bc = bitlen(man);
+        const long long sum_exp = checked_add_exp(s.exp, t.exp);
         if (prec != 0) {
-            return normalize_impl(sign, man, s.exp + t.exp, bc, prec, rnd);
+            return normalize_impl(sign, man, sum_exp, bc, prec, rnd);
         }
-        return make_mpf(sign, man, s.exp + t.exp, bc);
+        return make_mpf(sign, man, sum_exp, bc);
     }
     const bool s_special = s.man == 0 && s.exp != 0;
     const bool t_special = t.man == 0 && t.exp != 0;
@@ -570,7 +715,7 @@ Mpf mpf_div(const Mpf& s, const Mpf& t, long long prec, Round rnd) {
     }
     const int sign = s.sign ^ t.sign;
     if (t.man == 1) {
-        return normalize_impl(sign, s.man, s.exp - t.exp, s.bc, prec, rnd);
+        return normalize_impl(sign, s.man, checked_sub_exp(s.exp, t.exp), s.bc, prec, rnd);
     }
     long long extra;
     if (prec == 0) {
@@ -587,7 +732,9 @@ Mpf mpf_div(const Mpf& s, const Mpf& t, long long prec, Round rnd) {
         extra += 1;
     }
     const long long bc = bitlen(quot);
-    return normalize_impl(sign, quot, s.exp - t.exp - extra, bc, prec != 0 ? prec : bc, rnd);
+    return normalize_impl(sign, quot,
+                          checked_sub_exp(checked_sub_exp(s.exp, t.exp), extra),
+                          bc, prec != 0 ? prec : bc, rnd);
 }
 
 Mpf mpf_rdiv_int(const cpp_int& n, const Mpf& t, long long prec, Round rnd) {
@@ -604,14 +751,18 @@ Mpf mpf_rdiv_int(const cpp_int& n, const Mpf& t, long long prec, Round rnd) {
     const cpp_int num = nn << static_cast<unsigned long long>(extra);
     cpp_int quot = num / t.man;
     const bool has_rem = (num % t.man) != 0;
+    const long long neg_texp = checked_sub_exp(0, t.exp);
     if (has_rem) {
         quot = (quot << 1) + 1;
-        return normalize_impl(sign, quot, -t.exp - extra - 1, bitlen(quot), prec, rnd);
+        return normalize_impl(sign, quot,
+                              checked_sub_exp(checked_sub_exp(neg_texp, extra), 1),
+                              bitlen(quot), prec, rnd);
     }
-    return normalize_impl(sign, quot, -t.exp - extra, bitlen(quot), prec, rnd);
+    return normalize_impl(sign, quot, checked_sub_exp(neg_texp, extra), bitlen(quot), prec, rnd);
 }
 
 Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (s.man == 0 && s.exp != 0) {
         if (mpf_eq(s, finf())) {
             if (n > 0) return s;
@@ -637,7 +788,7 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
     }
     if (n == -1) return mpf_div(fone(), s, prec, rnd);
     if (n < 0) {
-        const Mpf inverse = mpf_pow_int(s, -n, prec + 5, reciprocal_rnd(rnd));
+        const Mpf inverse = mpf_pow_int(s, -n, checked_add_exp(prec, 5), reciprocal_rnd(rnd));
         return mpf_div(fone(), inverse, prec, rnd);
     }
 
@@ -698,7 +849,7 @@ Mpf mpf_pow_int(const Mpf& s, const cpp_int& n, long long prec, Round rnd) {
 
 Mpf mpf_perturb(const Mpf& x, int eps_sign, long long prec, Round rnd) {
     if (rnd == RoundNearest) return mpf_pos(x, prec, rnd);
-    const Mpf eps = make_mpf(eps_sign, cpp_int(1), x.exp + x.bc - prec - 1, 1);
+    const Mpf eps = make_mpf(eps_sign, cpp_int(1), checked_sub_exp(checked_sub_exp(checked_add_exp(x.exp, x.bc), prec), 1), 1);
     bool away;
     if (x.sign) {
         away = (rnd == RoundDown || rnd == RoundCeiling) ^ (eps_sign != 0);
@@ -709,7 +860,14 @@ Mpf mpf_perturb(const Mpf& x, int eps_sign, long long prec, Round rnd) {
     return mpf_pos(x, prec, rnd);
 }
 
+void check_mpf_work_prec(long long prec) {
+    if (prec > kMaxMpfWorkPrec) {
+        throw BaseCoreError("mpf: working precision exceeds slice limit");
+    }
+}
+
 Mpf mpf_sqrt(const Mpf& s, long long prec, Round rnd) {
+    check_mpf_work_prec(prec);
     if (s.sign) throw ComplexResult("square root of a negative number");
     if (s.man == 0) return s;
     cpp_int man = s.man;
@@ -736,7 +894,7 @@ Mpf mpf_sqrt(const Mpf& s, long long prec, Round rnd) {
             shift += 2;
         }
     }
-    return from_man_exp(man, (exp - shift) / 2, prec, rnd);
+    return from_man_exp(man, checked_sub_exp(exp, shift) / 2, prec, rnd);
 }
 
 Mpf mpf_hypot(const Mpf& x, const Mpf& y, long long prec, Round rnd) {
@@ -767,7 +925,10 @@ void to_digits_exp10(const Mpf& s_in, long long dps, char& sign, std::string& di
         return;
     }
     static const double blog2_10 = 3.3219280948873626;
-    const long long bitprec = static_cast<long long>(dps * blog2_10) + 10;
+    if (dps < 1 || dps > 1000000) {
+        throw BaseCoreError("mpf: to_str precision out of slice range");
+    }
+    const long long bitprec = static_cast<long long>(static_cast<long double>(dps) * blog2_10) + 10;
     const long long exp_from_1 = checked_add_exp(s.exp, s.bc);
     cpp_int abs_exp_from_1 = cpp_int(exp_from_1);
     if (abs_exp_from_1 < 0) abs_exp_from_1 = -abs_exp_from_1;
@@ -780,18 +941,19 @@ void to_digits_exp10(const Mpf& s_in, long long dps, char& sign, std::string& di
         tmp = mpf_div(tmp, mpf_ln10(expprec), expprec);
         const cpp_int b = to_int(tmp);
         s = mpf_div(s, mpf_pow_int(ften(), b, bitprec), bitprec);
-        exponent = b.convert_to<long long>();
+        exponent = checked_cpp_to_ll(b, 1000000);
     } else {
         exponent = 0;
     }
-    const long long fixprec = std::max(bitprec - s.exp - s.bc, 0LL);
+    const long long fixprec = std::max(checked_sub_exp(checked_sub_exp(bitprec, s.exp), s.bc), 0LL);
     const long long fixdps = static_cast<long long>(fixprec / blog2_10 + 0.5);
     const cpp_int sf = to_fixed(s, fixprec);
-    cpp_int p10 = 1;
-    for (long long i = 0; i < fixdps; ++i) p10 *= 10;
-    const cpp_int sb = (sf * p10) >> static_cast<unsigned long long>(fixprec);
+    // Binary-exponentiation 10**fixdps instead of a quadratic O(fixdps) loop;
+    // detail::pow_int also enforces a bit-length budget.
+    const cpp_int p10 = pow_int(cpp_int(10), cpp_int(fixdps));
+    const cpp_int sb = shr(sf * p10, fixprec);
     digits = sb.convert_to<std::string>();
-    exponent += static_cast<long long>(digits.size()) - fixdps - 1;
+    exponent = checked_add_exp(exponent, static_cast<long long>(digits.size()) - fixdps - 1);
 }
 
 // round_digits for base 10 (libmpf.py:1104); returns exponent shift.

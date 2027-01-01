@@ -556,6 +556,7 @@ ExprPtr replace_vars(const ExprPtr& e,
 // ---- Quine-McCluskey helpers ----------------------------------------------
 
 int check_pair(const std::vector<int>& a, const std::vector<int>& b) {
+    if (a.size() != b.size()) return -1;
     int index = -1;
     for (std::size_t i = 0; i < a.size(); ++i) {
         if (a[i] != b[i]) {
@@ -580,6 +581,9 @@ bool has_bits(const std::vector<std::vector<int> >& terms,
 std::vector<std::vector<int> > simplified_pairs(
     const std::vector<std::vector<int> >& terms) {
     if (terms.empty()) return std::vector<std::vector<int> >();
+    if (terms.size() > 16384) {
+        throw BaseCoreError("boolean simplification term count exceeds slice limit");
+    }
 
     std::vector<std::vector<int> > simplified_terms;
     std::vector<char> alive(terms.size(), 1);
@@ -631,12 +635,16 @@ std::vector<std::vector<int> > rem_redundancy(
     if (terms.empty()) return std::vector<std::vector<int> >();
     const std::size_t nterms = terms.size();
     const std::size_t nl1 = l1.size();
+    if (nl1 != 0 && nterms > (16u * 1024u * 1024u) / nl1) {
+        throw BaseCoreError("boolean dominance matrix exceeds slice size limit");
+    }
     std::vector<std::vector<int> > dommatrix(
         nterms, std::vector<int>(nl1, 0));
     std::vector<int> colcount(nl1, 0);
     std::vector<int> rowcount(nterms, 0);
     for (std::size_t primei = 0; primei < nl1; ++primei) {
         for (std::size_t termi = 0; termi < nterms; ++termi) {
+            if (l1[primei].size() != terms[termi].size()) continue;
             bool covers = true;
             for (std::size_t k = 0; k < l1[primei].size(); ++k) {
                 if (!(l1[primei][k] == 3 || l1[primei][k] == terms[termi][k])) {
@@ -811,6 +819,9 @@ void product_bits_rec(int pos, int n, std::vector<int>& cur,
 }
 
 std::vector<std::vector<int> > all_product_bits(int n) {
+    if (n < 0 || static_cast<std::size_t>(n) > 16) {
+        throw BaseCoreError("boolean combination count exceeds slice variable limit");
+    }
     std::vector<std::vector<int> > out;
     std::vector<int> cur(static_cast<std::size_t>(n), 0);
     product_bits_rec(0, n, cur, out);
@@ -821,6 +832,15 @@ std::vector<std::vector<int> > input_to_binlist(
     const std::vector<BoolInput>& inputlist,
     const std::vector<ExprPtr>& variables) {
     std::vector<std::vector<int> > binlist;
+    if (!inputlist.empty() && variables.size() > 65536) {
+        throw BaseCoreError("boolean variable count exceeds slice bit-width limit");
+    }
+    if (inputlist.size() > 4096) {
+        throw BaseCoreError("boolean input list exceeds slice term limit");
+    }
+    for (std::size_t vi = 0; vi < variables.size(); ++vi) {
+        if (!variables[vi]) throw BaseCoreError("null variable in boolean term");
+    }
     const int bits = static_cast<int>(variables.size());
     for (std::size_t idx = 0; idx < inputlist.size(); ++idx) {
         const BoolInput& val = inputlist[idx];
@@ -836,6 +856,11 @@ std::vector<std::vector<int> > input_to_binlist(
             binlist.push_back(val.bits());
         } else {
             std::vector<std::size_t> nonspec;
+            for (std::size_t k = 0; k < val.partial_values().size(); ++k) {
+                if (!val.partial_values()[k].first) {
+                    throw BaseCoreError("null key in partial boolean term");
+                }
+            }
             for (std::size_t i = 0; i < variables.size(); ++i) {
                 bool specified = false;
                 for (std::size_t k = 0; k < val.partial_values().size(); ++k) {
@@ -882,9 +907,13 @@ std::vector<std::vector<int> > input_to_binlist(
 
 ExprPtr convert_to_vars_sop(const std::vector<int>& minterm,
                             const std::vector<ExprPtr>& variables) {
+    if (minterm.size() > variables.size()) {
+        throw BaseCoreError("tuple index out of range");
+    }
     std::vector<ExprPtr> temp;
     for (std::size_t n = 0; n < minterm.size(); ++n) {
         if (minterm[n] == 3) continue;
+        if (!variables[n]) throw BaseCoreError("null variable in boolean term");
         if (minterm[n] == 1) {
             temp.push_back(variables[n]);
         } else {
@@ -896,9 +925,13 @@ ExprPtr convert_to_vars_sop(const std::vector<int>& minterm,
 
 ExprPtr convert_to_vars_pos(const std::vector<int>& maxterm,
                             const std::vector<ExprPtr>& variables) {
+    if (maxterm.size() > variables.size()) {
+        throw BaseCoreError("tuple index out of range");
+    }
     std::vector<ExprPtr> temp;
     for (std::size_t n = 0; n < maxterm.size(); ++n) {
         if (maxterm[n] == 3) continue;
+        if (!variables[n]) throw BaseCoreError("null variable in boolean term");
         if (maxterm[n] == 0) {
             temp.push_back(variables[n]);
         } else {
@@ -910,8 +943,12 @@ ExprPtr convert_to_vars_pos(const std::vector<int>& maxterm,
 
 ExprPtr convert_to_vars_anf(const std::vector<int>& term,
                             const std::vector<ExprPtr>& variables) {
+    if (term.size() > variables.size()) {
+        throw BaseCoreError("tuple index out of range");
+    }
     std::vector<ExprPtr> temp;
     for (std::size_t n = 0; n < term.size(); ++n) {
+        if (!variables[n]) throw BaseCoreError("null variable in boolean term");
         if (term[n] == 1) temp.push_back(variables[n]);
     }
     if (temp.empty()) return boolean_true();
@@ -940,6 +977,9 @@ bool has_row(const std::vector<std::vector<int> >& rows,
 std::vector<std::vector<int> > get_truthtable(
     const std::vector<ExprPtr>& variables, const ExprPtr& expr,
     const std::vector<int>& const_bits) {
+    if (variables.size() > 16) {
+        throw BaseCoreError("truth table variable count exceeds slice limit");
+    }
     std::vector<std::pair<ExprPtr, std::vector<int> > > states;
     states.push_back(std::make_pair(expr, std::vector<int>()));
     for (int idx = static_cast<int>(variables.size()) - 1; idx >= 0; --idx) {
@@ -1408,6 +1448,9 @@ long long term_to_integer(const std::vector<int>& term) {
 }
 
 std::vector<int> integer_to_term(long long value, int bits) {
+    if (bits > 1000000) {
+        throw BaseCoreError("integer_to_term: bits exceeds slice limit");
+    }
     return ibin(value, bits);
 }
 
@@ -1419,6 +1462,9 @@ std::vector<TruthTableRow> truth_table(const ExprPtr& expr,
     if (!expr) throw BaseCoreError("truth_table: null expression");
     std::vector<TruthTableRow> out;
     if (!is_boolean_function_kind(expr->kind()) && !is_literal(expr)) return out;
+    for (std::size_t i = 0; i < variables.size(); ++i) {
+        if (!variables[i]) throw BaseCoreError("truth_table: null variable");
+    }
     const int n = static_cast<int>(variables.size());
     const std::vector<std::vector<int> > combos = all_product_bits(n);
     for (std::size_t r = 0; r < combos.size(); ++r) {
@@ -1532,12 +1578,21 @@ ExprPtr ANFform(const std::vector<ExprPtr>& variables,
                 const std::vector<int>& truthvalues) {
     const std::size_t n_vars = variables.size();
     const std::size_t n_values = truthvalues.size();
+    if (n_vars >= 63) {
+        std::ostringstream oss;
+        oss << "The number of truth values must be equal to 2^" << n_vars
+            << ", got " << n_values;
+        throw BaseCoreError(oss.str());
+    }
     const std::size_t expected = static_cast<std::size_t>(1) << n_vars;
     if (n_values != expected) {
         std::ostringstream oss;
         oss << "The number of truth values must be equal to 2^" << n_vars
             << ", got " << n_values;
         throw BaseCoreError(oss.str());
+    }
+    if (n_vars > 16) {
+        throw BaseCoreError("boolean ANF variable count exceeds slice limit");
     }
     const std::vector<int> coeffs = anf_coeffs(truthvalues);
     const std::vector<std::vector<int> > combos =
@@ -1648,6 +1703,9 @@ ExprPtr simplify_logic(const ExprPtr& expr_in, const std::string& form,
     }
 
     const std::size_t vars = table_vars.size();
+    if (vars > 16) {
+        throw BaseCoreError("simplify_logic variable count exceeds slice limit");
+    }
     const std::size_t threshold =
         vars == 0 ? 1 : (static_cast<std::size_t>(1) << (vars - 1));
     const bool big = truthtable.size() >= threshold;

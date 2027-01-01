@@ -1855,6 +1855,16 @@ ExprPtr evalf(const ExprPtr& expr, int n, int maxn, bool chop, bool strict) {
     // for sake of sage that doesn't like evalf(1): upstream special-cases
     // `n == 1 and isinstance(self, Number)` (round to 1 significant digit);
     // not modelled in this slice.
+    // Bound user-requested decimal precision so hostile evalf(n=INT_MAX) calls
+    // cannot force O(billions of bits) working precision (OOM / multi-minute
+    // hang).  n <= 0 keeps upstream-like tiny precision behavior (dps_to_prec
+    // returns 1); maxn <= 0 simply lets max(prec, maxn_prec) select prec.
+    if (n > 100000) {
+        throw BaseCoreError("evalf: requested precision exceeds slice limit of 100000 dps");
+    }
+    if (maxn > 1000000) {
+        throw BaseCoreError("evalf: maxn exceeds slice limit of 1000000 digits");
+    }
     const long long nn = n;
     const long long prec = detail::dps_to_prec(nn);
     EvalOptions options;

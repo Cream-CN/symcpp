@@ -3,6 +3,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/mul.hpp"
@@ -13,8 +14,60 @@
 #include "symcpp/printing/str.hpp"
 #include "symcpp/simplify/simplify.hpp"
 
+#include "core/rat_internal.hpp"
+
 namespace symcpp {
 namespace {
+
+int& limit_recursion_depth() {
+    static thread_local int d = 0;
+    return d;
+}
+
+struct LimitDepthGuard {
+    LimitDepthGuard() {
+        int& d = limit_recursion_depth();
+        ++d;
+        if (d > 200) {
+            --d;
+            throw LimitError("limit: expression nesting exceeds slice depth limit");
+        }
+    }
+    ~LimitDepthGuard() { --limit_recursion_depth(); }
+};
+
+std::size_t count_nodes(const ExprPtr& e, std::size_t cap) {
+    std::vector<ExprPtr> stack(1, e);
+    std::size_t total = 0;
+    while (!stack.empty()) {
+        ExprPtr cur = stack.back();
+        stack.pop_back();
+        if (!cur) continue;
+        if (++total > cap) return total;
+        const std::vector<ExprPtr>& a = cur->args();
+        for (std::size_t i = 0; i < a.size(); ++i) stack.push_back(a[i]);
+    }
+    return total;
+}
+
+bool contains_symbol_named(const ExprPtr& e, const std::string& name) {
+    if (!e) return false;
+    std::vector<ExprPtr> stack(1, e);
+    std::size_t seen = 0;
+    while (!stack.empty()) {
+        ExprPtr cur = stack.back();
+        stack.pop_back();
+        if (!cur) continue;
+        if (cur->is_Symbol()) {
+            if (static_cast<const Symbol*>(cur.get())->name() == name) return true;
+            continue;
+        }
+        if (++seen > 100000) return true;  // conservative fallback to full path
+        const std::vector<ExprPtr>& a = cur->args();
+        for (std::size_t i = 0; i < a.size(); ++i) stack.push_back(a[i]);
+    }
+    return false;
+}
 
 std::string sym_name(const ExprPtr& s) {
     if (!s || !s->is_Symbol()) throw LimitError("limit: variable must be a Symbol");
@@ -38,6 +91,7 @@ bool contains_zero_base_pow(const ExprPtr& e) {
 }
 
 ExprPtr subst(const ExprPtr& e, const std::string& name, const ExprPtr& v) {
+    LimitDepthGuard guard;
     if (!e) return e;
     if (e->is_Symbol()) {
         if (static_cast<const Symbol*>(e.get())->name() == name) return v;
@@ -100,11 +154,11 @@ ExprPtr subst(const ExprPtr& e, const std::string& name, const ExprPtr& v) {
 
 // Split an expression into numerator/denominator symbolic pair.
 std::pair<ExprPtr, ExprPtr> split(const ExprPtr& e) {
+    LimitDepthGuard guard;
     if (e->is_Pow()) {
         const ExprPtr& ex = e->args()[1];
-        if (ex->is_Integer()) {
-            long long n = std::stoll(static_cast<const Rational&>(*ex).p_str());
-            if (n < 0) return std::make_pair(one(), pow(e->args()[0], Integer::make(-n)));
+        if (ex->is_Integer() && detail::rat_is_negative(ex)) {
+            return std::make_pair(one(), pow(e->args()[0], mul(negative_one(), ex)));
         }
         return std::make_pair(e, one());
     }
@@ -130,6 +184,7 @@ std::pair<ExprPtr, ExprPtr> split(const ExprPtr& e) {
 }
 
 ExprPtr diff(const ExprPtr& e, const std::string& name) {
+    LimitDepthGuard guard;
     if (e->is_Symbol()) {
         return static_cast<const Symbol*>(e.get())->name() == name ? one() : zero();
     }
@@ -160,17 +215,13 @@ ExprPtr diff(const ExprPtr& e, const std::string& name) {
         case NodeKind_Pow: {
             const ExprPtr& b = e->args()[0];
             const ExprPtr& ex = e->args()[1];
-            if (ex->is_Integer()) {
-                long long n = std::stoll(static_cast<const Rational&>(*ex).p_str());
-                return mul(mul(Integer::make(n), pow(b, Integer::make(n - 1))), diff(b, name));
-            }
             if (!ex->is_Rational()) {
                 throw LimitError("limit: non-rational exponent derivative out of slice");
             }
-            // rational constant exponent r: r * b**(r-1) * b'
-            const Rational& ra = static_cast<const Rational&>(*ex);
-            ExprPtr rm1 = Rational::make(std::stoll(ra.p_str()) - std::stoll(ra.q_str()),
-                                         std::stoll(ra.q_str()));
+            // d/dx (b**r) = r * b**(r-1) * b' for every rational r (integer or
+            // not).  Compute r-1 and negations with arbitrary-precision core
+            // arithmetic so LLONG_MIN / 100-digit exponents never overflow.
+            ExprPtr rm1 = sub(ex, one());
             return mul(mul(ex, pow(b, rm1)), diff(b, name));
         }
         case NodeKind_Exp: {
@@ -197,6 +248,7 @@ bool is_zero_expr(const ExprPtr& e) {
 }
 
 ExprPtr evaluate(const ExprPtr& e, const std::string& name, const ExprPtr& point) {
+    LimitDepthGuard guard;
     try {
         ExprPtr r = subst(e, name, point);
         try { r = simplify(r); } catch (const std::exception&) {}
@@ -227,6 +279,14 @@ ExprPtr limit(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point,
             "limit: only finite rational limit points are supported in this slice");
     }
     (void)direction;  // finite rational functions / exp/log are two-sided here.
+    if (count_nodes(expr, 50000) > 50000) {
+        throw LimitError("limit: input expression exceeds node budget");
+    }
+    // Upstream sympy/series/limits.py: if e == z return z0; if not e.has(z) return e.
+    // Avoid running full simplify on constant expressions (which can hit
+    // expensive algebraic identities needlessly).
+    if (eq(expr, symbol)) return point;
+    if (!contains_symbol_named(expr, name)) return expr;
     std::pair<ExprPtr, ExprPtr> frac = split(expr);
     ExprPtr num = frac.first;
     ExprPtr den = frac.second;
@@ -242,6 +302,9 @@ ExprPtr limit(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point,
         if (is_zero_expr(nv)) {
             num = diff(num, name);
             den = diff(den, name);
+            if (count_nodes(num, 20000) > 20000 || count_nodes(den, 20000) > 20000) {
+                throw LimitError("limit: derivative expression grew beyond slice budget");
+            }
             continue;
         }
         throw LimitError(

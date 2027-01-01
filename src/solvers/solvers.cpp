@@ -3,6 +3,7 @@
 #include "symcpp/solvers/solvers.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <climits>
 #include <exception>
@@ -175,18 +176,20 @@ ExprPtr rat_to_expr(const PythonRational& v) {
 }
 
 std::vector<long long> positive_divisors(long long n) {
-    if (n < 0) n = -n;
-    if (n == 0) return std::vector<long long>();
-    if (n > 1000000000000LL) {
+    // Unsigned modular negation avoids UB when n == LLONG_MIN.
+    const uint64_t mag = n < 0 ? (uint64_t(0) - static_cast<uint64_t>(n))
+                               : static_cast<uint64_t>(n);
+    if (mag == 0) return std::vector<long long>();
+    if (mag > 1000000000000ULL) {
         throw SolverNotImplementedError(
             "solve: polynomial coefficient too large for rational root "
             "search in this slice");
     }
     std::vector<long long> out;
-    for (long long d = 1; d <= n / d; ++d) {
-        if (n % d == 0) {
-            out.push_back(d);
-            if (d != n / d) out.push_back(n / d);
+    for (uint64_t d = 1; d <= mag / d; ++d) {
+        if (mag % d == 0) {
+            out.push_back(static_cast<long long>(d));
+            if (d != mag / d) out.push_back(static_cast<long long>(mag / d));
         }
     }
     std::sort(out.begin(), out.end());
@@ -266,8 +269,6 @@ std::vector<ExprPtr> solve_poly_rational(
         }
         long long constant = ints.back();
         long long leading = ints.front();
-        if (constant < 0) constant = -constant;
-        if (leading < 0) leading = -leading;
         std::vector<long long> pdiv = positive_divisors(constant);
         std::vector<long long> qdiv = positive_divisors(leading);
         bool found = false;
@@ -852,8 +853,6 @@ std::vector<std::pair<PythonRational, int> > factor_rational_roots_multi(
         }
         long long constant = ints.back();
         long long leading = ints.front();
-        if (constant < 0) constant = -constant;
-        if (leading < 0) leading = -leading;
         std::vector<long long> pdiv = positive_divisors(constant);
         std::vector<long long> qdiv = positive_divisors(leading);
         bool found = false;

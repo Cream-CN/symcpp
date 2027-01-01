@@ -88,6 +88,9 @@ bool mpf_exact_parts(const Mpf& x, cpp_int& p, cpp_int& q) {
         q = 1;
         return true;
     }
+    // Never shift a limb buffer by an arbitrary binary exponent: interval
+    // refinement only needs moderate exponents and reports Unknown outside.
+    if (x.exp > 10000000 || x.exp < -10000000) return false;
     p = x.man;
     if (x.sign) p = -p;
     if (x.exp >= 0) {
@@ -353,6 +356,16 @@ bool eval_value(const Basic& expr, Value& out) {
                 out.bounded = false;
                 return true;
             }
+            // exp(x) has binary exponent ~x/ln(2); keep interval refinement
+            // within moderate magnitudes and leave extreme arguments
+            // undecided (Unknown) as this file's contract requires.
+            static const cpp_int max_exp_scaled = cpp_int(100000) << kFracBits;
+            if (av.interval.lo > max_exp_scaled || av.interval.hi > max_exp_scaled ||
+                av.interval.lo < -max_exp_scaled || av.interval.hi < -max_exp_scaled) {
+                out.real = true;
+                out.bounded = false;
+                return true;
+            }
             const Mpf xlo = mpf_from_scaled(av.interval.lo);
             const Mpf xhi = mpf_from_scaled(av.interval.hi);
             const Mpf lo = mpf_exp(xlo, kMpfPrec, RoundFloor);
@@ -380,6 +393,14 @@ bool eval_value(const Basic& expr, Value& out) {
                 return true;
             }
             if (av.interval.lo <= 0) {
+                out.real = true;
+                out.bounded = false;
+                return true;
+            }
+            // Keep log interval refinement within arguments of size <= 2**4096
+            // (lo > 0 already checked) so fixed-point shifts stay small.
+            static const cpp_int max_log_scaled = cpp_int(1) << (4096 + kFracBits);
+            if (av.interval.hi > max_log_scaled) {
                 out.real = true;
                 out.bounded = false;
                 return true;

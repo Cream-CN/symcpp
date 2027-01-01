@@ -1427,19 +1427,47 @@ TokenList apply_transformation(Transformation transformation, const TokenList& t
 // Numeric literal helpers
 // ---------------------------------------------------------------------------
 
-cpp_int parse_cpp_int_base(const std::string& digits, int base) {
-    cpp_int value = 0;
-    for (std::size_t i = 0; i < digits.size(); ++i) {
-        char c = digits[i];
-        if (c == '_') continue;
-        int d = hex_value(c);
-        if (d < 0 || d >= base) {
-            throw ParseError("parsing: invalid integer literal");
-        }
-        value *= base;
-        value += d;
+cpp_int pow_base_cpp(int base, std::size_t exp) {
+    cpp_int result = 1;
+    cpp_int b = base;
+    while (exp > 0) {
+        if (exp & 1u) result *= b;
+        exp >>= 1u;
+        if (exp) b *= b;
     }
-    return value;
+    return result;
+}
+
+cpp_int parse_cpp_int_base_rec(const std::string& digits, std::size_t lo,
+                               std::size_t hi, int base) {
+    const std::size_t len = hi - lo;
+    if (len <= 12) {
+        cpp_int value = 0;
+        for (std::size_t i = lo; i < hi; ++i) {
+            char c = digits[i];
+            if (c == '_') continue;
+            int d = hex_value(c);
+            if (d < 0 || d >= base) {
+                throw ParseError("parsing: invalid integer literal");
+            }
+            value *= base;
+            value += d;
+        }
+        return value;
+    }
+    const std::size_t mid = lo + len / 2;
+    cpp_int left = parse_cpp_int_base_rec(digits, lo, mid, base);
+    cpp_int right = parse_cpp_int_base_rec(digits, mid, hi, base);
+    std::size_t underscores = 0;
+    for (std::size_t i = mid; i < hi; ++i) {
+        if (digits[i] == '_') ++underscores;
+    }
+    const std::size_t ndig_right = (hi - mid) - underscores;
+    return left * pow_base_cpp(base, ndig_right) + right;
+}
+
+cpp_int parse_cpp_int_base(const std::string& digits, int base) {
+    return parse_cpp_int_base_rec(digits, 0, digits.size(), base);
 }
 
 cpp_int pow10_cpp(unsigned long long exponent) {
@@ -1517,6 +1545,9 @@ cpp_int parse_int_literal_cpp(const std::string& text) {
     }
     std::string digits = strip_decimal_underscores(text, "decimal");
     if (digits.empty()) throw ParseError("parsing: invalid integer literal");
+    if (digits.size() > 4300u) {
+        throw ParseError("parsing: integer literal exceeds 4300-digit conversion limit");
+    }
     if (digits.size() > 1 && digits[0] == '0') {
         for (std::size_t i = 1; i < digits.size(); ++i) {
             if (digits[i] != '0') {
@@ -1552,6 +1583,9 @@ cpp_int parse_integer_string_cpp(const std::string& raw) {
     }
     std::string digits = strip_decimal_underscores(body, "integer string");
     if (digits.empty()) throw ParseError("parsing: invalid integer string");
+    if (digits.size() > 4300u) {
+        throw ParseError("parsing: integer string exceeds 4300-digit conversion limit");
+    }
     cpp_int value = parse_cpp_int_base(digits, 10);
     return negative ? -value : value;
 }
@@ -1616,6 +1650,9 @@ void parse_rational_string(const std::string& raw, cpp_int& numerator, cpp_int& 
 
     std::string digits = int_part + frac_part;
     if (digits.empty()) throw ParseError("parsing: invalid Rational string");
+    if (digits.size() > 4300u) {
+        throw ParseError("parsing: Rational string exceeds 4300-digit conversion limit");
+    }
     cpp_int p = parse_cpp_int_base(digits, 10);
     long long scale = exponent - static_cast<long long>(frac_part.size());
     if (scale > 1000000LL || scale < -1000000LL) {
@@ -2428,6 +2465,9 @@ ExprPtr parse_expr(const std::string& text) {
 }
 
 ExprPtr parse_expr(const std::string& text, const ParseOptions& options) {
+    if (text.size() > 4000000u) {
+        throw ParseError("parsing: input string exceeds slice length limit");
+    }
     if (!options.evaluate) {
         throw ParseError(
             "parse_expr(..., evaluate=False) is not supported in this slice");

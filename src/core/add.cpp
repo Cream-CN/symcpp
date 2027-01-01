@@ -26,7 +26,12 @@ ExprPtr Add::from_canonical_args(const std::vector<ExprPtr>& args) {
 ExprPtr Add::make(const std::vector<ExprPtr>& args) {
     detail::NumVal constant = detail::nv_zero();
 
-    std::map<ExprPtr, detail::NumVal, detail::SortKeyLess> like;
+    // Group like terms in sympy's Basic.compare order (upstream uses a
+    // hash dict; Basic.compare is the structural total order Add args are
+    // sorted by anyway).  Using default_sort_key here instead rebuilds the
+    // full key for every map comparison, which dominates expand() on large
+    // sums.
+    std::map<ExprPtr, detail::NumVal, detail::BasicCompareLess> like;
 
     // Add.flatten iterates `for o in seq` while doing `seq.extend(o_args)`
     // for nested Adds: nested terms are appended to the end of the work list
@@ -62,7 +67,7 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
             rest = cm.second;
         }
         const detail::NumVal b = detail::nv_from_expr(coeff);
-        std::map<ExprPtr, detail::NumVal, detail::SortKeyLess>::iterator it = like.find(rest);
+        std::map<ExprPtr, detail::NumVal, detail::BasicCompareLess>::iterator it = like.find(rest);
         if (it == like.end()) {
             like[rest] = b;
         } else {
@@ -72,7 +77,7 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
     }
 
     std::vector<ExprPtr> terms;
-    for (std::map<ExprPtr, detail::NumVal, detail::SortKeyLess>::const_iterator it =
+    for (std::map<ExprPtr, detail::NumVal, detail::BasicCompareLess>::const_iterator it =
              like.begin();
          it != like.end(); ++it) {
         // if c.is_zero: continue

@@ -2,6 +2,7 @@
 #include "symcpp/series/series.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
@@ -17,6 +18,8 @@
 #include "symcpp/polys/polytools.hpp"
 #include "symcpp/printing/str.hpp"
 #include "symcpp/simplify/simplify.hpp"
+#include "core/mpf_internal.hpp"
+#include "core/rat_internal.hpp"
 
 namespace symcpp {
 namespace {
@@ -24,6 +27,10 @@ namespace {
 using polys::PythonRational;
 
 typedef std::vector<ExprPtr> Coeffs;  // ascending powers, length n
+
+// Upper bound on requested Taylor order so hostile order values (e.g. 10**9)
+// cannot allocate gigantic coefficient vectors or run O(n**2) convolutions.
+const int kMaxSeriesOrder = 10000;
 
 long long parse_ll_or_throw(const std::string& s) {
     try {
@@ -83,13 +90,15 @@ ExprPtr build_poly(const Coeffs& c, const ExprPtr& x) {
 Coeffs poly_to_coeffs(const ExprPtr& expr, const std::string& name, int n) {
     ExprPtr expanded = expand_mul(expand_multinomial(expr, true), true);
     polys::Poly P = polys::Poly::from_expr(expanded, {name});
-    std::vector<ExprPtr> all = P.all_coeffs();  // descending
+    // Use sparse terms() rather than dense all_coeffs(): all_coeffs() allocates
+    // a vector of size degree+1, which explodes for high-degree sparse inputs.
     Coeffs out(n, zero());
-    long long deg = P.degree();
-    for (std::size_t i = 0; i < all.size(); ++i) {
-        long long power = deg - static_cast<long long>(i);
+    const std::vector<std::pair<std::vector<int>, ExprPtr>> ts = P.terms();
+    for (std::size_t i = 0; i < ts.size(); ++i) {
+        if (ts[i].first.empty()) continue;
+        const long long power = ts[i].first[0];
         if (power < 0 || power >= n) continue;
-        out[static_cast<std::size_t>(power)] = all[i];
+        out[static_cast<std::size_t>(power)] = ts[i].second;
     }
     return out;
 }
@@ -185,30 +194,126 @@ Coeffs series_log_one_plus(const Coeffs& u) {
 }
 
 Coeffs series_coeffs(const ExprPtr& expr, const ExprPtr& x, int n);
-Coeffs series_pow_int(Coeffs base, long long exponent, std::size_t n);
+void guard_coeff_bits(const ExprPtr& e) {
+    if (e && e->is_Rational()) {
+        const detail::RatData& rd = detail::rat_data(e);
+        boost::multiprecision::cpp_int ap = rd.p < 0 ? -rd.p : rd.p;
+        const long long bp = detail::bitlen(ap);
+        const long long bq = detail::bitlen(rd.q);
+        if (bp > 8000000LL || bq > 8000000LL || bp + bq > 12000000LL) {
+            throw SeriesError("series: power coefficient exceeds slice size budget");
+        }
+    }
+}
 
-Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
+// Compute b(x)^ex modulo x^n for an exact integer ex via the logarithmic-
+// derivative identity b*f' = ex*b'*f:
+//   c_0 = b_0^ex,
+//   c_k = (1 / (k*b_0)) * sum_{i=1..k} (ex*i - (k-i)) * b_i * c_{k-i}.
+// Unlike binary squaring of coefficient vectors, this never squares whole
+// intermediate polynomials, runs in O(n**2) coefficient combinations instead of
+// O(n**2 log ex) full convolutions, and reduces to exact binomial coefficients
+// C(ex, k) whenever b_0 == 1 even for huge ex. Constant-term bit budgets guard
+// against exabyte-scale integers b_0^ex (e.g. (2+x)**(10**18)).
+Coeffs series_pow_int_exact(const Coeffs& base, const ExprPtr& ex_int, int n) {
+    const std::size_t nn = n > 0 ? static_cast<std::size_t>(n) : 0U;
+    Coeffs out(nn, zero());
+    if (nn == 0) return out;
+    const long long ex =
+        parse_ll_or_throw(static_cast<const Rational&>(*ex_int).p_str());
+    if (ex == 0) {
+        out[0] = one();
+        return out;
+    }
+    std::size_t val = nn;
+    for (std::size_t i = 0; i < nn; ++i) {
+        if (!eq(base[i], zero())) {
+            val = i;
+            break;
+        }
+    }
+    if (val == nn) {
+        if (ex > 0) return out;
+        throw SeriesError("series: division by series with zero constant term");
+    }
+    if (val > 0) {
+        if (ex < 0) {
+            throw SeriesError("series: division by series with zero constant term");
+        }
+        // base = x^val * h(x), so b^ex = x^(val*ex) * h(x)^ex.
+        const uint64_t uex = static_cast<uint64_t>(ex);
+        if (uex >= static_cast<uint64_t>(nn) ||
+            uex * static_cast<uint64_t>(val) >= static_cast<uint64_t>(nn)) {
+            return out;
+        }
+        const std::size_t shift =
+            static_cast<std::size_t>(uex * static_cast<uint64_t>(val));
+        Coeffs h(base.begin() + static_cast<std::ptrdiff_t>(val), base.end());
+        Coeffs hc = series_pow_int_exact(h, ex_int, static_cast<int>(h.size()));
+        for (std::size_t j = 0; j < hc.size() && shift + j < nn; ++j) {
+            out[shift + j] = hc[j];
+        }
+        return out;
+    }
+
+    ExprPtr c0;
+    try {
+        c0 = pow(base[0], ex_int);
+    } catch (const std::exception&) {
+        throw SeriesError("series: power constant term exceeds slice size budget");
+    }
+    guard_coeff_bits(c0);
+    out[0] = c0;
+    std::size_t work = 0;
+    const ExprPtr ex_e = Integer::make(ex);
+    for (std::size_t k = 1; k < nn; ++k) {
+        ExprPtr sum = zero();
+        for (std::size_t i = 1; i <= k; ++i) {
+            if (eq(base[i], zero()) || eq(out[k - i], zero())) continue;
+            if (++work > 2000000U) {
+                throw SeriesError("series: power coefficient evaluation budget exceeded");
+            }
+            // Exact ExprPtr integer arithmetic: no signed overflow on ex*i.
+            ExprPtr factor =
+                sub(mul(ex_e, Integer::make(static_cast<long long>(i))),
+                    Integer::make(static_cast<long long>(k - i)));
+            sum = add(sum, mul(mul(factor, base[i]), out[k - i]));
+            guard_coeff_bits(sum);
+        }
+        ExprPtr denom = mul(Integer::make(static_cast<long long>(k)), base[0]);
+        out[k] = div(sum, denom);
+        guard_coeff_bits(out[k]);
+    }
+    return out;
+}
+
+Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n, int depth = 0) {
+    if (depth > 200) throw SeriesError("series: expression nesting exceeds slice depth limit");
     const std::string name = name_of(x);
     if (!expr) throw std::invalid_argument("series: null expression");
-    // Constants (free of x): constant series.
-    if (!printing::sstr(expr).empty()) {
+    if (n <= 0) return Coeffs();
+    // Constants (free of x): constant series. Budgeted iterative structural scan
+    // (no redundant sstr() string formatting per recursive call).
+    {
         bool has_x = false;
-        // structural free symbol check via substitute trick: use collect via Poly?
-        // simple recursive scan.
         std::vector<ExprPtr> stack(1, expr);
+        std::size_t scanned = 0;
         while (!stack.empty()) {
             ExprPtr e = stack.back();
             stack.pop_back();
+            if (++scanned > 200000) {
+                throw SeriesError("series: expression size exceeds slice budget");
+            }
             if (e->is_Symbol() &&
                 static_cast<const Symbol*>(e.get())->name() == name) {
                 has_x = true;
                 break;
             }
-            for (std::size_t i = 0; i < e->args().size(); ++i)
-                stack.push_back(e->args()[i]);
+            const auto& eargs = e->args();
+            for (std::size_t i = 0; i < eargs.size(); ++i) stack.push_back(eargs[i]);
         }
         if (!has_x) {
-            Coeffs out(n, zero());
+            Coeffs out(static_cast<std::size_t>(n), zero());
             out[0] = expr;
             return out;
         }
@@ -216,7 +321,7 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
     if (expr->is_Add()) {
         Coeffs out(n, zero());
         for (std::size_t i = 0; i < expr->args().size(); ++i) {
-            out = series_add(out, coeffs_of(expr->args()[i], x, n));
+            out = series_add(out, coeffs_of(expr->args()[i], x, n, depth + 1));
         }
         return out;
     }
@@ -224,12 +329,12 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
         Coeffs out(n, zero());
         out[0] = one();
         for (std::size_t i = 0; i < expr->args().size(); ++i) {
-            out = series_mul(out, coeffs_of(expr->args()[i], x, n));
+            out = series_mul(out, coeffs_of(expr->args()[i], x, n, depth + 1));
         }
         return out;
     }
     if (expr->kind() == NodeKind_Exp) {
-        Coeffs g = coeffs_of(expr->args()[0], x, n);
+        Coeffs g = coeffs_of(expr->args()[0], x, n, depth + 1);
         if (!eq(g[0], zero())) {
             throw SeriesError(
                 "series: exp with non-zero constant term is outside this slice");
@@ -237,7 +342,7 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
         return series_exp(g);
     }
     if (expr->kind() == NodeKind_Log) {
-        Coeffs u = coeffs_of(expr->args()[0], x, n);
+        Coeffs u = coeffs_of(expr->args()[0], x, n, depth + 1);
         if (!eq(u[0], one())) {
             throw SeriesError(
                 "series: log argument with non-one constant term is outside "
@@ -253,18 +358,16 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
             throw SeriesError("series: non-rational power exponent");
         }
         if (exponent->is_Integer()) {
-            const Rational& r = static_cast<const Rational&>(*exponent);
-            long long ex = parse_ll_or_throw(r.p_str());
-            Coeffs b = coeffs_of(base, x, n);
-            if (ex < 0) {
-                return series_pow_int(series_inv(b), -ex, static_cast<std::size_t>(n));
-            }
-            return series_pow_int(b, ex, static_cast<std::size_t>(n));
+            // Validate integer range before recursing into base (fail fast on
+            // exponents beyond long long, matching slice boundary contract).
+            (void)parse_ll_or_throw(static_cast<const Rational&>(*exponent).p_str());
+            Coeffs b = coeffs_of(base, x, n, depth + 1);
+            return series_pow_int_exact(b, exponent, n);
         }
         // (1+u)**r = exp(r*log(1+u)) for non-integer rational r.
         const Rational& rat = static_cast<const Rational&>(*exponent);
         PythonRational rv(parse_ll_or_throw(rat.p_str()), parse_ll_or_throw(rat.q_str()));
-        Coeffs u = coeffs_of(base, x, n);
+        Coeffs u = coeffs_of(base, x, n, depth + 1);
         Coeffs shifted(n, zero());
         shifted[0] = sub(u[0], one());
         for (std::size_t i = 1; i < n; ++i) shifted[i] = u[i];
@@ -288,21 +391,9 @@ Coeffs coeffs_of(const ExprPtr& expr, const ExprPtr& x, int n) {
     }
 }
 
-Coeffs series_pow_int(Coeffs base, long long exponent, std::size_t n) {
-    Coeffs result(n, zero());
-    result[0] = one();
-    if (n == 0) return result;
-    // If base has zero constant and positive power may shift.
-    while (exponent > 0) {
-        if (exponent & 1LL) result = series_mul(result, base);
-        exponent >>= 1LL;
-        if (exponent > 0) base = series_mul(base, base);
-    }
-    return result;
-}
-
 Coeffs series_coeffs(const ExprPtr& expr, const ExprPtr& x, int n) {
     if (n < 0) throw SeriesError("series: negative order");
+    if (n > kMaxSeriesOrder) throw SeriesError("series: order exceeds slice limit of 10000");
     if (n == 0) return Coeffs();
     return coeffs_of(expr, x, n);
 }
@@ -317,6 +408,7 @@ Series::Series(const ExprPtr& expr, const ExprPtr& symbol, int order)
         throw std::invalid_argument("Series: symbol must be a Symbol");
     }
     if (order_ < 0) throw SeriesError("Series: negative order");
+    if (order_ > kMaxSeriesOrder) throw SeriesError("Series: order exceeds slice limit of 10000");
     if (order_ == 0) {
         expr_ = zero();
     } else {
@@ -368,7 +460,7 @@ Series Series::mul(const Series& other) const {
     int order = std::min(order_, other.order_);
     Coeffs a = series_coeffs(expr_, symbol_, order);
     Coeffs b = series_coeffs(other.expr_, symbol_, order);
-    return Series(build_poly(series_mul(a, b), symbol_), symbol_, order_);
+    return Series(build_poly(series_mul(a, b), symbol_), symbol_, order);
 }
 
 Series Series::div(const Series& other) const {
@@ -381,13 +473,8 @@ Series Series::div(const Series& other) const {
 
 Series Series::pow_int(int exponent) const {
     Coeffs a = series_coeffs(expr_, symbol_, order_);
-    if (exponent < 0) {
-        Coeffs inv = series_inv(a);
-        return Series(build_poly(series_pow_int(inv, -static_cast<long long>(exponent),
-                                                 order_), symbol_), symbol_, order_);
-    }
-    return Series(build_poly(series_pow_int(a, exponent, order_), symbol_),
-                  symbol_, order_);
+    Coeffs c = series_pow_int_exact(a, Integer::make(exponent), order_);
+    return Series(build_poly(c, symbol_), symbol_, order_);
 }
 
 Series Series::derivative() const {

@@ -9,9 +9,11 @@
 #include <climits>
 #include <exception>
 #include <numeric>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
+#include "core/rat_internal.hpp"
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/expand.hpp"
@@ -97,8 +99,10 @@ void split_fraction_factor(const ExprPtr& e, std::vector<ExprPtr>* numer,
     }
     if (e->is_Pow() && e->args()[1]->is_Integer()) {
         const Rational& r = static_cast<const Rational&>(*e->args()[1]);
-        try {
-            long long exponent = std::stoll(r.p_str());
+        const auto& p = r.data().p;
+        if (p >= std::numeric_limits<long long>::min() &&
+            p <= std::numeric_limits<long long>::max()) {
+            long long exponent = p.convert_to<long long>();
             if (exponent < 0) {
                 if (exponent == LLONG_MIN) {
                     numer->push_back(e);
@@ -107,7 +111,6 @@ void split_fraction_factor(const ExprPtr& e, std::vector<ExprPtr>* numer,
                 }
                 return;
             }
-        } catch (const std::exception&) {
         }
     }
     numer->push_back(e);
@@ -300,12 +303,16 @@ PythonRational expr_rat(const ExprPtr& e) {
             "this slice");
     }
     const Rational& r = static_cast<const Rational&>(*e);
-    try {
-        return PythonRational(std::stoll(r.p_str()), std::stoll(r.q_str()));
-    } catch (const std::exception&) {
+    const auto& p = r.data().p;
+    const auto& q = r.data().q;
+    if (p < std::numeric_limits<long long>::min() ||
+        p > std::numeric_limits<long long>::max() ||
+        q < std::numeric_limits<long long>::min() ||
+        q > std::numeric_limits<long long>::max()) {
         throw MatrixError(
             "eigenvalues: rational coefficient out of range for this slice");
     }
+    return PythonRational(p.convert_to<long long>(), q.convert_to<long long>());
 }
 
 // Faddeev-LeVerrier: returns monic characteristic polynomial coefficients
@@ -1023,13 +1030,12 @@ Matrix Matrix::pow(const ExprPtr& exponent) const {
     if (!exponent) throw std::invalid_argument("null matrix exponent");
     if (exponent->is_Integer()) {
         const Rational& r = static_cast<const Rational&>(*exponent);
-        try {
-            return pow(static_cast<long long>(std::stoll(r.p_str())));
-        } catch (const std::out_of_range&) {
+        const auto& p = r.data().p;
+        if (p < std::numeric_limits<long long>::min() ||
+            p > std::numeric_limits<long long>::max()) {
             throw MatrixError("matrix exponent is too large for this slice");
-        } catch (const std::invalid_argument&) {
-            throw MatrixError("matrix exponent is not an integer");
         }
+        return pow(p.convert_to<long long>());
     }
     throw MatrixError(
         "non-integer matrix powers are not in the matrices basic slice");

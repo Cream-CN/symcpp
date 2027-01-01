@@ -13,28 +13,34 @@
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "symcpp/printing/str.hpp"
 #include "symcpp/simplify/simplify.hpp"
+#include "core/rat_internal.hpp"
 
 namespace symcpp {
 namespace {
 
+int& integrals_recursion_depth() {
+    static thread_local int d = 0;
+    return d;
+}
+
+struct IntegralsDepthGuard {
+    IntegralsDepthGuard() {
+        int& d = integrals_recursion_depth();
+        ++d;
+        if (d > 250) {
+            --d;
+            throw IntegralError("integrate: expression nesting exceeds slice depth limit");
+        }
+    }
+    ~IntegralsDepthGuard() { --integrals_recursion_depth(); }
+};
+
 bool has_symbol(const ExprPtr& e, const std::string& name) {
+    IntegralsDepthGuard guard;
     if (!e) return false;
     if (e->is_Symbol()) return static_cast<const Symbol*>(e.get())->name() == name;
     for (auto& a : e->args()) if (has_symbol(a, name)) return true;
     return false;
-}
-
-long long parse_integer_or_throw(const std::string& text) {
-    try {
-        std::size_t pos = 0;
-        long long v = std::stoll(text, &pos);
-        if (pos != text.size()) throw std::invalid_argument("trailing characters");
-        return v;
-    } catch (const IntegralError&) {
-        throw;
-    } catch (const std::exception&) {
-        throw IntegralError("integrate: integer exponent out of long long range: " + text);
-    }
 }
 
 std::string symbol_name(const ExprPtr& s) {
@@ -88,21 +94,14 @@ bool linear_coeffs(const ExprPtr& e, const std::string& name, ExprPtr* a, ExprPt
     return false;
 }
 
-ExprPtr integrate_term_pow_x(const ExprPtr& coeff, long long n) {
-    ExprPtr x = Symbol::make("x");
-    (void)x;
-    return nullptr;
-}
+// Decompose coeff * x**n for term relative to x.  Degrees are kept in
+// long long with an explicit conservative cap (1e9) so sums of degrees and
+// subsequent deg+1 arithmetic can never overflow signed integers.
+const long long kMaxMonomialDegree = 1000000000LL;
 
-ExprPtr integrate_monomial(const ExprPtr& coeff, int n, const ExprPtr& x) {
-    ExprPtr newc = div(coeff, Integer::make(n + 1));
-    if (n + 1 == 0) return mul(coeff, log::make(x));
-    return mul(newc, pow(x, Integer::make(n + 1)));
-}
-
-// Decompose coeff * x**n for term relative to x.  Returns n>=0 if so.
 bool monomial_degree(const ExprPtr& term, const std::string& name,
-                     ExprPtr* coeff, int* degree) {
+                     ExprPtr* coeff, long long* degree) {
+    IntegralsDepthGuard guard;
     if (!has_symbol(term, name)) { *coeff = term; *degree = 0; return true; }
     if (term->is_Symbol() && static_cast<const Symbol*>(term.get())->name() == name) {
         *coeff = one(); *degree = 1; return true;
@@ -112,18 +111,23 @@ bool monomial_degree(const ExprPtr& term, const std::string& name,
         const ExprPtr& ex = term->args()[1];
         if (b->is_Symbol() && static_cast<const Symbol*>(b.get())->name() == name &&
             ex->is_Integer()) {
-            long long n = parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str());
-            if (n < 0) return false;
-            *coeff = one(); *degree = static_cast<int>(n); return true;
+            // Out-of-range degrees are simply not small monomials (return
+            // false) so callers can fall through to exact power-law branches
+            // that handle arbitrary-precision exponents without stoll limits.
+            const detail::cpp_int& p = detail::rat_data(ex).p;
+            if (p < 0 || p > detail::cpp_int(kMaxMonomialDegree)) return false;
+            const long long n = p.convert_to<long long>();
+            *coeff = one(); *degree = n; return true;
         }
         return false;
     }
     if (term->is_Mul()) {
-        ExprPtr c = one(); int deg = 0; bool found = false;
+        ExprPtr c = one(); long long deg = 0; bool found = false;
         for (auto& f : term->args()) {
             if (!has_symbol(f, name)) { c = mul(c, f); continue; }
-            ExprPtr fc; int fd;
+            ExprPtr fc; long long fd;
             if (!monomial_degree(f, name, &fc, &fd)) return false;
+            if (fd > kMaxMonomialDegree - deg) return false;
             c = mul(c, fc); deg += fd; found = true;
         }
         if (!found) { *coeff = term; *degree = 0; return true; }
@@ -135,6 +139,7 @@ bool monomial_degree(const ExprPtr& term, const std::string& name,
 ExprPtr integrate_inner(const ExprPtr& e, const ExprPtr& x, const std::string& name);
 
 ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& name) {
+    IntegralsDepthGuard guard;
     // Pull constant factors out.
     std::vector<ExprPtr> var_factors;
     ExprPtr coeff = one();
@@ -144,7 +149,7 @@ ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& nam
     }
     if (var_factors.empty()) return mul(coeff, x);
     // Polynomial monomial.
-    ExprPtr mc; int deg;
+    ExprPtr mc; long long deg;
     if (monomial_degree(e, name, &mc, &deg)) {
         if (deg == 0) return mul(mc, x);
         return mul(mc, div(pow(x, Integer::make(deg + 1)), Integer::make(deg + 1)));
@@ -156,11 +161,10 @@ ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& nam
         const ExprPtr& ex = rest->args()[1];
         ExprPtr a, b;
         if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()) && ex->is_Integer()) {
-            const Rational& r = static_cast<const Rational&>(*ex);
-            long long n = parse_integer_or_throw(r.p_str());
-            if (n == -1) return mul(coeff, div(log::make(base), a));
-            ExprPtr p = pow(base, Integer::make(n + 1));
-            return mul(mul(coeff, div(one(), mul(Integer::make(n + 1), a))), p);
+            if (eq(ex, negative_one())) return mul(coeff, div(log::make(base), a));
+            ExprPtr np1 = add(ex, one());
+            ExprPtr p = pow(base, np1);
+            return mul(mul(coeff, div(one(), mul(np1, a))), p);
         }
     }
     // exp(linear)
@@ -200,6 +204,7 @@ ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& nam
 }
 
 ExprPtr integrate_inner(const ExprPtr& e, const ExprPtr& x, const std::string& name) {
+    IntegralsDepthGuard guard;
     if (!e) throw IntegralError("integrate: null expression");
     if (!has_symbol(e, name)) return mul(e, x);
     if (e->is_Symbol()) {
@@ -212,15 +217,27 @@ ExprPtr integrate_inner(const ExprPtr& e, const ExprPtr& x, const std::string& n
         for (auto& t : e->args()) r = add(r, integrate_inner(t, x, name));
         return r;
     }
-    if (e->is_Mul()) return integrate_mul(e, x, name);
+    if (e->is_Mul()) {
+        try {
+            return integrate_mul(e, x, name);
+        } catch (const IntegralError&) {
+            // Polynomial products such as (x+1)*(x+2) expand into monomials;
+            // integrate the expanded sum instead of rejecting the product.
+            ExprPtr expanded = expand_mul(expand_multinomial(e, true), true);
+            if (expanded && expanded->is_Add() && !eq(expanded, e)) {
+                return integrate_inner(expanded, x, name);
+            }
+            throw;
+        }
+    }
     if (e->is_Pow()) {
         ExprPtr a, b;
         const ExprPtr& base = e->args()[0];
         const ExprPtr& ex = e->args()[1];
         if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()) && ex->is_Integer()) {
-            long long n = parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str());
-            if (n == -1) return div(log::make(base), a);
-            return div(pow(base, Integer::make(n + 1)), mul(Integer::make(n + 1), a));
+            if (eq(ex, negative_one())) return div(log::make(base), a);
+            ExprPtr np1 = add(ex, one());
+            return div(pow(base, np1), mul(np1, a));
         }
         throw IntegralError("integrate: unsupported power " + printing::sstr(e));
     }
@@ -272,8 +289,9 @@ int rational_sign_of(const ExprPtr& e) {
     try { s = simplify(s); } catch (const std::exception&) { return -2; }
     if (!s || !s->is_Rational()) return -2;
     const Rational& r = static_cast<const Rational&>(*s);
-    if (r.p_str() == "0") return 0;
-    return r.p_str()[0] == '-' ? -1 : 1;
+    const auto& p = r.data().p;
+    if (p == 0) return 0;
+    return p < 0 ? -1 : 1;
 }
 
 void check_safe_base(const ExprPtr& base, bool is_log, const std::string& name,
@@ -315,7 +333,7 @@ void check_antiderivative_singular(const ExprPtr& e, const std::string& name,
         check_safe_base(e->args()[0], true, name, lower, upper, e);
     } else if (e->is_Pow() && e->args()[1]->is_Rational()) {
         const Rational& r = static_cast<const Rational&>(*e->args()[1]);
-        if (!r.p_str().empty() && r.p_str()[0] == '-') {
+        if (r.data().p < 0) {
             check_safe_base(e->args()[0], false, name, lower, upper, e);
         }
     }
@@ -327,10 +345,17 @@ void check_antiderivative_singular(const ExprPtr& e, const std::string& name,
 
 ExprPtr integrate(const ExprPtr& expr, const ExprPtr& symbol) {
     const std::string name = symbol_name(symbol);
-    try { return simplify(integrate_inner(expr, symbol, name)); }
-    catch (const IntegralError&) { throw; }
-    catch (const std::exception& e) {
-        throw IntegralError(std::string("integrate: simplification failed: ") + e.what());
+    // Compute the exact antiderivative first; unsupported integrands throw
+    // IntegralError from here and still propagate unchanged.
+    ExprPtr raw = integrate_inner(expr, symbol, name);
+    try { return simplify(raw); }
+    catch (const std::exception&) {
+        // simplify()'s expansion pass conservatively rejects enormous
+        // exponents ("expand: exponent is too large in this slice"), which
+        // previously discarded an already-exact antiderivative such as
+        // x**(10**20+1)/(10**20+1).  integrate_inner's result is already in
+        // canonical core form, so fall back to it.
+        return raw;
     }
 }
 
@@ -347,8 +372,7 @@ ExprPtr integrate_rational(const ExprPtr& expr, const ExprPtr& symbol) {
         const ExprPtr& base = expr->args()[0];
         const ExprPtr& ex = expr->args()[1];
         ExprPtr a, b;
-        if (ex->is_Integer() &&
-            parse_integer_or_throw(static_cast<const Rational&>(*ex).p_str()) == -1) {
+        if (ex->is_Integer() && eq(ex, negative_one())) {
             if (base->is_Symbol() && static_cast<const Symbol*>(base.get())->name() == name)
                 return log::make(symbol);
             if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()))

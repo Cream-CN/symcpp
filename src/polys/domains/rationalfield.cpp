@@ -50,15 +50,28 @@ PythonRational RationalField::from_sympy(const ExprPtr& a) const {
         throw CoercionFailed("expected `Rational` object, got None");
     }
     if (dynamic_cast<const Rational*>(a.get())) {
-        long long p = 0;
-        long long q = 1;
-        if (!polys_detail::parse_rational_strings(
-                static_cast<const Rational*>(a.get())->p_str(),
-                static_cast<const Rational*>(a.get())->q_str(), p, q)) {
+        const Rational* r = static_cast<const Rational*>(a.get());
+        Big p = r->data().p;
+        Big q = r->data().q;
+        if (q == 0) {
             throw BaseCoreError(
                 "QQ.from_sympy: rational is outside signed 64-bit range");
         }
-        return PythonRational(p, q);
+        if (q < 0) {
+            p = -p;
+            q = -q;
+        }
+        Big g = polys_detail::gcd_big(p, q);
+        if (g != 0) {
+            p /= g;
+            q /= g;
+        }
+        if (p < polys_detail::big_lo() || p > polys_detail::big_hi() ||
+            q < 0 || q > polys_detail::big_hi()) {
+            throw BaseCoreError(
+                "QQ.from_sympy: rational is outside signed 64-bit range");
+        }
+        return PythonRational(p.convert_to<long long>(), q.convert_to<long long>());
     }
     if (a->is_Float()) {
         const detail::Mpf& mpf = detail::float_data(a).mpf;
