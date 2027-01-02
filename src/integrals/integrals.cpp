@@ -136,6 +136,21 @@ bool monomial_degree(const ExprPtr& term, const std::string& name,
     return false;
 }
 
+bool is_expanded_polynomial_in(const ExprPtr& e, const std::string& name) {
+    IntegralsDepthGuard guard;
+    if (!e) return false;
+    if (!has_symbol(e, name)) return true;
+    if (e->is_Add()) {
+        for (auto& t : e->args()) {
+            if (!is_expanded_polynomial_in(t, name)) return false;
+        }
+        return true;
+    }
+    ExprPtr c;
+    long long d = 0;
+    return monomial_degree(e, name, &c, &d);
+}
+
 ExprPtr integrate_inner(const ExprPtr& e, const ExprPtr& x, const std::string& name);
 
 ExprPtr integrate_mul(const ExprPtr& e, const ExprPtr& x, const std::string& name) {
@@ -348,6 +363,11 @@ ExprPtr integrate(const ExprPtr& expr, const ExprPtr& symbol) {
     // Compute the exact antiderivative first; unsupported integrands throw
     // IntegralError from here and still propagate unchanged.
     ExprPtr raw = integrate_inner(expr, symbol, name);
+    // Polynomial antiderivatives are already canonical expanded polynomials.
+    // Running the full simplify() pipeline here only factor_terms() out a
+    // common power (x**3/3 + x**2 + x -> x*(x**2/3 + x + 1)), diverging from
+    // SymPy's integrate result and dominating runtime on polynomial inputs.
+    if (is_expanded_polynomial_in(raw, name)) return raw;
     try { return simplify(raw); }
     catch (const std::exception&) {
         // simplify()'s expansion pass conservatively rejects enormous

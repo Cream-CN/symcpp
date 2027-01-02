@@ -55,12 +55,34 @@ bool is_prime_u64_internal(ntheory_detail::u64 n) {
         if (n == p) return true;
         if (n % p == 0) return false;
     }
-    static const char* const base_strings[] = {
-        "2", "325", "9375", "28178", "450775", "9780504", "1795265022"};
-    std::vector<Big> bases;
-    bases.reserve(7);
-    for (std::size_t i = 0; i < 7; ++i) bases.push_back(Big(base_strings[i]));
-    return mr_big(Big(n), bases);
+    // Deterministic Miller-Rabin bases for all 64-bit integers
+    // (Jaeschke/Sorenson-Webster).  Uses 64-bit modular arithmetic instead of
+    // arbitrary-precision Big, which dominated factorint on 63-bit inputs.
+    static const ntheory_detail::u64 bases[] = {
+        2ULL, 325ULL, 9375ULL, 28178ULL, 450775ULL, 9780504ULL, 1795265022ULL};
+    ntheory_detail::u64 d = n - 1;
+    unsigned s = 0;
+    while ((d & 1ULL) == 0) {
+        d >>= 1;
+        ++s;
+    }
+    for (std::size_t i = 0; i < sizeof(bases) / sizeof(bases[0]); ++i) {
+        ntheory_detail::u64 a = bases[i] % n;
+        if (a == 0) continue;
+        ntheory_detail::u64 x = ntheory_detail::pow_mod_u64(a, d, n);
+        if (x == 1 || x == n - 1) continue;
+        bool witness = true;
+        for (unsigned r = 1; r < s; ++r) {
+            x = ntheory_detail::mul_mod_u64(x, x, n);
+            if (x == n - 1) {
+                witness = false;
+                break;
+            }
+            if (x == 1) break;
+        }
+        if (witness) return false;
+    }
+    return true;
 }
 
 }  // namespace

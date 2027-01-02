@@ -1412,7 +1412,7 @@
 - `capi_smoke`（输出 `capi smoke: ok`）与 `robustness`（输出 `robustness: ok`，
   内含敌意/边界根源回归断言集）为独立专项测试目标，通过但不在上述 `N/M` 求和内。
 
-## 深度加固与资源预算汇总（第 3–6 批根源修复）
+## 深度加固与资源预算汇总（第 3–7 批根源修复）
 
 本节汇总在边界攻击/敌意 fuzz 与通读源码过程中定位并根源修复的问题，以及为
 防止无 Swap 小内存机器出现 OOM-kill（SIGKILL 无法被 `try/catch` 捕获）和长任务
@@ -1438,6 +1438,13 @@
 | `powsimp` 完全幂分解 `perfect_power_decomposition`（`src/simplify/powsimp.cpp`） | 原用 `for (p = 2; p <= tmp/p; ++p)` 试除分解整数底的最大完全幂指数：对接近 \(2^{63}\) 的素数底（如 9223372036854775783）需约 \(3\times10^9\) 次取模，`powdenest(9223372036854775783**x)` 在 Debug 下耗 28.5 s 且结果不变（算法级 DoS 面）。改为遍历小素数指数表 `{2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61}`，对每个指数反复调用 `detail::exact_nth_root` 提取（`p > msb(n)` 提前终止），未提取到的剩余底保持原样 | 同一调用 28.5 s → 0.8 ms；与冻结 SymPy 对照 11 个定点 + 65 个随机完全幂（含 64**x → 2**(6*x)、36**x → 6**(2*x)、72**x 不变、2**x\*4**x → 2**(3*x)、64\*\*(1/3) → 4）65/65 一致；`tests/core/robustness_test.cpp` 第 6 批回归断言锁定 |
 | `expand` 大整数完全幂检测 `perfect_power_integer`（`src/core/expand.cpp`，`n > LLONG_MAX` 分支） | 原对 `e = bitlen-1 … 2` 的每个指数（合数也算）各做一次 `exact_nth_root` Newton 开方；先改为素数指数反复提取仍有每素数一次大整数牛顿的开销（65536 位耗 205 s）。最终移植冻结 SymPy `_perfect_power`：① 用筛出的小素数试除到 `tf_max = bitlen/27 + 24`，得到各素因子重数并取 `gcd`，`gcd == 1` 立即否定，`gcd > 1` 时只试 `g` 的素因子；② 无小因子（`g == 0`）时底数 \(\ge tf\_max\)，指数上界为 `bitlen / log2(tf_max)`；`p <= bitlen/40` 走 `exact_nth_root`，更大的 `p` 由 `2^(log2(n)/p)` 的 double 取整给出唯一候选底（容差 0.05，比上游 0.01 更宽，仅增加验证次数不会漏判）再做 `pow_int` 精确验证；含上游 `rem < tf_max^(p+2)` 提前退出 | `expand_log(log(2**b+1))` Debug：2048 位 2.3 ms、4096 位 11.1 ms、8192 位 60.3 ms、16384 位 327.5 ms、32768 位 1757 ms、65536 位 9.6 s（本轮起点为 496 ms / 597 ms / 4.1 s，65536 位原需数分钟；冻结 SymPy 同规模 1.7 / 2.5 / 8.7 / 58.7 / 218 / 1141 ms，差距来自 Debug 构建与 `cpp_int` 乘法常数）；40 例随机/完全幂 + 60 例对抗样例（小因子重数 gcd、大素数底、大素数指数 41/101/997、`b^64`、非完全幂边界、随机 512–2048 位）与冻结 SymPy 逐字符 100/100 一致 |
 | 精确开方 `exact_nth_root` 初值与收敛（`src/core/numbers.cpp`） | 原初值 `2**(msb(v)/n + 1)` 最多可达真根 ~4 倍；n 次根 Newton 步在远点以 `(n-1)/n` 线性收敛，需 \(\sim n\ln(x_0/r)\) 步，超过 200 步上限后返回 `false`（假阴性）且每次白算 200 次大整数 `pow_int`：实测 `(nextprime(2**65))**997`（64805 位底幂）被 `expand_log` 与有理幂求值漏判。改为用顶 64 位求 `log2(v)/n`，取 2^-28 相对余量构造严格上界初值，Newton 二次收敛（约 log2(bitlen) 步），去掉 `diff<2` 提前退出改为 `next >= x` 的整数不动点终止 | 该 997 次幂用例与冻结 SymPy 一致（`997*log(36893488147419103363)`），`**(1/997)` 精确求根得到 65 位素数底；全量 CTest 74/74 通过（本地 Windows Debug，9.97 s）；`tests/core/robustness_test.cpp` 第 6 批断言锁定 `powdenest`、`expand_log` 与有理幂求值三处 |
+
+### 第 7 批：`factorint` 与多项式积分性能根因修复
+
+| 范围 | 根因与修复 | 验证与边界 |
+|---|---|---|
+| `factorint` 63 位分解（`src/ntheory/factor_.cpp`、`primetest.cpp`、`ntheory_internal.hpp`） | 基准 `1000000007*1000000009` 原耗时 29.3 ms（SymPy 单次 0.24 ms）：① `is_prime_i64` 走 `cpp_int` 的 Miller-Rabin；② `pollard_rho` 每步用 `cpp_int` 做 `x*x+c mod n` 并每步 `gcd_big`（Floyd 双步）；③ 缺少 SymPy 在 rho 之前的 Fermat 平方差试探。修复：在 `ntheory_internal.hpp` 增加 `mul_mod_u64`/`add_mod_u64`（`unsigned __int128`，MSVC 等无 128 位编译器回退 `cpp_int`）、`pow_mod_u64`、`gcd_u64` 与 `isqrt_u64`；`is_prime_u64` 改用 7 个确定性基的 64 位 Miller-Rabin；`pollard_rho` 改为原生 64 位 Brent rho（128 步批量 gcd + `g == n` 时从 `ys` 逐步回放）；`factor_rec` 在平方检测后先做 3 步 Fermat 平方差分解（对应 SymPy `factorint` 的 Fermat 试探） | 基准 `factorint_semiprime` 29 345.5 → 4.46 µs（约 6 580×）；远离因子半素数走 Brent rho 路径 267–389 µs（原实现约 29 ms 量级）；与冻结 SymPy 交叉验证 217 个输入（边界、近/远素数乘积、平方/立方/素数幂、随机 63 位）全一致；`isprime` 873 个随机/构造值全一致；`nextprime(10**12, 100)` 2 367 → 295 µs（顺带收益）；`tests/core/robustness_test.cpp` 第 7 批断言锁定 |
+| `integrate` 多项式反导数（`src/integrals/integrals.cpp`） | `integrate()` 对所有结果无条件调用完整 `simplify()`：多项式反导数 `x**3/3 + x**2 + x` 上 1 279 µs 中 1 209 µs 耗在 `simplify`（`cancel`/`together`/`factor_terms`），且被 `factor_terms` 提公因式成 `x*(x**2/3 + x + 1)`，与 SymPy `integrate` 的展开形式不一致。新增 `is_expanded_polynomial_in()`：当 `integrate_inner` 的结果已是关于积分变量的规范展开多项式（Add 各单项或单项式均能通过 `monomial_degree` 判定）时直接返回，不再跑完整 `simplify()`；非多项式分支（对数、指数、乘积等）保持原路径 | 基准 `integrate_poly` 1 292.1 → 29.2 µs（约 44×），输出从 `x*(x**2/3 + x + 1)` 变为与 SymPy 一致的 `x**3/3 + x**2 + x`；`integrate_definite` 311.8 → 13.6 µs（约 23×，同样复用该路径）；全量 CTest 74/74 通过；`tests/core/robustness_test.cpp` 第 7 批断言锁定 |
 
 ## 构建与测试
 

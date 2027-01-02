@@ -18,11 +18,15 @@ namespace symcpp {
 namespace {
 
 using ntheory_detail::Big;
+using ntheory_detail::add_mod_u64;
 using ntheory_detail::factorint_ll;
 using ntheory_detail::gcd_big;
+using ntheory_detail::gcd_u64;
+using ntheory_detail::mul_mod_u64;
 using ntheory_detail::i64;
 using ntheory_detail::is_prime_i64;
 using ntheory_detail::is_square_u64;
+using ntheory_detail::isqrt_u64;
 using ntheory_detail::mod_floor;
 using ntheory_detail::pow_big;
 using ntheory_detail::to_big;
@@ -35,24 +39,83 @@ u64 abs_u64(i64 n) {
     return static_cast<u64>(-(n + 1)) + 1ULL;
 }
 
+// Brent's variant of Pollard's rho with batched gcds and native 64-bit
+// modular arithmetic.  The previous implementation did a cpp_int
+// multiplication/modulo and a cpp_int gcd on every step (hundreds of
+// thousands of heap-allocating operations for a 63-bit semiprime).
 u64 pollard_rho(u64 n) {
     if ((n & 1ULL) == 0) return 2;
     if (n % 3ULL == 0) return 3;
-    const Big bn = ntheory_detail::to_big_u64(n);
-    for (u64 c = 1; c < 2000; ++c) {
-        Big x = 2;
-        Big y = 2;
-        Big d = 1;
-        for (int iter = 0; iter < 200000 && d == 1; ++iter) {
-            x = (x * x + c) % bn;
-            y = (y * y + c) % bn;
-            y = (y * y + c) % bn;
-            Big diff = x > y ? x - y : y - x;
-            d = gcd_big(diff, bn);
+    if (n % 5ULL == 0) return 5;
+    const u64 max_r = 1ULL << 20;
+    const u64 block = 128;
+    for (u64 attempt = 1; attempt <= 500; ++attempt) {
+        const u64 c = attempt;
+        u64 y = attempt + 2;
+        if (y >= n) y %= n;
+        u64 g = 1;
+        u64 r = 1;
+        u64 x = 0;
+        u64 ys = 0;
+        while (g == 1 && r <= max_r) {
+            x = y;
+            for (u64 i = 0; i < r; ++i) {
+                y = add_mod_u64(mul_mod_u64(y, y, n), c, n);
+            }
+            for (u64 k = 0; k < r && g == 1; k += block) {
+                ys = y;
+                u64 q = 1;
+                const u64 lim = (r - k < block) ? (r - k) : block;
+                for (u64 i = 0; i < lim; ++i) {
+                    y = add_mod_u64(mul_mod_u64(y, y, n), c, n);
+                    const u64 diff = x > y ? x - y : y - x;
+                    q = mul_mod_u64(q, diff, n);
+                }
+                g = gcd_u64(q, n);
+            }
+            r <<= 1;
         }
-        if (d > 1 && d < bn) return to_u64(d);
+        if (g == 1) continue;  // iteration budget exhausted; try next c
+        if (g == n) {
+            // Batched product hit 0 mod n; replay this block one step at a
+            // time from ys to recover the individual factor.
+            g = 1;
+            u64 steps = 0;
+            while (g == 1 && steps < max_r) {
+                ys = add_mod_u64(mul_mod_u64(ys, ys, n), c, n);
+                const u64 diff = x > ys ? x - ys : ys - x;
+                g = gcd_u64(diff, n);
+                ++steps;
+            }
+        }
+        if (g > 1 && g < n) return g;
     }
     throw BaseCoreError("ntheory: factorint could not split a 64-bit composite");
+}
+
+// Fermat's difference-of-squares method: cheap for factors that are close
+// together (SymPy's factorint tries three steps before Pollard methods too).
+u64 fermat_factor(u64 n) {
+    if ((n & 1ULL) == 0) return 2;
+    // factorint only sees |n| <= 2**63, so ceil(sqrt(n)) <= 3037000500 and
+    // a*a fits in u64 for the few increments performed here.
+    u64 a = isqrt_u64(n);
+    u64 a2 = a * a;
+    if (a2 < n) {
+        ++a;
+        a2 = a * a;
+    }
+    for (int step = 0; step < 3; ++step) {
+        const u64 b2 = a2 - n;
+        const u64 b = isqrt_u64(b2);
+        if (b * b == b2) {
+            const u64 d = a - b;
+            if (d > 1 && d < n) return d;
+        }
+        ++a;
+        a2 = a * a;
+    }
+    return 0;
 }
 
 void factor_rec(u64 n, std::map<u64, int>& counts) {
@@ -66,6 +129,12 @@ void factor_rec(u64 n, std::map<u64, int>& counts) {
     if (is_square_u64(n, &root)) {
         factor_rec(root, counts);
         factor_rec(root, counts);
+        return;
+    }
+    u64 f = fermat_factor(n);
+    if (f > 1 && f < n) {
+        factor_rec(f, counts);
+        factor_rec(n / f, counts);
         return;
     }
     u64 d = pollard_rho(n);

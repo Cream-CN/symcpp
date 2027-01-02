@@ -168,6 +168,44 @@ inline Big mod_inv(const Big& a, const Big& m) {
     return mod_floor(old_s, m);
 }
 
+#if defined(__SIZEOF_INT128__)
+__extension__ typedef unsigned __int128 u128;
+inline u64 mul_mod_u64(u64 a, u64 b, u64 mod) {
+    return static_cast<u64>((static_cast<u128>(a) * b) % mod);
+}
+inline u64 add_mod_u64(u64 a, u64 b, u64 mod) {
+    return static_cast<u64>((static_cast<u128>(a) + b) % mod);
+}
+#else
+inline u64 mul_mod_u64(u64 a, u64 b, u64 mod) {
+    return to_u64((to_big_u64(a) * to_big_u64(b)) % to_big_u64(mod));
+}
+inline u64 add_mod_u64(u64 a, u64 b, u64 mod) {
+    return to_u64((to_big_u64(a) + to_big_u64(b)) % to_big_u64(mod));
+}
+#endif
+
+inline u64 pow_mod_u64(u64 base, u64 exp, u64 mod) {
+    if (mod == 1) return 0;
+    u64 result = 1 % mod;
+    base %= mod;
+    while (exp != 0) {
+        if (exp & 1ULL) result = mul_mod_u64(result, base, mod);
+        exp >>= 1;
+        if (exp != 0) base = mul_mod_u64(base, base, mod);
+    }
+    return result;
+}
+
+inline u64 gcd_u64(u64 a, u64 b) {
+    while (b != 0) {
+        u64 r = a % b;
+        a = b;
+        b = r;
+    }
+    return a;
+}
+
 inline unsigned trailing_zeros_u64(u64 x) {
     unsigned count = 0;
     while (x != 0 && (x & 1ULL) == 0) {
@@ -175,6 +213,19 @@ inline unsigned trailing_zeros_u64(u64 x) {
         x >>= 1;
     }
     return count;
+}
+
+inline u64 isqrt_u64(u64 n) {
+    if (n == 0) return 0;
+    u64 r = static_cast<u64>(std::sqrt(static_cast<long double>(n)));
+#if defined(__SIZEOF_INT128__)
+    while (static_cast<u128>(r + 1) * (r + 1) <= n) ++r;
+    while (static_cast<u128>(r) * r > n) --r;
+#else
+    while (to_big_u64(r + 1) * to_big_u64(r + 1) <= to_big_u64(n)) ++r;
+    while (to_big_u64(r) * to_big_u64(r) > to_big_u64(n)) --r;
+#endif
+    return r;
 }
 
 inline bool is_square_u64(u64 n, u64* root_out) {

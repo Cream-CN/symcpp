@@ -24,7 +24,9 @@
 #include "symcpp/series/series.hpp"
 #include "symcpp/simplify/simplify.hpp"
 #include "symcpp/logic/boolalg.hpp"
+#include "symcpp/ntheory/factor.hpp"
 #include "symcpp/ntheory/generate.hpp"
+#include "symcpp/ntheory/primetest.hpp"
 #include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
@@ -814,6 +816,63 @@ void test_perfect_power_root_cause_regressions() {
           "rational power evaluation extracts exact 997th root of 65-bit base");
 }
 
+
+void test_batch7_factorint_and_integrate_regressions() {
+    // 1. factorint on a close-factor semiprime used to run the arbitrary-
+    //    precision Floyd rho loop (~29 ms) because there was no Fermat step
+    //    and every rho step used cpp_int modular arithmetic + gcd.  It now
+    //    goes through fast 64-bit Miller-Rabin + Fermat difference of squares
+    //    (and Brent rho for far factors).
+    {
+        Factorization f = factorint(1000000016000000063LL);
+        check(f.size() == 2 && f[1000000007LL] == 1 && f[1000000009LL] == 1,
+              "factorint close semiprime 1000000007*1000000009");
+    }
+    {
+        Factorization f = factorint(2147483511708530239LL);
+        check(f.size() == 2 && f[999999937LL] == 1 && f[2147483647LL] == 1,
+              "factorint far semiprime via Brent rho");
+    }
+    {
+        Factorization f = factorint(9223372036854775807LL);
+        check(f.size() == 6 && f[7] == 2 && f[73] == 1 && f[127] == 1 &&
+                  f[337] == 1 && f[92737] == 1 && f[649657] == 1,
+              "factorint LLONG_MAX exact factorization");
+    }
+    {
+        Factorization f = factorint(LLONG_MIN);
+        check(f.size() == 2 && f[-1] == 1 && f[2] == 63,
+              "factorint LLONG_MIN = -2**63");
+    }
+    check(isprime(9223372036854775783LL),
+          "isprime largest prime below 2**63");
+    check(!isprime(9223372036854775807LL),
+          "isprime(LLONG_MAX) composite");
+    check(!isprime(1000000007LL * 1000000009LL),
+          "isprime semiprime product composite");
+
+    // 2. integrate() used to run full simplify() on every polynomial
+    //    antiderivative, which spent ~1.2 ms factoring out a common x and
+    //    returned x*(x**2/3 + x + 1) instead of SymPy's x**3/3 + x**2 + x.
+    //    Expanded polynomial antiderivatives now bypass simplify().
+    ExprPtr x = Symbol::make("x");
+    check(printing::sstr(integrate(parsing::parse_expr("x**2 + 2*x + 1"), x)) ==
+              "x**3/3 + x**2 + x",
+          "integrate polynomial keeps SymPy expanded canonical form");
+    check(printing::sstr(integrate(parsing::parse_expr("x**4"), x)) == "x**5/5",
+          "integrate monomial returns x**5/5");
+    check(printing::sstr(integrate(parsing::parse_expr("(x+1)*(x+2)"), x)) ==
+              "x**3/3 + 3*x**2/2 + 2*x",
+          "integrate expanded polynomial product canonical form");
+    check(eq(simplify(sub(integrate(parsing::parse_expr("x**2 + 2*x + 1"), x),
+                             parsing::parse_expr("x**3/3 + x**2 + x"))),
+             zero()),
+          "integrate polynomial equals SymPy value");
+    check(printing::sstr(integrate(parsing::parse_expr("log(1 + x)"), x)) ==
+              "(x + 1)*log(x + 1) - x",
+          "non-polynomial integrate still simplifies (log linear)");
+}
+
 }  // namespace
 
 int main() {
@@ -829,6 +888,7 @@ int main() {
     test_batch3_root_cause_regressions();
     test_boolalg_and_cabi_root_cause_regressions();
     test_perfect_power_root_cause_regressions();
+    test_batch7_factorint_and_integrate_regressions();
     if (failures != 0) {
         std::fprintf(stderr, "%d robustness checks failed\n", failures);
         return 1;
