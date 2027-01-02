@@ -52,6 +52,7 @@ public:
 };
 
 void register_cache(CacheBase* cache);
+void unregister_cache(CacheBase* cache);
 CacheBase* find_cache(const std::string& name);
 
 // Bounded LRU cache.  Key/Value are copied on store; lookups accept any
@@ -75,6 +76,8 @@ public:
         }
         register_cache(this);
     }
+
+    ~MemoCache() override { unregister_cache(this); }
 
     const std::string& cache_name() const override { return name_; }
 

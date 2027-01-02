@@ -529,4 +529,23 @@ if(SYMCPP_BUILD_TESTS)
     set_tests_properties(cache_api_bad_use PROPERTIES
         ENVIRONMENT "SYMCPP_USE_CACHE=bogus;SYMCPP_CACHE_SIZE=1000"
         WILL_FAIL TRUE)
+
+    add_executable(symcpp_cache_boundary_test tests/core/cache_boundary_test.cpp)
+    target_link_libraries(symcpp_cache_boundary_test PRIVATE symcpp)
+    add_test(NAME cache_boundary COMMAND symcpp_cache_boundary_test)
+    set_tests_properties(cache_boundary PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=1000")
+    add_test(NAME cache_boundary_size_one COMMAND symcpp_cache_boundary_test)
+    set_tests_properties(cache_boundary_size_one PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=1")
+    add_test(NAME cache_boundary_unbounded COMMAND symcpp_cache_boundary_test)
+    set_tests_properties(cache_boundary_unbounded PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=None")
+    add_test(NAME cache_boundary_env_case COMMAND symcpp_cache_boundary_test)
+    set_tests_properties(cache_boundary_env_case PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=YES;SYMCPP_CACHE_SIZE=+2")
+    add_test(NAME cache_boundary_bad_negative COMMAND symcpp_cache_boundary_test)
+    set_tests_properties(cache_boundary_bad_negative PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=-1"
+        WILL_FAIL TRUE)
 endif()

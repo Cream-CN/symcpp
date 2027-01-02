@@ -110,6 +110,17 @@ void register_cache(CacheBase* cache) {
     cache_registry().caches.push_back(cache);
 }
 
+void unregister_cache(CacheBase* cache) {
+    std::vector<CacheBase*>& caches = cache_registry().caches;
+    for (std::vector<CacheBase*>::iterator it = caches.begin();
+         it != caches.end(); ++it) {
+        if (*it == cache) {
+            caches.erase(it);
+            return;
+        }
+    }
+}
+
 CacheBase* find_cache(const std::string& name) {
     const std::vector<CacheBase*>& caches = cache_registry().caches;
     for (std::size_t i = 0; i < caches.size(); ++i) {

@@ -400,6 +400,7 @@ ExprPtr integrate(const ExprPtr& expr, const ExprPtr& symbol) {
 }
 
 ExprPtr integrate_rational(const ExprPtr& expr, const ExprPtr& symbol) {
+    if (!expr) throw IntegralError("integrate_rational: null expression");
     detail::Expr2Key key{expr, symbol};
     return detail::cached_expr(integrate_rational_cache(), key,
                                [&expr, &symbol]() -> ExprPtr {

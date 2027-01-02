@@ -1048,6 +1048,7 @@ ExprPtr powsimp(const ExprPtr& expr) {
 }
 
 ExprPtr powsimp(const ExprPtr& expr, const PowsimpOptions& options) {
+    if (!expr) throw BaseCoreError("powsimp: null expression");
     if (expr->is_Atom()) return expr;
     PowsimpKey key{expr, static_cast<int>(options.combine), options.deep, options.force};
     return detail::cached_expr(powsimp_cache(), key,
@@ -1117,6 +1118,7 @@ ExprPtr powsimp(const ExprPtr& expr, const std::string& combine, bool deep,
 }
 
 ExprPtr powdenest(const ExprPtr& expr, bool force) {
+    if (!expr) throw BaseCoreError("powdenest: null expression");
     PowdenestKey key{expr, force};
     return detail::cached_expr(powdenest_cache(), key,
                                [&expr, force]() -> ExprPtr {

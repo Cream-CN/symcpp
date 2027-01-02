@@ -1412,7 +1412,7 @@
 - `capi_smoke`（输出 `capi smoke: ok`）与 `robustness`（输出 `robustness: ok`，
   内含敌意/边界根源回归断言集）为独立专项测试目标，通过但不在上述 `N/M` 求和内。
 
-## 深度加固与资源预算汇总（第 3–8 批根源修复）
+## 深度加固与资源预算汇总（第 3–9 批根源修复）
 
 本节汇总在边界攻击/敌意 fuzz 与通读源码过程中定位并根源修复的问题，以及为
 防止无 Swap 小内存机器出现 OOM-kill（SIGKILL 无法被 `try/catch` 捕获）和长任务
@@ -1485,6 +1485,14 @@
 | `integrate`、`integrate_rational`、`integrate_definite` | `sympy.integrals.integrals.integrate`（后两者分别为有理函数切片与定积分路径） |
 | `solve` | `sympy.solvers.solvers.solve` |
 | `evalf` | `sympy.core.evalf.EvalfMixin.evalf`（`N` 共用） |
+
+### 第 9 批：缓存边界与空输入加固
+
+| 范围 | 根因与修复 | 验证与边界 |
+|---|---|---|
+| 自动存储 `MemoCache` 生命周期（`include/symcpp/core/cache.hpp`、`src/core/cache.cpp`） | 原 `MemoCache` 构造时把 `this` 裸指针登记到进程级注册表，但析构时不移除。边界测试在函数内创建局部 `MemoCache`，返回后注册表留下悬空指针，随后任意 `clear_cache()`/`print_cache()`/`cache_names()` 解引用已释放对象导致 SIGSEGV。修复：增加 `unregister_cache(CacheBase*)`，`~MemoCache()` 析构时从注册表移除自身；全局静态缓存仍按原设计 `new` 后常驻，不受影响 | `cache_boundary_test` 新增局部缓存用例：局部 `MemoCache` 销毁后 `cache_names()`/`format_cache()` 不再出现其名称，随后 `clear_cache()` 正常完成且不丢其他缓存 |
+| 简化/根式接口空指针加固（`src/simplify/simplify.cpp`、`src/simplify/powsimp.cpp`、`src/simplify/radsimp.cpp`、`src/integrals/integrals.cpp`） | 原 `ExprPtr` 空句柄直接解引用：经 `fork` 崩溃探针确认 `simplify`、`logcombine`、`inversecombine`、`signsimp`、`powsimp`、`powdenest`、`radsimp`、`clear_coefficients`、`fraction`、`numer`、`denom`、`collect_sqrt`、`collect_sqrt_unevaluated`、`split_surds`、`rad_rationalize`、`collect*`/`rcollect*` 系列及 `integrate_rational` 共 18 类入口在空输入下 SIGSEGV。修复：所有入口最先做空值检查，按既有异常契约抛 `BaseCoreError`（简化/根式）或 `IntegralError`（有理积分）；`collect`/`rcollect`/`collect_dict`/`collect_const` 同时拒绝空符号指针及向量中的空元素。`gcd_terms`/`factor_terms` 保持既有空值透传返回 null，`count_ops(null)` 返回 0 | `cache_boundary_test` 覆盖 40 余条空输入断言（含异常类型、消息路径、空符号向量、`clear_coefficients(expr, null)`、`integrate_definite` 端点为空等），并验证失败调用不写入缓存、`Rational(1,0)` 与 `exp(null)` 构造失败不污染统计 |
+| 缓存框架边界测试（`tests/core/cache_boundary_test.cpp`，CMake 新增 5 个变体） | 新增 `cache_boundary`（默认 1000）、`cache_boundary_size_one`（容量 1）、`cache_boundary_unbounded`（`None` 无界）、`cache_boundary_env_case`（`YES`/`+2` 大小写与前导加号解析）、`cache_boundary_bad_negative`（`-1` 必须非零退出）。覆盖：映射表在缓存懒注册前可用；局部缓存注销；有界/无界 LRU 插入、淘汰、更新刷新 recency 与 `cache_clear` 计数；异常不缓存且失败尝试按 `lru_cache` 语义计 miss；指针身份键边界（`clear_cache` 后同名重建 Symbol 产生新键）；以及所有可选参数键隔离（`expand` 17 组合、`powsimp` 12、`simplify` 16、`factor_terms` 16、`gcd_terms` 8、`evalf` 16，另有 `powdenest`/`radsimp`/`series`/`limit`/`integrate_definite` 变体） | 全量 CTest **86/86** 通过（原 81 项 + 5 个边界变体）；边界测试在容量 1/2 时同时校验 LRU 淘汰不越界、窗口内重复调用命中，在默认/无界容量时逐项断言每个选项组合占用独立缓存键且逆序回放结果一致；`SYMCPP_CACHE_SIZE=-1` 按非法配置拒绝 |
 
 ## 构建与测试
 

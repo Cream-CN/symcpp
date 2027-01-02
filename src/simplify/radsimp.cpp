@@ -341,6 +341,7 @@ ExprPtr mexpand(const ExprPtr& e) {
 }  // namespace
 
 std::pair<ExprPtr, ExprPtr> fraction(const ExprPtr& expr, bool exact) {
+    if (!expr) throw BaseCoreError("fraction: null expression");
     std::vector<ExprPtr> numer_terms;
     std::vector<ExprPtr> denom_terms;
 
@@ -397,19 +398,25 @@ std::pair<ExprPtr, ExprPtr> fraction(const ExprPtr& expr, bool exact) {
 }
 
 ExprPtr numer(const ExprPtr& expr, bool exact) {
+    if (!expr) throw BaseCoreError("numer: null expression");
     return fraction(expr, exact).first;
 }
 
 ExprPtr denom(const ExprPtr& expr, bool exact) {
+    if (!expr) throw BaseCoreError("denom: null expression");
     return fraction(expr, exact).second;
 }
 
 ExprPtr collect_sqrt(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("collect_sqrt: null expression");
     PreparedCollectSqrt r = prepare_collect_sqrt(expr);
     return mul(r.coeff, r.collected);
 }
 
 CollectSqrtResult collect_sqrt_unevaluated(const ExprPtr& expr) {
+    if (!expr) {
+        throw BaseCoreError("collect_sqrt_unevaluated: null expression");
+    }
     PreparedCollectSqrt r = prepare_collect_sqrt(expr);
     CollectSqrtResult out;
     out.nrad = 0;
@@ -432,6 +439,7 @@ CollectSqrtResult collect_sqrt_unevaluated(const ExprPtr& expr) {
 }
 
 SplitSurdsResult split_surds(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("split_surds: null expression");
     if (!expr->is_Add()) {
         throw BaseCoreError("split_surds expects an Add expression");
     }
@@ -497,6 +505,9 @@ SplitSurdsResult split_surds(const ExprPtr& expr) {
 
 std::pair<ExprPtr, ExprPtr> rad_rationalize(const ExprPtr& num,
                                             const ExprPtr& den) {
+    if (!num || !den) {
+        throw BaseCoreError("rad_rationalize: null expression");
+    }
     ExprPtr cur_num = num;
     ExprPtr cur_den = den;
     for (int iter = 0; iter < 64; ++iter) {
@@ -1356,6 +1367,12 @@ ExprPtr cc_unevaluated_add(const std::vector<ExprPtr>& args) {
 
 ExprPtr cc_collect_const_impl(const ExprPtr& expr_in, std::vector<ExprPtr> vars,
                               bool recurse, bool numbers) {
+    if (!expr_in) throw BaseCoreError("collect_const: null expression");
+    for (std::size_t i = 0; i < vars.size(); ++i) {
+        if (!vars[i]) {
+            throw BaseCoreError("collect_const: variable must not be null");
+        }
+    }
     if (!expr_in->is_Add()) return expr_in;
     ExprPtr expr = expr_in;
 
@@ -1474,30 +1491,54 @@ ExprPtr collect_const(const ExprPtr& expr, const std::vector<ExprPtr>& vars,
 
 ExprPtr collect(const ExprPtr& expr, const ExprPtr& sym,
                 const CollectOptions& options) {
+    if (!expr) throw BaseCoreError("collect: null expression");
+    if (!sym) throw BaseCoreError("collect: symbol must not be null");
     return collect(expr, collect_norm_syms(sym), options);
 }
 
 ExprPtr collect(const ExprPtr& expr, const std::vector<ExprPtr>& syms,
                 const CollectOptions& options) {
+    if (!expr) throw BaseCoreError("collect: null expression");
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        if (!syms[i]) {
+            throw BaseCoreError("collect: symbol must not be null");
+        }
+    }
     return collect_run(expr, syms, options, true).value;
 }
 
 CollectDictionary collect_dict(const ExprPtr& expr, const ExprPtr& sym,
                                const CollectOptions& options) {
+    if (!expr) throw BaseCoreError("collect_dict: null expression");
+    if (!sym) throw BaseCoreError("collect_dict: symbol must not be null");
     return collect_dict(expr, collect_norm_syms(sym), options);
 }
 
 CollectDictionary collect_dict(const ExprPtr& expr,
                                const std::vector<ExprPtr>& syms,
                                const CollectOptions& options) {
+    if (!expr) throw BaseCoreError("collect_dict: null expression");
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        if (!syms[i]) {
+            throw BaseCoreError("collect_dict: symbol must not be null");
+        }
+    }
     return collect_run(expr, syms, options, false).dict;
 }
 
 ExprPtr rcollect(const ExprPtr& expr, const ExprPtr& sym) {
+    if (!expr) throw BaseCoreError("rcollect: null expression");
+    if (!sym) throw BaseCoreError("rcollect: symbol must not be null");
     return rcollect(expr, collect_norm_syms(sym));
 }
 
 ExprPtr rcollect(const ExprPtr& expr, const std::vector<ExprPtr>& syms) {
+    if (!expr) throw BaseCoreError("rcollect: null expression");
+    for (std::size_t i = 0; i < syms.size(); ++i) {
+        if (!syms[i]) {
+            throw BaseCoreError("rcollect: symbol must not be null");
+        }
+    }
     return rcollect_impl(expr, syms);
 }
 
@@ -1772,6 +1813,7 @@ RadsimpCache& radsimp_cache() {
 }  // namespace
 
 ExprPtr radsimp(const ExprPtr& expr_in, bool symbolic, int max_terms) {
+    if (!expr_in) throw BaseCoreError("radsimp: null expression");
     RadsimpKey key{expr_in, symbolic, max_terms};
     return detail::cached_expr(radsimp_cache(), key,
                                [&expr_in, symbolic, max_terms]() -> ExprPtr {

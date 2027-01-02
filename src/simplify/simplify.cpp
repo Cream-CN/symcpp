@@ -35,6 +35,7 @@
 #include <boost/multiprecision/cpp_int.hpp>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/expand.hpp"
 #include "symcpp/core/exprtools.hpp"
 #include "symcpp/core/assumptions.hpp"
@@ -876,6 +877,7 @@ detail::ExprCache& signsimp_cache() {
 }  // namespace
 
 ExprPtr logcombine(const ExprPtr& expr, bool force) {
+    if (!expr) throw BaseCoreError("logcombine: null expression");
     ExprBoolKey key{expr, force};
     return detail::cached_expr(logcombine_cache(), key,
                                [&expr, force]() {
@@ -884,12 +886,14 @@ ExprPtr logcombine(const ExprPtr& expr, bool force) {
 }
 
 ExprPtr inversecombine(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("inversecombine: null expression");
     return detail::cached_expr(inversecombine_cache(), expr, [&expr]() {
         return bottom_up(expr, inversecombine_node, false);
     });
 }
 
 ExprPtr signsimp(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("signsimp: null expression");
     if (expr->is_Atom()) return expr;
     return detail::cached_expr(signsimp_cache(), expr,
                                [&expr]() { return signsimp_node(expr); });
@@ -901,6 +905,9 @@ std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr) {
 
 std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr_in,
                                                const ExprPtr& rhs_in) {
+    if (!expr_in || !rhs_in) {
+        throw BaseCoreError("clear_coefficients: null expression");
+    }
     ExprPtr expr = expr_in;
     ExprPtr rhs = rhs_in;
     if (expr->is_Rational()) {
@@ -1780,9 +1787,7 @@ ExprPtr simplify(const ExprPtr& expr) {
 }
 
 ExprPtr simplify(const ExprPtr& expr, const SimplifyOptions& options) {
-    if (!expr) {
-        return simplify_impl(expr, options);
-    }
+    if (!expr) throw BaseCoreError("simplify: null expression");
     if (options.measure) {
         return simplify_impl(expr, options);
     }
