@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(SYMCPP_BUILD_TESTS "Build SymC++ tests" ON)
+option(SYMCPP_BUILD_SHARED "Build shared C ABI library for language bindings" ON)
 
 # Boost is a build-time dependency only; its headers stay inside src/.
 find_package(Boost 1.66 REQUIRED)
@@ -68,6 +69,7 @@ set(SYMCPP_SOURCES
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
+set_target_properties(symcpp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(symcpp
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${Boost_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -81,6 +83,17 @@ endif()
 add_library(symcpp_c STATIC src/capi/symcpp_c.cpp)
 target_include_directories(symcpp_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(symcpp_c PUBLIC symcpp)
+
+if(SYMCPP_BUILD_SHARED)
+    add_library(symcpp_c_shared SHARED src/capi/symcpp_c.cpp)
+    set_target_properties(symcpp_c_shared PROPERTIES
+        OUTPUT_NAME symcpp_c
+        POSITION_INDEPENDENT_CODE ON
+        WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    target_include_directories(symcpp_c_shared PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(symcpp_c_shared PUBLIC symcpp)
+endif()
 
 if(SYMCPP_BUILD_TESTS)
     enable_testing()

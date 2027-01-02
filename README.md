@@ -1,271 +1,129 @@
-# SymPy
+# SymC++
 
-[![pypi version](https://img.shields.io/pypi/v/sympy.svg)](https://pypi.python.org/pypi/sympy)
-[![Join the chat at https://gitter.im/sympy/sympy](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/sympy/sympy?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
-[![Zenodo Badge](https://zenodo.org/badge/18918/sympy/sympy.svg)](https://zenodo.org/badge/latestdoi/18918/sympy/sympy)
-[![Downloads](https://pepy.tech/badge/sympy/month)](https://pepy.tech/project/sympy)
-[![GitHub Issues](https://img.shields.io/badge/issue_tracking-github-blue.svg)](https://github.com/sympy/sympy/issues)
-[![Git Tutorial](https://img.shields.io/badge/PR-Welcome-%23FF8300.svg?)](https://git-scm.com/book/en/v2/GitHub-Contributing-to-a-Project)
-[![Powered by NumFocus](https://img.shields.io/badge/powered%20by-NumFOCUS-orange.svg?style=flat&colorA=E1523D&colorB=007D8A)](https://numfocus.org)
-[![Commits since last release](https://img.shields.io/github/commits-since/sympy/sympy/latest.svg?longCache=true&style=flat-square&logo=git&logoColor=fff)](https://github.com/sympy/sympy/releases)
+SymC++ 是用 C++14 重新实现 [SymPy](https://github.com/sympy/sympy) 的非官方分叉，目标是在不嵌入 Python 解释器的前提下，提供与冻结版 SymPy 一致的符号计算能力。
 
-[![SymPy Banner](https://github.com/sympy/sympy/raw/master/banner.svg)](https://sympy.org/)
+实现方式是逐模块对照 SymPy 源码改写：保留原有的类名、函数名、规范化规则和打印规则，用同一批黄金用例在 SymPy 与 C++ 两侧逐字符比对。上游参考版本冻结在 `sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`。
 
+> 项目目前尚未发布正式版本。每个指向 `master` 分支的 PR 会自动构建、运行全量测试，并发布名为 **Build** 的滚动预发布包。
 
-See the [AUTHORS](https://github.com/sympy/sympy/blob/master/AUTHORS) file for the list of authors.
+## 当前状态
 
-And many more people helped on the SymPy mailing list, reported bugs,
-helped organize SymPy's participation in the Google Summer of Code, the
-Google Highly Open Participation Contest, Google Code-In, wrote and
-blogged about SymPy...
+- 32 个接口已全部完成（去重后为 32 个接口 / 96 个子模块），覆盖核心表达式、假设、数值求值、解析、打印、组合函数、布尔逻辑、数论、多项式、化简、矩阵、求解器、级数、极限、积分和代码打印。
+- 全量 CTest **86/86** 通过：累计 14,893 条黄金对照、24,128 条假设属性对照、2,128 条 API 断言，另含 C ABI 冒烟测试、缓存边界测试与敌意/边界回归测试。
+- 已实现 SymPy 风格的通用缓存框架，以及多轮边界加固和 fuzz 修复。
+- 完整模块对应关系、能力边界与性能数据见 [`docs/symcpp-mapping.md`](docs/symcpp-mapping.md)。
 
-License: New BSD License (see the [LICENSE](https://github.com/sympy/sympy/blob/master/LICENSE) file for details) covers all
-files in the sympy repository unless stated otherwise.
+### 性能
 
-Our mailing list is at
-<https://groups.google.com/forum/?fromgroups#!forum/sympy>.
+24 项微基准在 Linux Release（`-O3 -DNDEBUG`、Boost 1.74、无 GMP）下与冻结版 SymPy 同机运行，24 项输出逐字符一致（`matrix_inv4` 仅保留既有列宽空白差异），几何平均结果：
 
-We have a community chat at [Gitter](https://gitter.im/sympy/sympy). Feel
-free to ask us anything there. We have a very welcoming and helpful
-community.
+- 原 C++（加入缓存框架前）比 SymPy fresh 快 **23.2×**，24/24 项更快；
+- 启用缓存后的热循环比原 C++ 快 **19.38×**，24/24 项更快；
+- 启用缓存后的热循环比 SymPy 缓存快 **128.29×**，比 SymPy fresh 快 **449.44×**，24/24 项更快。
 
-## Download
+## 构建与测试
 
-The recommended installation method is through Anaconda,
-<https://www.anaconda.com/products/distribution>
+依赖：
 
-You can also get the latest version of SymPy from
-<https://pypi.python.org/pypi/sympy/>
+- 支持 C++14 的编译器（GCC / Clang / MSVC）
+- CMake 3.16 及以上
+- Boost 1.66 及以上的头文件（仅构建期使用，不进入公共头文件）
 
-To get the git version do
-
-    $ git clone https://github.com/sympy/sympy.git
-
-For other options (tarballs, debs, etc.), see
-<https://docs.sympy.org/dev/install.html>.
-
-## Documentation and Usage
-
-For in-depth instructions on installation and building the
-documentation, see the [SymPy Documentation Style Guide](https://docs.sympy.org/dev/documentation-style-guide.html).
-
-Everything is at:
-
-<https://docs.sympy.org/>
-
-You can generate everything at the above site in your local copy of
-SymPy by:
-
-    $ cd doc
-    $ make html
-
-Then the docs will be in <span class="title-ref">\_build/html</span>. If
-you don't want to read that, here is a short usage:
-
-From this directory, start Python and:
-
-``` python
->>> from sympy import Symbol, cos
->>> x = Symbol('x')
->>> e = 1/cos(x)
->>> print(e.series(x, 0, 10))
-1 + x**2/2 + 5*x**4/24 + 61*x**6/720 + 277*x**8/8064 + O(x**10)
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-SymPy also comes with a console that is a simple wrapper around the
-classic python console (or IPython when available) that loads the SymPy
-namespace and executes some common commands for you.
+构建产物：
 
-To start it, issue:
+| 目标 | 产物 | 说明 |
+|---|---|---|
+| `symcpp` | `libsymcpp.a` | C++14 静态库，公共头在 `include/symcpp/` |
+| `symcpp_c` | `libsymcpp_c.a` | 静态 C ABI 库 |
+| `symcpp_c_shared` | `libsymcpp_c.so` / `symcpp_c.dll` | 共享 C ABI 库，供各语言绑定加载 |
 
-    $ bin/isympy
+设置 `-DSYMCPP_BUILD_SHARED=OFF` 可以关闭共享库构建。
 
-from this directory, if SymPy is not installed or simply:
+## 使用示例
 
-    $ isympy
+### C++
 
-if SymPy is installed.
+```cpp
+#include <iostream>
 
-## Installation
+#include "symcpp/core/expand.hpp"
+#include "symcpp/parsing/sympify.hpp"
+#include "symcpp/printing/str.hpp"
 
-To install SymPy using PyPI, run the following command:
-
-    $ pip install sympy
-
-To install SymPy using Anaconda, run the following command:
-
-    $ conda install -c anaconda sympy
-
-To install SymPy from GitHub source, first clone SymPy using `git`:
-
-    $ git clone https://github.com/sympy/sympy.git
-
-Then, in the `sympy` repository that you cloned, simply run:
-
-    $ pip install .
-
-See <https://docs.sympy.org/dev/install.html> for more information.
-
-## Contributing
-
-We welcome contributions from anyone, even if you are new to open
-source. Please read our [Contributor Guide](https://docs.sympy.org/dev/contributing/index.html)
-page and the [SymPy Documentation Style Guide](https://docs.sympy.org/dev/documentation-style-guide.html). If you
-are new and looking for some way to contribute, a good place to start is
-to look at the issues tagged [Easy to Fix](https://github.com/sympy/sympy/issues?q=is%3Aopen+is%3Aissue+label%3A%22Easy+to+Fix%22).
-
-Please note that all participants in this project are expected to follow
-our Code of Conduct. By participating in this project you agree to abide
-by its terms. See [CODE\_OF\_CONDUCT.md](CODE_OF_CONDUCT.md).
-
-## Tests
-
-To run the tests and doctests, run:
-
-    $ python bin/test
-    $ python bin/doctest
-
-in the repository root. Both commands accept paths to run specific tests
-or doctests. The master branch is automatically tested by GitHub Actions.
-
-To test pull requests, use
-[sympy-bot](https://github.com/sympy/sympy-bot).
-
-## Regenerate Experimental <span class="title-ref">LaTeX</span> Parser/Lexer
-
-The parser and lexer were generated with the [ANTLR4](http://antlr4.org)
-toolchain in `sympy/parsing/latex/_antlr` and checked into the repo.
-Presently, most users should not need to regenerate these files, but
-if you plan to work on this feature, you will need the `antlr4`
-command-line tool (and you must ensure that it is in your `PATH`).
-One way to get it is:
-
-    $ conda install -c conda-forge antlr=4.11.1
-
-Alternatively, follow the instructions on the ANTLR website and download
-the `antlr-4.11.1-complete.jar`. Then export the `CLASSPATH` as instructed
-and instead of creating `antlr4` as an alias, make it an executable file
-with the following contents:
-``` bash
-#!/bin/bash
-java -jar /usr/local/lib/antlr-4.11.1-complete.jar "$@"
-```
-
-After making changes to `sympy/parsing/latex/LaTeX.g4`, run:
-
-    $ python -m sympy.parsing.latex._build_latex_antlr
-
-To regenerate the Autolev parser and lexer after changing
-`sympy/parsing/autolev/Autolev.g4`, run:
-
-    $ python -m sympy.parsing.autolev._build_autolev_antlr
-
-## Clean
-
-To clean everything (thus getting the same tree as in the repository):
-
-    $ git clean -Xdf
-
-which will clear everything ignored by `.gitignore`, and:
-
-    $ git clean -df
-
-to clear all untracked files. You can revert the most recent changes in
-git with:
-
-    $ git reset --hard
-
-WARNING: The above commands will all clear changes you may have made,
-and you will lose them forever. Be sure to check things with `git
-status`, `git diff`, `git clean -Xn`, and `git clean -n` before doing any
-of those.
-
-## Bugs
-
-Our issue tracker is at <https://github.com/sympy/sympy/issues>. Please
-report any bugs that you find. Or, even better, fork the repository on
-GitHub and create a pull request. We welcome all changes, big or small,
-and we will help you make the pull request if you are new to git (just
-ask on our mailing list or Gitter Channel). If you further have any queries, you can find answers
-on Stack Overflow using the [sympy](https://stackoverflow.com/questions/tagged/sympy) tag.
-
-## Brief History
-
-SymPy was started by Ondřej Čertík in 2005, he wrote some code during
-the summer, then he wrote some more code during summer 2006. In February
-2007, Fabian Pedregosa joined the project and helped fix many things,
-contributed documentation, and made it alive again. 5 students (Mateusz
-Paprocki, Brian Jorgensen, Jason Gedge, Robert Schwarz, and Chris Wu)
-improved SymPy incredibly during summer 2007 as part of the Google
-Summer of Code. Pearu Peterson joined the development during the summer
-2007 and he has made SymPy much more competitive by rewriting the core
-from scratch, which has made it from 10x to 100x faster. Jurjen N.E. Bos
-has contributed pretty-printing and other patches. Fredrik Johansson has
-written mpmath and contributed a lot of patches.
-
-SymPy has participated in every Google Summer of Code since 2007. You
-can see <https://github.com/sympy/sympy/wiki#google-summer-of-code> for
-full details. Each year has improved SymPy by bounds. Most of SymPy's
-development has come from Google Summer of Code students.
-
-In 2011, Ondřej Čertík stepped down as lead developer, with Aaron
-Meurer, who also started as a Google Summer of Code student, taking his
-place. Ondřej Čertík is still active in the community but is too busy
-with work and family to play a lead development role.
-
-Since then, a lot more people have joined the development and some
-people have also left. You can see the full list in [AUTHORS](https://github.com/sympy/sympy/blob/master/AUTHORS).
-
-The git history goes back to 2007 when development moved from svn to hg.
-To see the history before that point, look at
-<https://github.com/sympy/sympy-old>.
-
-You can use git to see the biggest developers. The command:
-
-    $ git shortlog -ns
-
-will show each developer, sorted by commits to the project. The command:
-
-    $ git shortlog -ns --since="1 year"
-
-will show the top developers from the last year.
-
-## Citation
-
-To cite SymPy in publications use
-
-> Meurer A, Smith CP, Paprocki M, Čertík O, Kirpichev SB, Rocklin M,
-> Kumar A, Ivanov S, Moore JK, Singh S, Rathnayake T, Vig S, Granger BE,
-> Muller RP, Bonazzi F, Gupta H, Vats S, Johansson F, Pedregosa F, Curry
-> MJ, Terrel AR, Roučka Š, Saboo A, Fernando I, Kulal S, Cimrman R,
-> Scopatz A. (2017) SymPy: symbolic computing in Python. *PeerJ Computer
-> Science* 3:e103 <https://doi.org/10.7717/peerj-cs.103>
-
-A BibTeX entry for LaTeX users is
-
-``` bibtex
-@article{10.7717/peerj-cs.103,
- title = {SymPy: symbolic computing in Python},
- author = {Meurer, Aaron and Smith, Christopher P. and Paprocki, Mateusz and \v{C}ert\'{i}k, Ond\v{r}ej and Kirpichev, Sergey B. and Rocklin, Matthew and Kumar, Amit and Ivanov, Sergiu and Moore, Jason K. and Singh, Sartaj and Rathnayake, Thilina and Vig, Sean and Granger, Brian E. and Muller, Richard P. and Bonazzi, Francesco and Gupta, Harsh and Vats, Shivam and Johansson, Fredrik and Pedregosa, Fabian and Curry, Matthew J. and Terrel, Andy R. and Rou\v{c}ka, \v{S}t\v{e}p\'{a}n and Saboo, Ashutosh and Fernando, Isuru and Kulal, Sumith and Cimrman, Robert and Scopatz, Anthony},
- year = 2017,
- month = Jan,
- keywords = {Python, Computer algebra system, Symbolics},
- abstract = {
-            SymPy is an open-source computer algebra system written in pure Python. It is built with a focus on extensibility and ease of use, through both interactive and programmatic applications. These characteristics have led SymPy to become a popular symbolic library for the scientific Python ecosystem. This paper presents the architecture of SymPy, a description of its features, and a discussion of select submodules. The supplementary material provides additional examples and further outlines details of the architecture and features of SymPy.
-         },
- volume = 3,
- pages = {e103},
- journal = {PeerJ Computer Science},
- issn = {2376-5992},
- url = {https://doi.org/10.7717/peerj-cs.103},
- doi = {10.7717/peerj-cs.103}
+int main() {
+    symcpp::ExprPtr expr = symcpp::parse_expr("(x + 1)**2");
+    symcpp::ExprPtr expanded = symcpp::expand(expr);
+    std::cout << symcpp::printing::sstr(expanded) << "\n";
+    // x**2 + 2*x + 1
 }
 ```
 
-SymPy is BSD licensed, so you are free to use it whatever you like, be
-it academic, commercial, creating forks or derivatives, as long as you
-copy the BSD statement if you redistribute it (see the LICENSE file for
-details). That said, although not required by the SymPy license, if it
-is convenient for you, please cite SymPy when using it in your work and
-also consider contributing all your changes back, so that we can
-incorporate it and all of us will benefit in the end.
+### C ABI
+
+公共 C ABI 位于 [`include/symcpp/symcpp.h`](include/symcpp/symcpp.h)：使用不透明句柄 `sym_expr_t`、`sym_poly_t`，不暴露 C++ 或 Boost 类型；出错时返回 `NULL`/`-1`/`0`，并通过线程局部的 `sym_last_status()` 查询错误码。
+
+```c
+#include <stdio.h>
+#include "symcpp/symcpp.h"
+
+int main(void) {
+    sym_expr_t *expr = sym_parse_expr("(x + 1)**2");
+    sym_expr_t *expanded = sym_expand(expr);
+    char *text = sym_str(expanded);
+    printf("%s\n", text);
+    sym_string_free(text);
+    sym_expr_free(expanded);
+    sym_expr_free(expr);
+    return 0;
+}
+```
+
+### 语言绑定
+
+`bindings/` 目录提供基于共享 C ABI 的多语言接口，每个子目录包含用法说明、示例和测试：
+
+| 语言 | 目录 | 说明 |
+|---|---|---|
+| Python | [`bindings/python`](bindings/python) | ctypes 绑定；`Expr` 运算符、解析/打印、求值、展开、假设，以及逻辑、数论、多项式模块 |
+| Rust | [`bindings/rust`](bindings/rust) | RAII 安全封装，运算符与解析/打印/求值/展开/逻辑接口 |
+| Go | [`bindings/go`](bindings/go) | cgo 封装，`Expr` 句柄自动释放 |
+| Fortran | [`bindings/fortran`](bindings/fortran) | Fortran 2008 `iso_c_binding` 模块 |
+| Haskell | [`bindings/haskell`](bindings/haskell) | Cabal 包，安全 `Expr` 封装 |
+
+绑定统一使用 C ABI 的表达式与多项式语义：语言侧对象拥有对应句柄并负责释放，错误经各语言异常或错误返回传递。
+
+## 缓存与线程约定
+
+缓存由进程级 LRU 管理，默认每个缓存容量 1000，可通过环境变量调整：
+
+- `SYMCPP_USE_CACHE=yes|no|debug`（`debug` 会在命中时重新计算并校验一致性）；
+- `SYMCPP_CACHE_SIZE=N|None`（`0` 表示禁用，`None` 表示无界）。
+
+缓存和表达式单例不保证线程安全；默认约定调用方为单线程，或者自行加锁。
+
+## 仓库结构
+
+| 路径 | 内容 |
+|---|---|
+| `include/symcpp/` | 公共 C++ 与 C ABI 头文件 |
+| `src/` | C++ 实现与 `src/capi/symcpp_c.cpp` |
+| `tests/` | 黄金用例、API 测试、边界与 C ABI 冒烟测试 |
+| `bindings/` | Python、Rust、Go、Fortran、Haskell 语言绑定 |
+| `docs/symcpp-mapping.md` | SymPy → C++ 模块对应表、边界说明与基准数据 |
+| `sympy/` | 冻结上游 SymPy 参考源码（用于生成与核对基准） |
+| `tools/` | 辅助生成脚本 |
+| `.github/workflows/symcpp-build.yml` | master PR 构建、测试与 `Build` 预发布工作流 |
+
+## 已知边界
+
+当前切片不覆盖的上游能力会在 `docs/symcpp-mapping.md` 中逐项记录，例如：非交换表达式、`Order` 节点、`Infinity`/`NaN`、自定义函数节点，以及部分级数、极限、积分、求解和打印边界。调用不支持的能力时会抛出对应错误，不会静默返回错误结果。
+
+## 许可证
+
+本项目沿用 SymPy 的 New BSD License，详见 [`LICENSE`](LICENSE)。SymC++ 与 SymPy 项目及 NumFOCUS 无隶属关系。

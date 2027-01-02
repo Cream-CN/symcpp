@@ -1,0 +1,11 @@
+[package]
+name = "symcpp"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+description = "Safe Rust bindings for the SymC++ symbolic computation library"
+links = "symcpp_c"
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
