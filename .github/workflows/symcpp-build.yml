@@ -1,0 +1,103 @@
+# SymC++ CI: every pull request targeting master builds the library, runs the
+# full CTest suite, and publishes a rolling pre-release under the tag "Build".
+name: Build
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: symcpp-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Ubuntu 22.04, GCC)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libboost-dev ninja-build
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build -j"$(nproc)" --output-on-failure
+
+      - name: Package pre-release archive
+        run: |
+          VERSION=$(sed -n 's/^project(symcpp VERSION \([0-9][0-9.]*\).*/\1/p' CMakeLists.txt)
+          STAGE="symcpp-${VERSION}"
+          rm -rf dist "$STAGE"
+          mkdir -p dist "$STAGE/include" "$STAGE/lib"
+          cp -R include/symcpp "$STAGE/include/"
+          cp build/libsymcpp.a build/libsymcpp_c.a "$STAGE/lib/"
+          cp docs/symcpp-mapping.md "$STAGE/"
+          tar -czf "dist/symcpp-${VERSION}-linux-x86_64.tar.gz" "$STAGE"
+          rm -rf "$STAGE"
+
+      - name: Upload pre-release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: symcpp-pre-release
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  prerelease:
+    name: Pre-Release (tag Build)
+    needs: test
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download pre-release archive
+        uses: actions/download-artifact@v4
+        with:
+          name: symcpp-pre-release
+          path: dist
+
+      - name: Publish pre-release under tag Build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          TAG=Build
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
+          else
+            git push origin ":refs/tags/$TAG" 2>/dev/null || true
+          fi
+          {
+            echo "Automated pre-release for pull request #${PR_NUMBER}: ${PR_TITLE}"
+            echo
+            echo "- Commit: ${HEAD_SHA}"
+            echo "- Branch: ${HEAD_REF}"
+            echo "- Base: master (${BASE_SHA})"
+            echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo 'The "Build" tag is rolled forward on every pull request targeting master; there is no formal release yet.'
+          } > notes.md
+          gh release create "$TAG" dist/*.tar.gz \
+            --target "$HEAD_SHA" \
+            --prerelease \
+            --title "Build pre-release (PR #${PR_NUMBER})" \
+            --notes-file notes.md

@@ -238,13 +238,24 @@ ExprPtr eval_power_float(const ExprPtr& base, const ExprPtr& expt) {
     const long long prec0 = fd.prec;
 
     if (detail::mpf_sign(m) == 0) {
-        // equal_valued(self, 0)
+        // equal_valued(self, 0): SymPy Float(0)**positive -> Float(0),
+        // Float(0)**negative -> zoo, Float(0)**0 -> 1, Float(0)**Float(0) -> Float(1).
+        if (expt->is_Rational()) {
+            const int s = detail::numval_sign_expr(expt);
+            if (s > 0) return base;
+            if (s < 0) return zoo();
+            return one();
+        }
+        if (expt->is_Float()) {
+            const int s = detail::numval_sign_expr(expt);
+            if (s > 0) return base;
+            if (s < 0) return zoo();
+            return detail::float_from_mpf(detail::fone(), prec0, true);
+        }
         const detail::FactIds& F = detail::fact_ids();
         if (detail::ask_fact(*expt, F.extended_positive) == Tri_True) return base;
-        if (detail::ask_fact(*expt, F.extended_negative) == Tri_True) {
-            throw BaseCoreError(
-                "Pow(Float(0), negative): ComplexInfinity (zoo) is not implemented in this slice");
-        }
+        if (detail::ask_fact(*expt, F.extended_negative) == Tri_True) return zoo();
+        if (detail::ask_fact(*expt, F.zero) == Tri_True) return one();
     }
     if (!expt->is_Number()) return ExprPtr();
 
@@ -320,9 +331,20 @@ ExprPtr eval_power_integer(const ExprPtr& base, const ExprPtr& expt) {
 
     // expt is non-negative (positive after Pow.__new__ rejects zero).
     cpp_int abs_p = abs_cpp(bd.p);
-    unsigned long n = ed.q.convert_to<unsigned long>();
+    // Never narrow an arbitrary-precision denominator q to unsigned long
+    // before checking it against bit_length(|base|): for |base| >= 2 any n-th
+    // root with n >= bit_length(|base|) cannot exist (SymPy iroot guard), and
+    // narrowing q (e.g. q = 10**23) used to wrap n into a bogus huge value.
+    bool have_exact_root = false;
     cpp_int root;
-    if (detail::exact_nth_root(abs_p, n, root)) {
+    if (abs_p >= 2) {
+        const unsigned long bitlen = boost::multiprecision::msb(abs_p) + 1;
+        if (ed.q < cpp_int(bitlen)) {
+            const unsigned long n = ed.q.convert_to<unsigned long>();
+            have_exact_root = detail::exact_nth_root(abs_p, n, root);
+        }
+    }
+    if (have_exact_root) {
         cpp_int rp = detail::pow_int(root, abs_cpp(ed.p));
         ExprPtr result = detail::make_int(rp);
         if (bd.p < 0) {

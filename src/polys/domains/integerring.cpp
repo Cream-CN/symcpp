@@ -59,11 +59,8 @@ long long IntegerRing::from_sympy(const ExprPtr& a) const {
     }
     const Rational* rational = dynamic_cast<const Rational*>(a.get());
     if (rational) {
-        if (a->kind() == NodeKind_Integer || rational->q_str() == "1") {
-            Big p;
-            if (!polys_detail::parse_big_decimal(rational->p_str(), p)) {
-                throw CoercionFailed("expected an integer, got " + printing::sstr(a));
-            }
+        if (a->kind() == NodeKind_Integer || rational->data().q == 1) {
+            const Big p = rational->data().p;
             return to_ll(p, "ZZ.from_sympy");
         }
         throw CoercionFailed("expected an integer, got " + printing::sstr(a));

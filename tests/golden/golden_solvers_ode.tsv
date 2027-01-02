@@ -1,0 +1,17 @@
+# op	a	b	param	sstr	srepr	latex
+dsolve	2*x			C1 + x**2	Add(Symbol('C1'), Pow(Symbol('x'), Integer(2)))	C_{1} + x^{2}
+dsolve	0			C1	Symbol('C1')	C_{1}
+dsolve	x			C1 + x**2/2	Add(Symbol('C1'), Mul(Rational(1, 2), Pow(Symbol('x'), Integer(2))))	C_{1} + \frac{x^{2}}{2}
+dsolve	x**2			C1 + x**3/3	Add(Symbol('C1'), Mul(Rational(1, 3), Pow(Symbol('x'), Integer(3))))	C_{1} + \frac{x^{3}}{3}
+dsolve	3*x**2			C1 + x**3	Add(Symbol('C1'), Pow(Symbol('x'), Integer(3)))	C_{1} + x^{3}
+dsolve	1			C1 + x	Add(Symbol('C1'), Symbol('x'))	C_{1} + x
+dsolve	a			C1 + a*x	Add(Symbol('C1'), Mul(Symbol('a'), Symbol('x')))	C_{1} + a x
+dsolve	y			C1*exp(x)	Mul(Symbol('C1'), exp(Symbol('x')))	C_{1} e^{x}
+dsolve	a*y			C1*exp(a*x)	Mul(Symbol('C1'), exp(Mul(Symbol('a'), Symbol('x'))))	C_{1} e^{a x}
+dsolve	y + 1			C1*exp(x) - 1	Add(Integer(-1), Mul(Symbol('C1'), exp(Symbol('x'))))	C_{1} e^{x} - 1
+dsolve	2*y + 4			C1*exp(2*x) - 2	Add(Integer(-2), Mul(Symbol('C1'), exp(Mul(Integer(2), Symbol('x')))))	C_{1} e^{2 x} - 2
+dsolve	y - 1			C1*exp(x) + 1	Add(Integer(1), Mul(Symbol('C1'), exp(Symbol('x'))))	C_{1} e^{x} + 1
+dsolve	a*y + 1			C1*exp(a*x) - 1/a	Add(Mul(Integer(-1), Pow(Symbol('a'), Integer(-1))), Mul(Symbol('C1'), exp(Mul(Symbol('a'), Symbol('x')))))	C_{1} e^{a x} - \frac{1}{a}
+dsolve	x*y			C1*exp(x**2/2)	Mul(Symbol('C1'), exp(Mul(Rational(1, 2), Pow(Symbol('x'), Integer(2)))))	C_{1} e^{\frac{x^{2}}{2}}
+dsolve	x**2*y			C1*exp(x**3/3)	Mul(Symbol('C1'), exp(Mul(Rational(1, 3), Pow(Symbol('x'), Integer(3)))))	C_{1} e^{\frac{x^{3}}{3}}
+dsolve	exp(x)			C1 + exp(x)	Add(Symbol('C1'), exp(Symbol('x')))	C_{1} + e^{x}

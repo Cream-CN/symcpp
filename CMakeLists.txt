@@ -27,6 +27,7 @@ set(SYMCPP_SOURCES
     src/core/evalf.cpp
     src/core/expand.cpp
     src/core/exprtools_factors.cpp
+    src/core/exprtools.cpp
     src/core/assumptions.cpp
     src/core/assumptions_handlers.cpp
     src/core/assumptions_rules.cpp
@@ -57,6 +58,12 @@ set(SYMCPP_SOURCES
     src/simplify/powsimp.cpp
     src/simplify/radsimp.cpp
     src/simplify/simplify.cpp
+    src/matrices/matrices.cpp
+    src/solvers/solvers.cpp
+    src/series/series.cpp
+    src/series/limits.cpp
+    src/integrals/integrals.cpp
+    src/codegen/codegen.cpp
 )
 
 add_library(symcpp STATIC ${SYMCPP_SOURCES})
@@ -327,6 +334,32 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME simplify_clear_coefficients_api
         COMMAND symcpp_simplify_clear_coefficients_api_test)
 
+    add_executable(symcpp_gcd_terms_runner
+        tests/golden/gcd_terms_runner.cpp)
+    target_link_libraries(symcpp_gcd_terms_runner PRIVATE symcpp)
+    add_test(NAME gcd_terms_golden
+        COMMAND symcpp_gcd_terms_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_gcd_terms.tsv")
+
+    add_executable(symcpp_exprtools_gcd_terms_api_test
+        tests/core/exprtools_gcd_terms_api_test.cpp)
+    target_link_libraries(symcpp_exprtools_gcd_terms_api_test PRIVATE symcpp)
+    add_test(NAME exprtools_gcd_terms_api
+        COMMAND symcpp_exprtools_gcd_terms_api_test)
+
+    add_executable(symcpp_factor_terms_runner
+        tests/golden/factor_terms_runner.cpp)
+    target_link_libraries(symcpp_factor_terms_runner PRIVATE symcpp)
+    add_test(NAME factor_terms_golden
+        COMMAND symcpp_factor_terms_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_factor_terms.tsv")
+
+    add_executable(symcpp_exprtools_factor_terms_api_test
+        tests/core/exprtools_factor_terms_api_test.cpp)
+    target_link_libraries(symcpp_exprtools_factor_terms_api_test PRIVATE symcpp)
+    add_test(NAME exprtools_factor_terms_api
+        COMMAND symcpp_exprtools_factor_terms_api_test)
+
     add_executable(symcpp_simplify_collect_const_runner
         tests/golden/simplify_collect_const_runner.cpp)
     target_link_libraries(symcpp_simplify_collect_const_runner PRIVATE symcpp)
@@ -340,7 +373,133 @@ if(SYMCPP_BUILD_TESTS)
     add_test(NAME simplify_collect_const_api
         COMMAND symcpp_simplify_collect_const_api_test)
 
+    add_executable(symcpp_simplify_main_runner
+        tests/golden/simplify_main_runner.cpp)
+    target_link_libraries(symcpp_simplify_main_runner PRIVATE symcpp)
+    add_test(NAME simplify_main_golden
+        COMMAND symcpp_simplify_main_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_simplify_main.tsv")
+
+    add_executable(symcpp_simplify_main_api_test
+        tests/simplify/simplify_main_api_test.cpp)
+    target_link_libraries(symcpp_simplify_main_api_test PRIVATE symcpp)
+    add_test(NAME simplify_main_api
+        COMMAND symcpp_simplify_main_api_test)
+
+
+    add_executable(symcpp_matrices_basic_runner
+        tests/golden/matrices_basic_runner.cpp)
+    target_link_libraries(symcpp_matrices_basic_runner PRIVATE symcpp)
+    add_test(NAME matrices_basic_golden
+        COMMAND symcpp_matrices_basic_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_matrices_basic.tsv")
+
+    add_executable(symcpp_matrices_basic_api_test
+        tests/matrices/matrices_basic_api_test.cpp)
+    target_link_libraries(symcpp_matrices_basic_api_test PRIVATE symcpp)
+    add_test(NAME matrices_basic_api
+        COMMAND symcpp_matrices_basic_api_test)
+
+    add_executable(symcpp_matrices_det_runner
+        tests/golden/matrices_det_runner.cpp)
+    target_link_libraries(symcpp_matrices_det_runner PRIVATE symcpp)
+    add_test(NAME matrices_det_golden
+        COMMAND symcpp_matrices_det_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_matrices_det.tsv")
+
+    add_executable(symcpp_matrices_det_api_test
+        tests/matrices/matrices_det_api_test.cpp)
+    target_link_libraries(symcpp_matrices_det_api_test PRIVATE symcpp)
+    add_test(NAME matrices_det_api
+        COMMAND symcpp_matrices_det_api_test)
+
+    add_executable(symcpp_matrices_eigen_runner
+        tests/golden/matrices_eigen_runner.cpp)
+    target_link_libraries(symcpp_matrices_eigen_runner PRIVATE symcpp)
+    add_test(NAME matrices_eigen_golden
+        COMMAND symcpp_matrices_eigen_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_matrices_eigen.tsv")
+
+    add_executable(symcpp_matrices_eigen_api_test
+        tests/matrices/matrices_eigen_api_test.cpp)
+    target_link_libraries(symcpp_matrices_eigen_api_test PRIVATE symcpp)
+    add_test(NAME matrices_eigen_api
+        COMMAND symcpp_matrices_eigen_api_test)
+
+    add_executable(symcpp_solvers_equations_runner
+        tests/golden/solvers_equations_runner.cpp)
+    target_link_libraries(symcpp_solvers_equations_runner PRIVATE symcpp)
+    add_test(NAME solvers_equations_golden
+        COMMAND symcpp_solvers_equations_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_equations.tsv")
+
+    add_executable(symcpp_solvers_equations_api_test
+        tests/solvers/solvers_equations_api_test.cpp)
+    target_link_libraries(symcpp_solvers_equations_api_test PRIVATE symcpp)
+    add_test(NAME solvers_equations_api
+        COMMAND symcpp_solvers_equations_api_test)
+
+    add_executable(symcpp_solvers_extras_runner
+        tests/golden/solvers_extras_runner.cpp)
+    target_link_libraries(symcpp_solvers_extras_runner PRIVATE symcpp)
+    add_test(NAME solvers_systems_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_systems.tsv")
+    add_test(NAME solvers_inequalities_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_inequalities.tsv")
+    add_test(NAME solvers_ode_golden
+        COMMAND symcpp_solvers_extras_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_solvers_ode.tsv")
+
+    add_executable(symcpp_solvers_extras_api_test
+        tests/solvers/solvers_extras_api_test.cpp)
+    target_link_libraries(symcpp_solvers_extras_api_test PRIVATE symcpp)
+    add_test(NAME solvers_extras_api
+        COMMAND symcpp_solvers_extras_api_test)
+
+    add_executable(symcpp_series_runner tests/golden/series_runner.cpp)
+    target_link_libraries(symcpp_series_runner PRIVATE symcpp)
+    add_test(NAME series_golden
+        COMMAND symcpp_series_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_series.tsv")
+
+    add_executable(symcpp_series_api_test tests/series/series_api_test.cpp)
+    target_link_libraries(symcpp_series_api_test PRIVATE symcpp)
+    add_test(NAME series_api COMMAND symcpp_series_api_test)
+
+    add_executable(symcpp_codegen_runner tests/golden/codegen_runner.cpp)
+    target_link_libraries(symcpp_codegen_runner PRIVATE symcpp)
+    add_test(NAME codegen_golden
+        COMMAND symcpp_codegen_runner
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_codegen.tsv")
+
+    add_executable(symcpp_codegen_api_test tests/codegen/codegen_api_test.cpp)
+    target_link_libraries(symcpp_codegen_api_test PRIVATE symcpp)
+    add_test(NAME codegen_api COMMAND symcpp_codegen_api_test)
+
+    add_executable(symcpp_limits_runner tests/golden/limits_runner.cpp)
+    target_link_libraries(symcpp_limits_runner PRIVATE symcpp)
+    add_test(NAME limits_golden COMMAND symcpp_limits_runner "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_limits.tsv")
+    add_executable(symcpp_limits_api_test tests/series/limits_api_test.cpp)
+    target_link_libraries(symcpp_limits_api_test PRIVATE symcpp)
+    add_test(NAME limits_api COMMAND symcpp_limits_api_test)
+
+    add_executable(symcpp_integrals_runner tests/golden/integrals_runner.cpp)
+    target_link_libraries(symcpp_integrals_runner PRIVATE symcpp)
+    add_test(NAME integrals_golden COMMAND symcpp_integrals_runner "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden_integrals.tsv")
+    add_executable(symcpp_integrals_api_test tests/integrals/integrals_api_test.cpp)
+    target_link_libraries(symcpp_integrals_api_test PRIVATE symcpp)
+    add_test(NAME integrals_api COMMAND symcpp_integrals_api_test)
+
     add_executable(symcpp_robustness_test tests/core/robustness_test.cpp)
     target_link_libraries(symcpp_robustness_test PRIVATE symcpp_c symcpp)
+    if(MINGW)
+        # The recursion-guard checks intentionally recurse a few hundred frames
+        # (evalf/evalf_log frames are large); MinGW's default 2 MiB stack runs
+        # out before the 512-level guard can throw, so match the 8 MiB Linux
+        # default for this test binary.
+        target_link_options(symcpp_robustness_test PRIVATE -Wl,--stack,8388608)
+    endif()
     add_test(NAME robustness COMMAND symcpp_robustness_test)
 endif()

@@ -1,6 +1,7 @@
 // SymC++ simplify/simplify.cpp
-// Port of logcombine(), inversecombine(), signsimp() and clear_coefficients()
-// from sympy/simplify/simplify.py
+// Port of logcombine(), inversecombine(), signsimp(), clear_coefficients(),
+// count_ops() and the simplify() main pipeline from
+// sympy/simplify/simplify.py
 // (frozen upstream: 0e98924aa6e5aee612cbe94dcce0f2af10583a86).
 //
 // Slice boundaries (recorded in docs/symcpp-mapping.md):
@@ -32,12 +33,18 @@
 #include <boost/multiprecision/cpp_int.hpp>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/expand.hpp"
+#include "symcpp/core/exprtools.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
+#include "symcpp/core/symbol.hpp"
 #include "symcpp/functions/combinatorial/factorials.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
+#include "symcpp/polys/polytools.hpp"
+#include "symcpp/printing/str.hpp"
+#include "symcpp/simplify/powsimp.hpp"
 #include "symcpp/simplify/radsimp.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
@@ -90,7 +97,7 @@ bool coeff_is_neg(const ExprPtr& e) {
 // sympy.core.function.count_ops(expr) (visual=False) restricted to the node
 // kinds available in this slice.  Used by logcombine to pick which of two
 // opposite coefficient keys goes into the numerator of a combined log.
-int count_ops(const ExprPtr& e) {
+int simplify_count_ops(const ExprPtr& e) {
     if (!e) return 0;
     if (detail::is_rational_expr(e)) {
         if (is_one_expr(e)) return 0;
@@ -119,34 +126,34 @@ int count_ops(const ExprPtr& e) {
         if (n->kind() == NodeKind_Integer) {
             ++ops;  // DIV
             if (detail::rat_sign(n) < 0) ++ops;  // NEG
-            return ops + count_ops(d);
+            return ops + simplify_count_ops(d);
         }
         if (!is_one_expr(d)) {
             if (d->kind() != NodeKind_Integer) {
-                ops += count_ops(d);
+                ops += simplify_count_ops(d);
             }
             ++ops;  // DIV
-            return ops + count_ops(n);
+            return ops + simplify_count_ops(n);
         }
         if (a->is_Exp1()) return ops + 1;  // EXP
         if (a->is_Pow()) {
             ++ops;  // POW
-            return ops + count_ops(a->args()[0]) +
-                   count_ops(a->args()[1]);
+            return ops + simplify_count_ops(a->args()[0]) +
+                   simplify_count_ops(a->args()[1]);
         }
         if (a->is_Exp() || a->is_Log()) {
             ++ops;  // function operation
-            return ops + count_ops(a->args()[0]);
+            return ops + simplify_count_ops(a->args()[0]);
         }
         if (a->is_Mul()) {
             ops += static_cast<int>(a->args().size()) - 1;  // MUL * (n-1)
             for (const ExprPtr& child : a->args()) {
-                ops += count_ops(child);
+                ops += simplify_count_ops(child);
             }
             return ops;
         }
         if (a->is_Atom() || a->is_Symbol()) return ops;
-        for (const ExprPtr& child : a->args()) ops += count_ops(child);
+        for (const ExprPtr& child : a->args()) ops += simplify_count_ops(child);
         return ops;
     }
     if (e->is_Add()) {
@@ -164,27 +171,27 @@ int count_ops(const ExprPtr& e) {
         int ops = all_neg ? static_cast<int>(n) : static_cast<int>(n) - 1;
         for (const ExprPtr& ai : args) {
             if (coeff_is_neg(ai)) {
-                ops += count_ops(negate_expr(ai));
+                ops += simplify_count_ops(negate_expr(ai));
             } else {
-                ops += count_ops(ai);
+                ops += simplify_count_ops(ai);
             }
         }
         return ops;
     }
     if (e->is_Pow()) {
         if (eq(e->args()[1], negative_one())) {
-            return 1 + count_ops(e->args()[0]);  // DIV
+            return 1 + simplify_count_ops(e->args()[0]);  // DIV
         }
         if (e->args()[0]->is_Exp1()) {
-            return 1 + count_ops(e->args()[1]);  // EXP
+            return 1 + simplify_count_ops(e->args()[1]);  // EXP
         }
-        return 1 + count_ops(e->args()[0]) + count_ops(e->args()[1]);
+        return 1 + simplify_count_ops(e->args()[0]) + simplify_count_ops(e->args()[1]);
     }
     if (e->is_Exp1()) return 1;
-    if (e->is_Exp() || e->is_Log()) return 1 + count_ops(e->args()[0]);
+    if (e->is_Exp() || e->is_Log()) return 1 + simplify_count_ops(e->args()[0]);
     if (e->is_Atom()) return 0;
     int ops = 1;  // other function-like node: one operation + children
-    for (const ExprPtr& child : e->args()) ops += count_ops(child);
+    for (const ExprPtr& child : e->args()) ops += simplify_count_ops(child);
     return ops;
 }
 
@@ -367,7 +374,7 @@ ExprPtr logcombine_node(const ExprPtr& rv, bool force) {
             std::size_t idn = static_cast<std::size_t>(idxneg);
             ExprPtr numKey = k;
             ExprPtr denKey = negk;
-            if (count_ops(numKey) > count_ops(denKey)) {
+            if (simplify_count_ops(numKey) > simplify_count_ops(denKey)) {
                 std::swap(in, idn);
                 std::swap(numKey, denKey);
             }
@@ -877,6 +884,819 @@ std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr_in,
         rhs = negate_expr(rhs);
     }
     return std::make_pair(expr, rhs);
+}
+
+
+namespace {
+
+// ---------------------------------------------------------------------------
+// simplify() main pipeline slice.
+// ---------------------------------------------------------------------------
+
+bool contains_kind(const ExprPtr& e, NodeKind kind) {
+    if (!e) return false;
+    if (e->kind() == kind) return true;
+    for (const ExprPtr& a : e->args()) {
+        if (contains_kind(a, kind)) return true;
+    }
+    return false;
+}
+
+bool contains_function_like(const ExprPtr& e) {
+    if (e->is_Exp() || e->is_Log() || e->kind() == NodeKind_Factorial ||
+        e->kind() == NodeKind_Subfactorial ||
+        e->kind() == NodeKind_Factorial2 ||
+        e->kind() == NodeKind_RisingFactorial ||
+        e->kind() == NodeKind_FallingFactorial ||
+        e->kind() == NodeKind_Binomial) {
+        return true;
+    }
+    for (const ExprPtr& a : e->args()) {
+        if (contains_function_like(a)) return true;
+    }
+    return false;
+}
+
+ExprPtr rebuild_function_node(const ExprPtr& e,
+                              const std::vector<ExprPtr>& args) {
+    switch (e->kind()) {
+        case NodeKind_Log:
+            return log::make(args[0]);
+        case NodeKind_Exp:
+            return exp::make(args[0]);
+        case NodeKind_Factorial:
+            return factorial::make(args[0]);
+        case NodeKind_Subfactorial:
+            return subfactorial::make(args[0]);
+        case NodeKind_Factorial2:
+            return factorial2::make(args[0]);
+        case NodeKind_RisingFactorial:
+            return RisingFactorial::make(args[0], args[1]);
+        case NodeKind_FallingFactorial:
+            return FallingFactorial::make(args[0], args[1]);
+        case NodeKind_Binomial:
+            return binomial::make(args[0], args[1]);
+        default:
+            return e;
+    }
+}
+
+ExprPtr simplify_impl(const ExprPtr& expr, const SimplifyOptions& options);
+
+bool is_handled_node(const ExprPtr& e) {
+    return e->is_Add() || e->is_Mul() || e->is_Pow() || e->is_Exp();
+}
+
+ExprPtr rebuild_handled(const ExprPtr& e, const std::vector<ExprPtr>& args) {
+    if (e->is_Add()) return Add::make(args);
+    if (e->is_Mul()) return Mul::make(args);
+    if (e->is_Pow()) return pow(args[0], args[1]);
+    if (e->is_Exp()) return exp::make(args[0]);
+    return e;
+}
+
+// Upstream: expr.replace(lambda x: ... not in handled,
+//                        lambda x: x.func(*[simplify(i) for i in x.args]))
+ExprPtr deep_replace_nonhandled(const ExprPtr& e,
+                                const SimplifyOptions& options) {
+    if (e->is_Atom()) return e;
+    if (is_handled_node(e)) {
+        bool changed = false;
+        std::vector<ExprPtr> args;
+        args.reserve(e->args().size());
+        for (const ExprPtr& a : e->args()) {
+            ExprPtr na = deep_replace_nonhandled(a, options);
+            if (!eq(na, a)) changed = true;
+            args.push_back(na);
+        }
+        return changed ? rebuild_handled(e, args) : e;
+    }
+    if (e->args().empty()) return e;
+    std::vector<ExprPtr> args;
+    args.reserve(e->args().size());
+    for (const ExprPtr& a : e->args()) {
+        args.push_back(simplify_impl(a, options));
+    }
+    return rebuild_function_node(e, args);
+}
+
+std::pair<ExprPtr, ExprPtr> as_numer_denom_simple(const ExprPtr& e) {
+    if (e->is_Add()) {
+        struct Group {
+            ExprPtr den;
+            std::vector<ExprPtr> nums;
+        };
+        std::vector<Group> groups;
+        const std::vector<ExprPtr>& args = e->args();
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            std::pair<ExprPtr, ExprPtr> nd = as_numer_denom_simple(args[i]);
+            bool found = false;
+            for (std::size_t g = 0; g < groups.size(); ++g) {
+                if (eq(groups[g].den, nd.second)) {
+                    groups[g].nums.push_back(nd.first);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                Group gr;
+                gr.den = nd.second;
+                gr.nums.push_back(nd.first);
+                groups.push_back(gr);
+            }
+        }
+        if (groups.size() == 1) {
+            ExprPtr num = groups[0].nums.size() == 1
+                              ? groups[0].nums[0]
+                              : Add::make(groups[0].nums);
+            return std::make_pair(num, groups[0].den);
+        }
+        std::vector<ExprPtr> dens;
+        std::vector<ExprPtr> sum_terms;
+        for (std::size_t g = 0; g < groups.size(); ++g) {
+            dens.push_back(groups[g].den);
+            ExprPtr gn = groups[g].nums.size() == 1
+                             ? groups[g].nums[0]
+                             : Add::make(groups[g].nums);
+            std::vector<ExprPtr> factors;
+            factors.push_back(gn);
+            for (std::size_t h = 0; h < groups.size(); ++h) {
+                if (h != g) factors.push_back(groups[h].den);
+            }
+            sum_terms.push_back(mul_all(factors));
+        }
+        ExprPtr num = sum_terms.size() == 1 ? sum_terms[0]
+                                            : Add::make(sum_terms);
+        ExprPtr den = mul_all(dens);
+        return std::make_pair(num, den);
+    }
+    if (e->is_Mul()) {
+        std::vector<ExprPtr> nums;
+        std::vector<ExprPtr> dens;
+        for (const ExprPtr& f : e->args()) {
+            std::pair<ExprPtr, ExprPtr> nd = as_numer_denom_simple(f);
+            if (!eq(nd.first, one())) nums.push_back(nd.first);
+            if (!eq(nd.second, one())) dens.push_back(nd.second);
+        }
+        return std::make_pair(mul_all(nums), mul_all(dens));
+    }
+    if (e->is_Pow()) {
+        const ExprPtr& base = e->args()[0];
+        const ExprPtr& ex = e->args()[1];
+        std::pair<ExprPtr, ExprPtr> bp = as_numer_denom_simple(base);
+        bool neg_exp = ask(ex, "negative") == Tri_True;
+        if (!neg_exp && ex->is_Mul() && could_extract_minus_sign(ex)) {
+            neg_exp = true;
+        }
+        const bool int_exp = ask(ex, "integer") == Tri_True;
+        if (!eq(bp.second, one())) {
+            bool d_nonpos = ask(bp.second, "nonpositive") == Tri_True;
+            if (d_nonpos) {
+                bp.first = negate_expr(bp.first);
+                bp.second = negate_expr(bp.second);
+            } else if (!int_exp) {
+                bp.first = base;
+                bp.second = one();
+            }
+        }
+        ExprPtr n = bp.first;
+        ExprPtr d = bp.second;
+        ExprPtr ep = ex;
+        if (neg_exp) {
+            std::swap(n, d);
+            ep = negate_expr(ex);
+        }
+        if (ask(ep, "infinite") == Tri_True) {
+            if (eq(n, one()) && !eq(d, one())) {
+                return std::make_pair(n, pow(d, ep));
+            }
+            if (!eq(n, one()) && eq(d, one())) {
+                return std::make_pair(pow(n, ep), d);
+            }
+        }
+        return std::make_pair(pow(n, ep), pow(d, ep));
+    }
+    if (e->is_Exp()) {
+        const ExprPtr& arg = e->args()[0];
+        bool neg_exp = ask(arg, "negative") == Tri_True;
+        if (!neg_exp && arg->is_Mul() && could_extract_minus_sign(arg)) {
+            neg_exp = true;
+        }
+        if (neg_exp) {
+            return std::make_pair(one(), exp::make(negate_expr(arg)));
+        }
+        return std::make_pair(e, one());
+    }
+    if (e->is_Rational()) {
+        boost::multiprecision::cpp_int p;
+        boost::multiprecision::cpp_int q;
+        detail::rat_parts(e, p, q);
+        return std::make_pair(detail::make_int(p), detail::make_int(q));
+    }
+    return std::make_pair(e, one());
+}
+
+ExprPtr raw_mul_sorted(std::vector<ExprPtr> factors) {
+    if (factors.empty()) return one();
+    if (factors.size() == 1) return factors[0];
+    std::sort(factors.begin(), factors.end(), detail::BasicCompareLess());
+    return Mul::from_canonical_args(factors);
+}
+
+ExprPtr normal_node(const ExprPtr& e) {
+    std::pair<ExprPtr, ExprPtr> nd = as_numer_denom_simple(e);
+    if (eq(nd.second, one())) return nd.first;
+    if (nd.second->is_Number()) {
+        return raw_mul_sorted(
+            std::vector<ExprPtr>{nd.first, pow(nd.second, negative_one())});
+    }
+    return mul(nd.first, pow(nd.second, negative_one()));
+}
+
+ExprPtr bottom_up_normal(const ExprPtr& expr) {
+    if (expr->is_Atom()) return expr;
+    std::vector<ExprPtr> args;
+    args.reserve(expr->args().size());
+    bool changed = false;
+    for (const ExprPtr& a : expr->args()) {
+        ExprPtr na = bottom_up_normal(a);
+        if (!eq(na, a)) changed = true;
+        args.push_back(na);
+    }
+    ExprPtr rebuilt = changed ? rebuild_handled(expr, args) : expr;
+    if (rebuilt->is_Add() || rebuilt->is_Mul() || rebuilt->is_Pow()) {
+        return normal_node(rebuilt);
+    }
+    return rebuilt;
+}
+
+ExprPtr hollow_mul_fix(const ExprPtr& e) {
+    if (e->is_Atom()) return e;
+    if (e->is_Mul() && e->args().size() == 2 &&
+        e->args()[0]->is_Number() && e->args()[1]->is_Add()) {
+        return Mul::make(e->args());
+    }
+    bool changed = false;
+    std::vector<ExprPtr> args;
+    args.reserve(e->args().size());
+    for (const ExprPtr& a : e->args()) {
+        ExprPtr na = hollow_mul_fix(a);
+        if (!eq(na, a)) changed = true;
+        args.push_back(na);
+    }
+    return changed ? rebuild_handled(e, args) : e;
+}
+
+void collect_symbol_names(const ExprPtr& e, std::vector<std::string>& out) {
+    if (e->is_Symbol()) {
+        out.push_back(dynamic_cast<const Symbol*>(e.get())->name());
+        return;
+    }
+    for (const ExprPtr& a : e->args()) collect_symbol_names(a, out);
+}
+
+ExprPtr cancel_impl(const ExprPtr& expr) {
+    if (expr->is_Atom() || expr->is_Number()) return expr;
+    ExprPtr f = signsimp(expr);
+    f = factor_terms(f, true, false, false, true);
+    std::pair<ExprPtr, ExprPtr> nd = as_numer_denom_simple(f);
+    std::vector<std::string> gens;
+    collect_symbol_names(nd.first, gens);
+    collect_symbol_names(nd.second, gens);
+    std::sort(gens.begin(), gens.end());
+    gens.erase(std::unique(gens.begin(), gens.end()), gens.end());
+    if (gens.empty()) {
+        ExprPtr r = div(nd.first, nd.second);
+        return expand(r);
+    }
+    try {
+        polys::Poly P = polys::Poly::from_expr(nd.first, gens);
+        polys::Poly Q = polys::Poly::from_expr(nd.second, gens);
+        if (gens.size() == 1) {
+            if (Q.is_zero()) return expr;
+            polys::Poly G = P.gcd(Q);
+            polys::Poly Pq = P.exquo(G, true);
+            polys::Poly Qq = Q.exquo(G, true);
+            ExprPtr pe = Pq.as_expr();
+            ExprPtr qe = Qq.as_expr();
+            if (eq(qe, one())) return pe;
+            return mul(pe, pow(qe, negative_one()));
+        }
+        // Multivariate: no multivariate polynomial gcd in this core slice;
+        // still return the canonical expanded polynomial if denominator is a
+        // constant.
+        if (Q.is_ground()) {
+            ExprPtr qe = Q.as_expr();
+            ExprPtr pe = P.as_expr();
+            if (eq(qe, one())) return pe;
+            return div(pe, qe);
+        }
+        return f;
+    } catch (const std::exception&) {
+        return expr;
+    }
+}
+
+ExprPtr together_impl(const ExprPtr& expr, bool deep) {
+    if (expr->is_Atom()) return expr;
+    if (expr->is_Add()) {
+        std::vector<ExprPtr> terms;
+        terms.reserve(expr->args().size());
+        for (const ExprPtr& a : expr->args()) {
+            terms.push_back(together_impl(a, deep));
+        }
+        return gcd_terms(Add::make(terms), false, true, true);
+    }
+    if (expr->is_Pow()) {
+        ExprPtr base = together_impl(expr->args()[0], deep);
+        ExprPtr exp = deep ? together_impl(expr->args()[1], deep)
+                           : expr->args()[1];
+        return pow(base, exp);
+    }
+    if (!deep && (expr->is_Exp() || expr->is_Log() ||
+                  expr->kind() == NodeKind_Factorial ||
+                  expr->kind() == NodeKind_Subfactorial ||
+                  expr->kind() == NodeKind_Factorial2 ||
+                  expr->kind() == NodeKind_RisingFactorial ||
+                  expr->kind() == NodeKind_FallingFactorial ||
+                  expr->kind() == NodeKind_Binomial)) {
+        return expr;
+    }
+    bool changed = false;
+    std::vector<ExprPtr> args;
+    args.reserve(expr->args().size());
+    for (const ExprPtr& a : expr->args()) {
+        ExprPtr na = together_impl(a, deep);
+        if (!eq(na, a)) changed = true;
+        args.push_back(na);
+    }
+    return changed ? rebuild_handled(expr, args) : expr;
+}
+
+ExprPtr mexpand_impl(const ExprPtr& expr) {
+    return expand_mul(expand_multinomial(expr, true), true);
+}
+
+bool contains_combinatorial(const ExprPtr& e) {
+    if (e->kind() == NodeKind_Factorial ||
+        e->kind() == NodeKind_Subfactorial ||
+        e->kind() == NodeKind_Factorial2 ||
+        e->kind() == NodeKind_RisingFactorial ||
+        e->kind() == NodeKind_FallingFactorial ||
+        e->kind() == NodeKind_Binomial) {
+        return true;
+    }
+    for (const ExprPtr& a : e->args()) {
+        if (contains_combinatorial(a)) return true;
+    }
+    return false;
+}
+
+bool integer_ll(const ExprPtr& e, long long* out) {
+    if (!e || !e->is_Integer()) return false;
+    boost::multiprecision::cpp_int p, q;
+    detail::rat_parts(e, p, q);
+    if (q != 1) return false;
+    if (p > 1000000 || p < -1000000) return false;
+    *out = p.convert_to<long long>();
+    return true;
+}
+
+ExprPtr comb_rewrite_binomials(const ExprPtr& e, bool* any) {
+    if (e->is_Atom()) return e;
+    if (e->kind() == NodeKind_Binomial) {
+        *any = true;
+        const ExprPtr& a = e->args()[0];
+        const ExprPtr& b = e->args()[1];
+        return div(factorial::make(a),
+                   mul(factorial::make(b),
+                       factorial::make(sub(a, b))));
+    }
+    bool changed = false;
+    std::vector<ExprPtr> args;
+    args.reserve(e->args().size());
+    for (const ExprPtr& a : e->args()) {
+        bool sub_any = false;
+        ExprPtr na = comb_rewrite_binomials(a, &sub_any);
+        if (!eq(na, a)) changed = true;
+        if (sub_any) *any = true;
+        args.push_back(na);
+    }
+    return changed ? rebuild_handled(e, args) : e;
+}
+
+ExprPtr comb_reduce_mul(const ExprPtr& expr) {
+    std::vector<ExprPtr> factors;
+    if (expr->is_Mul()) {
+        factors = expr->args();
+    } else {
+        factors.push_back(expr);
+    }
+    std::vector<ExprPtr> rest;
+    std::vector<ExprPtr> num_facts;
+    std::vector<ExprPtr> den_facts;
+    std::vector<ExprPtr> num_dfacts;
+    std::vector<ExprPtr> den_dfacts;
+    for (const ExprPtr& f : factors) {
+        long long p = 1;
+        ExprPtr base = f;
+        if (f->is_Pow() && integer_ll(f->args()[1], &p)) {
+            base = f->args()[0];
+        } else {
+            p = 1;
+        }
+        if (base->kind() == NodeKind_Factorial && p != 0) {
+            std::vector<ExprPtr>& target = p > 0 ? num_facts : den_facts;
+            for (long long i = 0; i < (p > 0 ? p : -p); ++i) {
+                target.push_back(base->args()[0]);
+            }
+            if (p > 1 || p < 0) {
+                // consumed
+            }
+            continue;
+        }
+        if (base->kind() == NodeKind_Factorial2 && p != 0) {
+            std::vector<ExprPtr>& target = p > 0 ? num_dfacts : den_dfacts;
+            for (long long i = 0; i < (p > 0 ? p : -p); ++i) {
+                target.push_back(base->args()[0]);
+            }
+            continue;
+        }
+        rest.push_back(f);
+    }
+    // factorial(n)/factorial(m) with constant integer difference.
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (std::size_t i = 0; i < num_facts.size() && !changed; ++i) {
+            for (std::size_t j = 0; j < den_facts.size(); ++j) {
+                ExprPtr diff = sub(num_facts[i], den_facts[j]);
+                long long k = 0;
+                if (!integer_ll(diff, &k) || k == 0) continue;
+                long long ak = k > 0 ? k : -k;
+                if (ak > 200) {
+                    // Keep very large explicit differences untouched.
+                    break;
+                }
+                ExprPtr a = num_facts[i];
+                num_facts.erase(num_facts.begin() + i);
+                den_facts.erase(den_facts.begin() + j);
+                if (k > 0) {
+                    for (long long t = 0; t < ak; ++t) {
+                        rest.push_back(sub(a, detail::make_int(t)));
+                    }
+                } else {
+                    ExprPtr b_arg = sub(a, detail::make_int(k));
+                    for (long long t = 0; t < ak; ++t) {
+                        rest.push_back(pow(sub(b_arg, detail::make_int(t)), negative_one()));
+                    }
+                }
+                changed = true;
+                break;
+            }
+            if (changed) break;
+        }
+    }
+    // factorial2(n)/factorial2(m): constant even difference.
+    changed = true;
+    while (changed) {
+        changed = false;
+        for (std::size_t i = 0; i < num_dfacts.size() && !changed; ++i) {
+            for (std::size_t j = 0; j < den_dfacts.size(); ++j) {
+                ExprPtr diff = sub(num_dfacts[i], den_dfacts[j]);
+                long long k = 0;
+                if (!integer_ll(diff, &k) || k == 0 || (k % 2) != 0) continue;
+                long long ak = k > 0 ? k : -k;
+                if (ak > 200) {
+                    break;
+                }
+                ExprPtr a = num_dfacts[i];
+                num_dfacts.erase(num_dfacts.begin() + i);
+                den_dfacts.erase(den_dfacts.begin() + j);
+                if (k > 0) {
+                    for (long long t = 0; t < ak; t += 2) {
+                        rest.push_back(sub(a, detail::make_int(t)));
+                    }
+                } else {
+                    ExprPtr b_arg = sub(a, detail::make_int(k));
+                    for (long long t = 0; t < ak; t += 2) {
+                        rest.push_back(pow(sub(b_arg, detail::make_int(t)), negative_one()));
+                    }
+                }
+                changed = true;
+                break;
+            }
+            if (changed) break;
+        }
+    }
+    for (const ExprPtr& a : num_facts) rest.push_back(factorial::make(a));
+    for (const ExprPtr& a : den_facts) {
+        rest.push_back(pow(factorial::make(a), negative_one()));
+    }
+    for (const ExprPtr& a : num_dfacts) rest.push_back(factorial2::make(a));
+    for (const ExprPtr& a : den_dfacts) {
+        rest.push_back(pow(factorial2::make(a), negative_one()));
+    }
+    return mul_all(rest);
+}
+
+ExprPtr comb_simplify_impl(const ExprPtr& expr) {
+    if (expr->is_Atom()) return expr;
+    if (expr->kind() == NodeKind_RisingFactorial ||
+        expr->kind() == NodeKind_FallingFactorial) {
+        long long k = 0;
+        if (integer_ll(expr->args()[1], &k) && k >= 0 && k <= 200) {
+            ExprPtr a = comb_simplify_impl(expr->args()[0]);
+            std::vector<ExprPtr> factors;
+            for (long long t = 0; t < k; ++t) {
+                ExprPtr step = detail::make_int(t);
+                if (expr->kind() == NodeKind_RisingFactorial) {
+                    factors.push_back(add(a, step));
+                } else {
+                    factors.push_back(sub(a, step));
+                }
+            }
+            return mul_all(factors);
+        }
+    }
+    if (expr->kind() == NodeKind_Binomial) {
+        // Plain binomial nodes are kept unless they participate in a
+        // rational product (handled by the Mul branch below).
+        return expr;
+    }
+    // Recurse into arguments for non-Mul nodes.
+    if (!expr->is_Mul()) {
+        bool changed = false;
+        std::vector<ExprPtr> args;
+        args.reserve(expr->args().size());
+        for (const ExprPtr& a : expr->args()) {
+            ExprPtr na = comb_simplify_impl(a);
+            if (!eq(na, a)) changed = true;
+            args.push_back(na);
+        }
+        return changed ? rebuild_handled(expr, args) : expr;
+    }
+    // Mul: first try direct factorial/factorial2 ratio reduction.
+    ExprPtr direct = comb_reduce_mul(expr);
+    if (!eq(direct, expr)) {
+        // Re-run if new products exposed further cancellations.
+        ExprPtr again = comb_simplify_impl(direct);
+        return again;
+    }
+    if (contains_kind(expr, NodeKind_Binomial)) {
+        bool any = false;
+        ExprPtr rewritten = comb_rewrite_binomials(expr, &any);
+        if (any) {
+            ExprPtr reduced = comb_reduce_mul(rewritten);
+            if (count_ops(reduced) < count_ops(expr)) {
+                return comb_simplify_impl(reduced);
+            }
+        }
+    }
+    return expr;
+}
+
+ExprPtr float_to_rational_basic(const ExprPtr& e) {
+    std::string s = printing::sstr(e);
+    if (s.empty()) return e;
+    bool neg = false;
+    std::size_t i = 0;
+    if (s[i] == '-') {
+        neg = true;
+        ++i;
+    } else if (s[i] == '+') {
+        ++i;
+    }
+    std::string digits;
+    long long frac_digits = 0;
+    bool seen_dot = false;
+    long long exp10 = 0;
+    for (; i < s.size(); ++i) {
+        char c = s[i];
+        if (c == '.') {
+            seen_dot = true;
+            continue;
+        }
+        if (c == 'e' || c == 'E') {
+            ++i;
+            bool eneg = false;
+            if (i < s.size() && (s[i] == '-' || s[i] == '+')) {
+                eneg = s[i] == '-';
+                ++i;
+            }
+            long long ev = 0;
+            for (; i < s.size(); ++i) {
+                if (s[i] >= '0' && s[i] <= '9') ev = ev * 10 + (s[i] - '0');
+            }
+            exp10 = eneg ? -ev : ev;
+            break;
+        }
+        if (c >= '0' && c <= '9') {
+            digits.push_back(c);
+            if (seen_dot) ++frac_digits;
+        }
+    }
+    if (digits.empty()) return e;
+    boost::multiprecision::cpp_int num = 0;
+    for (std::size_t k = 0; k < digits.size(); ++k) {
+        num *= 10;
+        num += digits[k] - '0';
+    }
+    boost::multiprecision::cpp_int den = 1;
+    long long scale = frac_digits - exp10;
+    if (scale > 0) {
+        for (long long k = 0; k < scale; ++k) den *= 10;
+    } else if (scale < 0) {
+        for (long long k = 0; k < -scale; ++k) num *= 10;
+    }
+    // Continued-fraction convergent search with tolerance 1e-15 (the
+    // default nsimplify precision for a 53-bit Float).
+    boost::multiprecision::cpp_int p0 = 0, p1 = 1, q0 = 1, q1 = 0;
+    boost::multiprecision::cpp_int n = num, d = den;
+    boost::multiprecision::cpp_int tol_scale = 1;
+    for (int k = 0; k < 15; ++k) tol_scale *= 10;
+    boost::multiprecision::cpp_int use_p = num;
+    boost::multiprecision::cpp_int use_q = den;
+    while (d != 0) {
+        boost::multiprecision::cpp_int a = n / d;
+        boost::multiprecision::cpp_int r = n - a * d;
+        boost::multiprecision::cpp_int p2 = a * p1 + p0;
+        boost::multiprecision::cpp_int q2 = a * q1 + q0;
+        boost::multiprecision::cpp_int diff = num * q2 - den * p2;
+        if (diff < 0) diff = -diff;
+        if (diff * tol_scale <= den * q2) {
+            use_p = p2;
+            use_q = q2;
+            break;
+        }
+        p0 = p1;
+        p1 = p2;
+        q0 = q1;
+        q1 = q2;
+        n = d;
+        d = r;
+    }
+    if (neg) use_p = -use_p;
+    return detail::make_rat(use_p, use_q);
+}
+
+ExprPtr replace_floats_rational(const ExprPtr& e) {
+    if (e->is_Float()) return float_to_rational_basic(e);
+    if (e->is_Atom()) return e;
+    bool changed = false;
+    std::vector<ExprPtr> args;
+    args.reserve(e->args().size());
+    for (const ExprPtr& a : e->args()) {
+        ExprPtr na = replace_floats_rational(a);
+        if (!eq(na, a)) changed = true;
+        args.push_back(na);
+    }
+    if (!changed) return e;
+    if (is_handled_node(e)) return rebuild_handled(e, args);
+    return rebuild_function_node(e, args);
+}
+
+ExprPtr nfloat_basic(const ExprPtr& e) {
+    if (e->is_Float()) return e;
+    if (e->is_Rational()) return Float::make_from(e);
+    if (e->is_Atom()) return e;
+    if (e->is_Pow()) {
+        ExprPtr b = nfloat_basic(e->args()[0]);
+        return pow(b, e->args()[1]);
+    }
+    bool changed = false;
+    std::vector<ExprPtr> args;
+    args.reserve(e->args().size());
+    for (const ExprPtr& a : e->args()) {
+        ExprPtr na = nfloat_basic(a);
+        if (!eq(na, a)) changed = true;
+        args.push_back(na);
+    }
+    if (!changed) return e;
+    if (is_handled_node(e)) return rebuild_handled(e, args);
+    return rebuild_function_node(e, args);
+}
+
+ExprPtr simplify_impl(const ExprPtr& expr_in, const SimplifyOptions& options) {
+    ExprPtr expr = expr_in;
+    auto measure = [&options](const ExprPtr& e) -> double {
+        if (options.measure) return options.measure(e);
+        return static_cast<double>(simplify_count_ops(e));
+    };
+    auto shorter = [&measure](std::initializer_list<ExprPtr> choices) -> ExprPtr {
+        if (choices.size() == 0) return ExprPtr();
+        auto it = choices.begin();
+        ExprPtr best = *it;
+        double best_m = measure(best);
+        ++it;
+        for (; it != choices.end(); ++it) {
+            double m = measure(*it);
+            if (m < best_m) {
+                best = *it;
+                best_m = m;
+            }
+        }
+        return best;
+    };
+    auto done = [](const ExprPtr& e) { return e; };
+
+    if (expr->is_Rational() && detail::rat_is_zero(expr)) return expr;
+    ExprPtr original_expr = expr;
+    expr = signsimp(expr);
+    if (expr->args().empty()) return expr;
+
+    if (options.inverse && contains_function_like(expr)) {
+        expr = inversecombine(expr);
+        if (expr->args().empty()) return expr;
+    }
+
+    expr = deep_replace_nonhandled(expr, options);
+    if (!is_handled_node(expr)) return done(expr);
+
+    // Core has only commutative expressions: nc_simplify is not needed.
+    bool floats = false;
+    if (options.rational != SimplifyRationalFalse &&
+        contains_kind(expr, NodeKind_Float)) {
+        floats = true;
+        expr = replace_floats_rational(expr);
+    }
+    expr = bottom_up_normal(expr);
+
+    // safe_ratsimp() depends on ratsimp(); currently an identity guard.
+    expr = powsimp(expr);
+    // Mul(*powsimp(expr).as_content_primitive()) is value-preserving for the
+    // core canonical nodes except for unevaluated coefficient structure.
+    ExprPtr e_cancel = cancel_impl(expr);
+    ExprPtr expr1 = shorter({e_cancel, cancel_impl(mexpand_impl(e_cancel))});
+    ExprPtr expr2 = shorter({together_impl(expr, true),
+                             together_impl(expr1, true)});
+    expr = shorter({expr2, expr1, expr});
+
+    expr = factor_terms(expr, false, false, false, false);
+
+    if (contains_kind(expr, NodeKind_Log)) {
+        ExprPtr expanded = expand_log(expr, true);
+        ExprPtr combined = logcombine(expr);
+        expr = shorter({expanded, combined});
+    }
+    if (contains_combinatorial(expr)) {
+        expr = comb_simplify_impl(expr);
+    }
+
+    ExprPtr short_expr =
+        shorter({powsimp(expr, "exp", true), powsimp(expr), expr});
+    short_expr = shorter({short_expr, cancel_impl(short_expr)});
+    short_expr = shorter({short_expr,
+                          factor_terms(short_expr, false, false, false, false),
+                          expand_power_exp(expand_mul(short_expr))});
+    expr = short_expr;
+
+    expr = hollow_mul_fix(expr);
+
+    std::pair<ExprPtr, ExprPtr> nd = as_numer_denom_simple(expr);
+    if (nd.second->is_Add()) {
+        ExprPtr invden = div(one(), nd.second);
+        ExprPtr rs = radsimp(invden, false, 1);
+        std::pair<ExprPtr, ExprPtr> nd2 = fraction(rs);
+        if (!eq(nd2.first, one())) {
+            expr = div(expand(mul(nd.first, nd2.first)), nd2.second);
+        }
+    }
+
+    if (could_extract_minus_sign(expr)) {
+        std::pair<ExprPtr, ExprPtr> fr = fraction(expr);
+        if (!eq(fr.second, zero())) {
+            expr = signsimp(div(negate_expr(fr.first),
+                                negate_expr(fr.second)));
+        }
+    }
+
+    if (measure(expr) > options.ratio * measure(original_expr)) {
+        expr = original_expr;
+    }
+    if (floats && options.rational == SimplifyRationalNone) {
+        expr = nfloat_basic(expr);
+    }
+    return done(expr);
+}
+
+}  // namespace
+
+int count_ops(const ExprPtr& expr) { return simplify_count_ops(expr); }
+
+SimplifyOptions::SimplifyOptions()
+    : ratio(1.7),
+      rational(SimplifyRationalFalse),
+      inverse(false),
+      doit(true),
+      measure() {}
+
+ExprPtr simplify(const ExprPtr& expr) {
+    return simplify_impl(expr, SimplifyOptions());
+}
+
+ExprPtr simplify(const ExprPtr& expr, const SimplifyOptions& options) {
+    return simplify_impl(expr, options);
 }
 
 }  // namespace symcpp

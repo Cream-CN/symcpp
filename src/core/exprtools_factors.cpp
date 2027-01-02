@@ -130,6 +130,14 @@ void add_base_exp(std::map<ExprPtr, ExprPtr, BasicCompareLess>& factors,
     map_add(factors, base, exp);
 }
 
+
+ExprPtr raw_add_sorted(std::vector<ExprPtr> args) {
+    if (args.empty()) return zero();
+    if (args.size() == 1) return args[0];
+    std::sort(args.begin(), args.end(), BasicCompareLess());
+    return Add::from_canonical_args(args);
+}
+
 ExprPtr coefficient_of(const ExprPtr& self, const ExprPtr& base) {
     if (self->is_Add()) {
         ExprPtr total = zero();
@@ -233,17 +241,17 @@ ExprPtr factors_keep_coeff(const ExprPtr& coeff, const ExprPtr& factors,
             bool has_integer = false;
             for (const ExprPtr& term : f->args()) {
                 std::pair<ExprPtr, ExprPtr> cm = as_coeff_mul_expr(term);
-                ExprPtr nc = factors_keep_coeff(cm.first, c, true, sign);
+                ExprPtr nc = mul(cm.first, c);
                 if (nc->is_Integer()) has_integer = true;
                 if (is_one_expr(cm.second)) {
                     args.push_back(nc);
+                } else if (is_one_expr(nc)) {
+                    args.push_back(cm.second);
                 } else {
-                    args.push_back(nc->is_Number()
-                                      ? raw_mul({nc, cm.second})
-                                      : Mul::make({nc, cm.second}));
+                    args.push_back(raw_mul({nc, cm.second}));
                 }
             }
-            if (has_integer) return Add::from_canonical_args(args);
+            if (has_integer) return raw_add_sorted(args);
         }
         return raw_mul({c, f});
     }
@@ -257,11 +265,23 @@ ExprPtr factors_keep_coeff(const ExprPtr& coeff, const ExprPtr& factors,
         }
         return raw_mul(margs);
     }
-    ExprPtr m = mul(c, f);
-    if (m->is_Number() && !f->is_Number()) return raw_mul({c, f});
+    ExprPtr ff = f;
+    if (f->is_Pow() && f->args()[1]->is_Mul()) {
+        // SymPy reconstructs Pow exponents through regular Mul evaluation when
+        // multiplying a number by a power; a raw Mul(Rational, Add) exponent
+        // therefore becomes an Add.  Re-evaluating the exponent with
+        // Mul::make reproduces that form (raw unevaluated exponents otherwise
+        // stay raw when the Pow node itself is built).
+        const ExprPtr& exp = f->args()[1];
+        ExprPtr norm_exp = symcpp::mul(exp->args());
+        if (!eq(norm_exp, exp)) {
+            ff = symcpp::pow(f->args()[0], norm_exp);
+        }
+    }
+    ExprPtr m = symcpp::mul(c, ff);
+    if (m->is_Number() && !ff->is_Number()) return raw_mul({c, ff});
     return m;
 }
-
 Factors::Factors() {}
 
 Factors::Factors(std::map<ExprPtr, ExprPtr, BasicCompareLess> factors)
@@ -366,9 +386,9 @@ ExprPtr Factors::as_expr() const {
             if (exp->is_Integer()) {
                 std::pair<ExprPtr, ExprPtr> be = factors_as_base_exp(factor);
                 ExprPtr e = factors_keep_coeff(exp, be.second, true, false);
-                args.push_back(pow(be.first, e));
+                args.push_back(symcpp::pow(be.first, e));
             } else {
-                args.push_back(pow(factor, exp));
+                args.push_back(symcpp::pow(factor, exp));
             }
         } else {
             args.push_back(factor);
@@ -462,6 +482,187 @@ std::pair<Factors, Factors> Factors::div(const Factors& other) const {
         rem[factor] = exp;
     }
     return std::make_pair(Factors(std::move(quo)), Factors(std::move(rem)));
+}
+
+
+Factors Factors::from_map(
+    const std::map<ExprPtr, ExprPtr, BasicCompareLess>& raw) {
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> factors = raw;
+    // Tidy exponents of -1, 1 and I with numeric exponents (exprtools.Factors
+    // dict branch).
+    ExprPtr i1 = one();
+    std::vector<ExprPtr> special_keys;
+    for (std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator it =
+             factors.begin();
+         it != factors.end(); ++it) {
+        if (eq(it->first, negative_one()) || is_one_expr(it->first) ||
+            it->first->is_ImaginaryUnit()) {
+            if (it->second->is_Number()) special_keys.push_back(it->first);
+        }
+    }
+    for (const ExprPtr& key : special_keys) {
+        ExprPtr exp = factors[key];
+        factors.erase(key);
+        i1 = symcpp::mul(i1, symcpp::pow(key, exp));
+    }
+    if (!is_one_expr(i1)) {
+        std::vector<ExprPtr> terms;
+        if (i1->is_Mul()) {
+            terms = i1->args();
+        } else {
+            terms.push_back(i1);
+        }
+        for (const ExprPtr& a : terms) {
+            if (eq(a, negative_one())) {
+                factors[negative_one()] = one();
+            } else if (a->is_ImaginaryUnit()) {
+                factors[a] = one();
+            } else if (a->is_Pow()) {
+                map_add(factors, a->args()[0], a->args()[1]);
+            } else if (is_one_expr(a)) {
+                factors[a] = one();
+            } else if (eq(a, negative_one())) {
+                factors[a] = one();
+            } else if (is_negative_number(a) && eq(negate_expr(a), one())) {
+                factors[negate_expr(a)] = one();
+                factors[negative_one()] = one();
+            } else {
+                throw BaseCoreError("Factors: unexpected factor in tidy");
+            }
+        }
+    }
+    return Factors(std::move(factors));
+}
+
+Factors Factors::quo(const Factors& other) const {
+    return div(other).first;
+}
+
+Factors Factors::rem(const Factors& other) const {
+    return div(other).second;
+}
+
+Factors Factors::pow(long long other) const {
+    if (other < 0) {
+        throw BaseCoreError("Factors.pow: expected non-negative integer");
+    }
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> out;
+    if (other != 0) {
+        for (std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator it =
+                 factors_.begin();
+             it != factors_.end(); ++it) {
+            out[it->first] = symcpp::mul(it->second, Integer::make(other));
+        }
+    }
+    return from_map(out);
+}
+
+Factors Factors::gcd(const Factors& other) const {
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> out;
+    for (std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator it =
+             factors_.begin();
+         it != factors_.end(); ++it) {
+        std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator jt =
+            other.factors_.find(it->first);
+        if (jt != other.factors_.end()) {
+            ExprPtr diff = sub(it->second, jt->second);
+            if (numeric_sign(diff) < 0) {
+                out[it->first] = it->second;
+            } else {
+                out[it->first] = jt->second;
+            }
+        }
+    }
+    return from_map(out);
+}
+
+Factors Factors::lcm(const Factors& other) const {
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> out = factors_;
+    for (std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator it =
+             other.factors_.begin();
+         it != other.factors_.end(); ++it) {
+        std::map<ExprPtr, ExprPtr, BasicCompareLess>::iterator found =
+            out.find(it->first);
+        if (found != out.end()) {
+            ExprPtr diff = sub(it->second, found->second);
+            if (numeric_sign(diff) > 0) found->second = it->second;
+        } else {
+            out[it->first] = it->second;
+        }
+    }
+    return from_map(out);
+}
+
+std::pair<Factors, Factors> Factors::normal(const Factors& other) const {
+    if (other.is_zero()) return std::make_pair(Factors(), Factors(zero()));
+    if (is_zero()) return std::make_pair(Factors(zero()), Factors());
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> self_factors = factors_;
+    std::map<ExprPtr, ExprPtr, BasicCompareLess> other_factors = other.factors_;
+    for (std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator it =
+             factors_.begin();
+         it != factors_.end(); ++it) {
+        const ExprPtr& factor = it->first;
+        const ExprPtr& self_exp = it->second;
+        std::map<ExprPtr, ExprPtr, BasicCompareLess>::const_iterator jt =
+            other.factors_.find(factor);
+        if (jt == other.factors_.end()) continue;
+        ExprPtr other_exp = jt->second;
+        ExprPtr exp = sub(self_exp, other_exp);
+        if (is_zero_expr(exp)) {
+            self_factors.erase(factor);
+            other_factors.erase(factor);
+            continue;
+        }
+        if (exp->is_Number()) {
+            int sgn = numeric_sign(exp);
+            if (sgn > 0) {
+                self_factors[factor] = exp;
+                other_factors.erase(factor);
+            } else if (sgn < 0) {
+                self_factors.erase(factor);
+                other_factors[factor] = negate_expr(exp);
+            } else {
+                self_factors.erase(factor);
+                other_factors.erase(factor);
+            }
+            continue;
+        }
+        ExprPtr r = extract_additively(self_exp, other_exp);
+        if (r) {
+            if (!is_zero_expr(r)) {
+                self_factors[factor] = r;
+                other_factors.erase(factor);
+            } else {
+                self_factors.erase(factor);
+                other_factors.erase(factor);
+            }
+            continue;
+        }
+        std::pair<ExprPtr, ExprPtr> scsa = as_coeff_add(self_exp);
+        if (!is_zero_expr(scsa.first)) {
+            std::pair<ExprPtr, ExprPtr> ocoa = as_coeff_add(other_exp);
+            ExprPtr diff = sub(scsa.first, ocoa.first);
+            int sgn = numeric_sign(diff);
+            if (sgn > 0) {
+                self_factors[factor] = sub(self_exp, ocoa.first);
+                other_exp = ocoa.second;
+            } else if (sgn < 0) {
+                self_factors[factor] = sub(self_exp, scsa.first);
+                other_factors[factor] = sub(other_exp, scsa.first);
+                other_exp = sub(ocoa.second, diff);
+            } else {
+                self_factors[factor] = scsa.second;
+                other_exp = ocoa.second;
+            }
+        }
+        if (!is_zero_expr(other_exp)) {
+            other_factors[factor] = other_exp;
+        } else {
+            other_factors.erase(factor);
+        }
+    }
+    return std::make_pair(Factors(std::move(self_factors)),
+                          Factors(std::move(other_factors)));
 }
 
 }  // namespace detail

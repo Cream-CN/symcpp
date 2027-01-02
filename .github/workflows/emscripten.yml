@@ -4,7 +4,8 @@
 
 name: Pyodide
 
-on: [push, pull_request]
+# Upstream SymPy CI kept for reference only; the C++ fork uses symcpp-build.yml.
+on: workflow_dispatch
 
 env:
   FORCE_COLOR: 3

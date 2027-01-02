@@ -116,6 +116,10 @@ long long primepi(long long n) {
 
 long long nextprime(long long n, long long ith) {
     if (ith <= 0) throw BaseCoreError("ntheory: ith should be positive");
+    if (ith > 100000) {
+        throw BaseCoreError(
+            "ntheory: nextprime ith exceeds the scan limit of this slice");
+    }
     long long candidate;
     if (n < 2) {
         candidate = 2;

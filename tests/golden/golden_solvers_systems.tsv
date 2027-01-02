@@ -1,0 +1,10 @@
+# op	a	b	param	sstr	srepr	latex
+solve_system	x + y - 1|x - y	x|y		x=1/2##y=1/2	x=Rational(1, 2)##y=Rational(1, 2)	x=\frac{1}{2}##y=\frac{1}{2}
+solve_system	2*x + 3*y - 7|x - y + 1	x|y		x=4/5##y=9/5	x=Rational(4, 5)##y=Rational(9, 5)	x=\frac{4}{5}##y=\frac{9}{5}
+solve_system	x + y - 1|x + y - 2	x|y				
+solve_system	a*x + y - 1|x - b*y	x|y		x=b/(a*b + 1)##y=1/(a*b + 1)	x=Mul(Symbol('b'), Pow(Add(Integer(1), Mul(Symbol('a'), Symbol('b'))), Integer(-1)))##y=Pow(Add(Integer(1), Mul(Symbol('a'), Symbol('b'))), Integer(-1))	x=\frac{b}{a b + 1}##y=\frac{1}{a b + 1}
+solve_system	x + 2*y - z - 6|2*x + y + z - 3|3*x - y + 2*z - 6	x|y|z		x=9/2##y=-3/2##z=-9/2	x=Rational(9, 2)##y=Rational(-3, 2)##z=Rational(-9, 2)	x=\frac{9}{2}##y=- \frac{3}{2}##z=- \frac{9}{2}
+solve_system	x|y	x|y		x=0##y=0	x=Integer(0)##y=Integer(0)	x=0##y=0
+solve_system	2*x - 4|3*y + 6	x|y		x=2##y=-2	x=Integer(2)##y=Integer(-2)	x=2##y=-2
+solve_system	x/2 + y|2*x - y - 5	x|y		x=2##y=-1	x=Integer(2)##y=Integer(-1)	x=2##y=-1
+solve_system	a*x + b*y - 1|x + y	x|y		x=1/(a - b)##y=-1/(a - b)	x=Pow(Add(Symbol('a'), Mul(Integer(-1), Symbol('b'))), Integer(-1))##y=Mul(Integer(-1), Pow(Add(Symbol('a'), Mul(Integer(-1), Symbol('b'))), Integer(-1)))	x=\frac{1}{a - b}##y=- \frac{1}{a - b}

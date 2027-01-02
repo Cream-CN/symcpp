@@ -1,0 +1,133 @@
+# op	a	b	param	sstr	srepr	latex
+det				1	Integer(1)	1
+det	x			x	Symbol('x')	x
+det	5			5	Integer(5)	5
+det	1/2			1/2	Rational(1, 2)	\frac{1}{2}
+det	1|2;3|4			-2	Integer(-2)	-2
+det	0|1;2|3			-2	Integer(-2)	-2
+det	x|1;2|3			3*x - 2	Add(Integer(-2), Mul(Integer(3), Symbol('x')))	3 x - 2
+det	x|y;y + 1|2*x			2*x**2 - y**2 - y	Add(Mul(Integer(-1), Symbol('y')), Mul(Integer(-1), Pow(Symbol('y'), Integer(2))), Mul(Integer(2), Pow(Symbol('x'), Integer(2))))	2 x^{2} - y^{2} - y
+det	1/2|-3/2;5/3|0			5/2	Rational(5, 2)	\frac{5}{2}
+det	sqrt(2)|1;1|sqrt(2)			1	Integer(1)	1
+det	I|1;0|2			2*I	Mul(Integer(2), I)	2 i
+det	1.00000000000000|2.00000000000000;3.00000000000000|4.00000000000000			-2.00000000000000	Float('-2.0', precision=53)	-2.0
+det	1|2|3;4|5|6;7|8|10			-3	Integer(-3)	-3
+det	0|1|2;3|4|5;6|7|9			-3	Integer(-3)	-3
+det	x|1|0;2|y|1;0|3|z			x*y*z - 3*x - 2*z	Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z')))	x y z - 3 x - 2 z
+det	1/2|2|-1;3|1/3|0;0|2|4			-88/3	Rational(-88, 3)	- \frac{88}{3}
+det	x|1|2;0|y|3;0|0|z			x*y*z	Mul(Symbol('x'), Symbol('y'), Symbol('z'))	x y z
+det	1|2|3;4|5|6;7|8|9			0	Integer(0)	0
+det	1|2|3|4;5|6|7|8;9|10|12|12;13|14|15|17			-4	Integer(-4)	-4
+det	0|1|0|0;1|0|0|0;0|0|0|1;0|0|1|0			1	Integer(1)	1
+det	x|1|0|2;0|y|3|0;0|0|z|1;0|0|0|2			2*x*y*z	Mul(Integer(2), Symbol('x'), Symbol('y'), Symbol('z'))	2 x y z
+det	x|1|0|0;2|y|1|0;0|3|z|1;0|0|2|1			x*y*z - 2*x*y - 3*x - 2*z + 4	Add(Integer(4), Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Integer(-2), Symbol('x'), Symbol('y')), Mul(Symbol('x'), Symbol('y'), Symbol('z')))	x y z - 2 x y - 3 x - 2 z + 4
+det	1|2|3|4;2|4|6|8;0|1|0|1;1|0|1|0			0	Integer(0)	0
+det	1|1/2|1/3|1/4;1/2|1/3|1/4|1/5;1/3|1/4|1/5|1/6;1/4|1/5|1/6|1/7			1/6048000	Rational(1, 6048000)	\frac{1}{6048000}
+det	1|2|3|4|5;6|7|8|9|10;11|12|13|14|15;16|17|18|31|20;21|22|23|24|25			0	Integer(0)	0
+det_method	1|2|3;4|5|6;7|8|10		bareiss	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		bareis	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		berkowitz	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		lu	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		det_lu	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		domain-ge	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		bird	-3	Integer(-3)	-3
+det_method	1|2|3;4|5|6;7|8|10		laplace	-3	Integer(-3)	-3
+det_method	1|2|3|4;5|6|7|8;9|10|12|12;13|14|15|17		bareiss	-4	Integer(-4)	-4
+det_method	1|2|3|4;5|6|7|8;9|10|12|12;13|14|15|17		lu	-4	Integer(-4)	-4
+cofactor_matrix				Matrix(0, 0, [])	MutableDenseMatrix([])	\left[\begin{matrix}\end{matrix}\right]
+adjugate				Matrix(0, 0, [])	MutableDenseMatrix([])	\left[\begin{matrix}\end{matrix}\right]
+cofactor_matrix	x			Matrix([[1]])	MutableDenseMatrix([[Integer(1)]])	\left[\begin{matrix}1\end{matrix}\right]
+adjugate	x			Matrix([[1]])	MutableDenseMatrix([[Integer(1)]])	\left[\begin{matrix}1\end{matrix}\right]
+cofactor_matrix	1|2;3|4			Matrix([\n[ 4, -3],\n[-2,  1]])	MutableDenseMatrix([[Integer(4), Integer(-3)], [Integer(-2), Integer(1)]])	\left[\begin{matrix}4 & -3\\-2 & 1\end{matrix}\right]
+adjugate	1|2;3|4			Matrix([\n[ 4, -2],\n[-3,  1]])	MutableDenseMatrix([[Integer(4), Integer(-2)], [Integer(-3), Integer(1)]])	\left[\begin{matrix}4 & -2\\-3 & 1\end{matrix}\right]
+cofactor_matrix	x|1;2|3			Matrix([\n[ 3, -2],\n[-1,  x]])	MutableDenseMatrix([[Integer(3), Integer(-2)], [Integer(-1), Symbol('x')]])	\left[\begin{matrix}3 & -2\\-1 & x\end{matrix}\right]
+adjugate	x|1;2|3			Matrix([\n[ 3, -1],\n[-2,  x]])	MutableDenseMatrix([[Integer(3), Integer(-1)], [Integer(-2), Symbol('x')]])	\left[\begin{matrix}3 & -1\\-2 & x\end{matrix}\right]
+cofactor_matrix	x|y;y + 1|2*x			Matrix([\n[2*x, -y - 1],\n[ -y,      x]])	MutableDenseMatrix([[Mul(Integer(2), Symbol('x')), Add(Integer(-1), Mul(Integer(-1), Symbol('y')))], [Mul(Integer(-1), Symbol('y')), Symbol('x')]])	\left[\begin{matrix}2 x & - y - 1\\- y & x\end{matrix}\right]
+adjugate	x|y;y + 1|2*x			Matrix([\n[   2*x, -y],\n[-y - 1,  x]])	MutableDenseMatrix([[Mul(Integer(2), Symbol('x')), Mul(Integer(-1), Symbol('y'))], [Add(Integer(-1), Mul(Integer(-1), Symbol('y'))), Symbol('x')]])	\left[\begin{matrix}2 x & - y\\- y - 1 & x\end{matrix}\right]
+cofactor_matrix	1/2|-3/2;5/3|0			Matrix([\n[  0, -5/3],\n[3/2,  1/2]])	MutableDenseMatrix([[Integer(0), Rational(-5, 3)], [Rational(3, 2), Rational(1, 2)]])	\left[\begin{matrix}0 & - \frac{5}{3}\\\frac{3}{2} & \frac{1}{2}\end{matrix}\right]
+adjugate	1/2|-3/2;5/3|0			Matrix([\n[   0, 3/2],\n[-5/3, 1/2]])	MutableDenseMatrix([[Integer(0), Rational(3, 2)], [Rational(-5, 3), Rational(1, 2)]])	\left[\begin{matrix}0 & \frac{3}{2}\\- \frac{5}{3} & \frac{1}{2}\end{matrix}\right]
+cofactor_matrix	sqrt(2)|1;1|sqrt(2)			Matrix([\n[sqrt(2),      -1],\n[     -1, sqrt(2)]])	MutableDenseMatrix([[Pow(Integer(2), Rational(1, 2)), Integer(-1)], [Integer(-1), Pow(Integer(2), Rational(1, 2))]])	\left[\begin{matrix}\sqrt{2} & -1\\-1 & \sqrt{2}\end{matrix}\right]
+adjugate	sqrt(2)|1;1|sqrt(2)			Matrix([\n[sqrt(2),      -1],\n[     -1, sqrt(2)]])	MutableDenseMatrix([[Pow(Integer(2), Rational(1, 2)), Integer(-1)], [Integer(-1), Pow(Integer(2), Rational(1, 2))]])	\left[\begin{matrix}\sqrt{2} & -1\\-1 & \sqrt{2}\end{matrix}\right]
+cofactor_matrix	I|1;0|2			Matrix([\n[ 2, 0],\n[-1, I]])	MutableDenseMatrix([[Integer(2), Integer(0)], [Integer(-1), I]])	\left[\begin{matrix}2 & 0\\-1 & i\end{matrix}\right]
+adjugate	I|1;0|2			Matrix([\n[2, -1],\n[0,  I]])	MutableDenseMatrix([[Integer(2), Integer(-1)], [Integer(0), I]])	\left[\begin{matrix}2 & -1\\0 & i\end{matrix}\right]
+cofactor_matrix	1|2|3;4|5|6;7|8|10			Matrix([\n[ 2,   2, -3],\n[ 4, -11,  6],\n[-3,   6, -3]])	MutableDenseMatrix([[Integer(2), Integer(2), Integer(-3)], [Integer(4), Integer(-11), Integer(6)], [Integer(-3), Integer(6), Integer(-3)]])	\left[\begin{matrix}2 & 2 & -3\\4 & -11 & 6\\-3 & 6 & -3\end{matrix}\right]
+adjugate	1|2|3;4|5|6;7|8|10			Matrix([\n[ 2,   4, -3],\n[ 2, -11,  6],\n[-3,   6, -3]])	MutableDenseMatrix([[Integer(2), Integer(4), Integer(-3)], [Integer(2), Integer(-11), Integer(6)], [Integer(-3), Integer(6), Integer(-3)]])	\left[\begin{matrix}2 & 4 & -3\\2 & -11 & 6\\-3 & 6 & -3\end{matrix}\right]
+cofactor_matrix	x|1|0;2|y|1;0|3|z			Matrix([\n[y*z - 3, -2*z,       6],\n[     -z,  x*z,    -3*x],\n[      1,   -x, x*y - 2]])	MutableDenseMatrix([[Add(Integer(-3), Mul(Symbol('y'), Symbol('z'))), Mul(Integer(-2), Symbol('z')), Integer(6)], [Mul(Integer(-1), Symbol('z')), Mul(Symbol('x'), Symbol('z')), Mul(Integer(-3), Symbol('x'))], [Integer(1), Mul(Integer(-1), Symbol('x')), Add(Integer(-2), Mul(Symbol('x'), Symbol('y')))]])	\left[\begin{matrix}y z - 3 & - 2 z & 6\\- z & x z & - 3 x\\1 & - x & x y - 2\end{matrix}\right]
+adjugate	x|1|0;2|y|1;0|3|z			Matrix([\n[y*z - 3,   -z,       1],\n[   -2*z,  x*z,      -x],\n[      6, -3*x, x*y - 2]])	MutableDenseMatrix([[Add(Integer(-3), Mul(Symbol('y'), Symbol('z'))), Mul(Integer(-1), Symbol('z')), Integer(1)], [Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('z')), Mul(Integer(-1), Symbol('x'))], [Integer(6), Mul(Integer(-3), Symbol('x')), Add(Integer(-2), Mul(Symbol('x'), Symbol('y')))]])	\left[\begin{matrix}y z - 3 & - z & 1\\- 2 z & x z & - x\\6 & - 3 x & x y - 2\end{matrix}\right]
+cofactor_matrix	x|1|2;0|y|3;0|0|z			Matrix([\n[    y*z,    0,   0],\n[     -z,  x*z,   0],\n[3 - 2*y, -3*x, x*y]])	MutableDenseMatrix([[Mul(Symbol('y'), Symbol('z')), Integer(0), Integer(0)], [Mul(Integer(-1), Symbol('z')), Mul(Symbol('x'), Symbol('z')), Integer(0)], [Add(Integer(3), Mul(Integer(-2), Symbol('y'))), Mul(Integer(-3), Symbol('x')), Mul(Symbol('x'), Symbol('y'))]])	\left[\begin{matrix}y z & 0 & 0\\- z & x z & 0\\3 - 2 y & - 3 x & x y\end{matrix}\right]
+adjugate	x|1|2;0|y|3;0|0|z			Matrix([\n[y*z,  -z, 3 - 2*y],\n[  0, x*z,    -3*x],\n[  0,   0,     x*y]])	MutableDenseMatrix([[Mul(Symbol('y'), Symbol('z')), Mul(Integer(-1), Symbol('z')), Add(Integer(3), Mul(Integer(-2), Symbol('y')))], [Integer(0), Mul(Symbol('x'), Symbol('z')), Mul(Integer(-3), Symbol('x'))], [Integer(0), Integer(0), Mul(Symbol('x'), Symbol('y'))]])	\left[\begin{matrix}y z & - z & 3 - 2 y\\0 & x z & - 3 x\\0 & 0 & x y\end{matrix}\right]
+cofactor_matrix	1|2|3;4|5|6;7|8|9			Matrix([\n[-3,   6, -3],\n[ 6, -12,  6],\n[-3,   6, -3]])	MutableDenseMatrix([[Integer(-3), Integer(6), Integer(-3)], [Integer(6), Integer(-12), Integer(6)], [Integer(-3), Integer(6), Integer(-3)]])	\left[\begin{matrix}-3 & 6 & -3\\6 & -12 & 6\\-3 & 6 & -3\end{matrix}\right]
+adjugate	1|2|3;4|5|6;7|8|9			Matrix([\n[-3,   6, -3],\n[ 6, -12,  6],\n[-3,   6, -3]])	MutableDenseMatrix([[Integer(-3), Integer(6), Integer(-3)], [Integer(6), Integer(-12), Integer(6)], [Integer(-3), Integer(6), Integer(-3)]])	\left[\begin{matrix}-3 & 6 & -3\\6 & -12 & 6\\-3 & 6 & -3\end{matrix}\right]
+cofactor	1|2|3;4|5|6;7|8|10		0,0	2	Integer(2)	2
+minor	1|2|3;4|5|6;7|8|10		0,0	2	Integer(2)	2
+cofactor	1|2|3;4|5|6;7|8|10		0,2	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|10		0,2	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|10		1,1	-11	Integer(-11)	-11
+minor	1|2|3;4|5|6;7|8|10		1,1	-11	Integer(-11)	-11
+cofactor	1|2|3;4|5|6;7|8|10		2,0	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|10		2,0	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|10		-1,-1	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|10		-1,-1	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|10		-2,0	-4	Integer(-4)	-4
+minor	1|2|3;4|5|6;7|8|10		-2,0	-4	Integer(-4)	-4
+cofactor	x|1|0;2|y|1;0|3|z		0,0	y*z - 3	Add(Integer(-3), Mul(Symbol('y'), Symbol('z')))	y z - 3
+minor	x|1|0;2|y|1;0|3|z		0,0	y*z - 3	Add(Integer(-3), Mul(Symbol('y'), Symbol('z')))	y z - 3
+cofactor	x|1|0;2|y|1;0|3|z		0,2	6	Integer(6)	6
+minor	x|1|0;2|y|1;0|3|z		0,2	6	Integer(6)	6
+cofactor	x|1|0;2|y|1;0|3|z		1,1	x*z	Mul(Symbol('x'), Symbol('z'))	x z
+minor	x|1|0;2|y|1;0|3|z		1,1	x*z	Mul(Symbol('x'), Symbol('z'))	x z
+cofactor	x|1|0;2|y|1;0|3|z		2,0	1	Integer(1)	1
+minor	x|1|0;2|y|1;0|3|z		2,0	1	Integer(1)	1
+cofactor	x|1|0;2|y|1;0|3|z		-1,-1	x*y - 2	Add(Integer(-2), Mul(Symbol('x'), Symbol('y')))	x y - 2
+minor	x|1|0;2|y|1;0|3|z		-1,-1	x*y - 2	Add(Integer(-2), Mul(Symbol('x'), Symbol('y')))	x y - 2
+cofactor	x|1|0;2|y|1;0|3|z		-2,0	z	Symbol('z')	z
+minor	x|1|0;2|y|1;0|3|z		-2,0	z	Symbol('z')	z
+cofactor	1|2|3;4|5|6;7|8|9		0,0	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|9		0,0	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|9		0,2	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|9		0,2	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|9		1,1	-12	Integer(-12)	-12
+minor	1|2|3;4|5|6;7|8|9		1,1	-12	Integer(-12)	-12
+cofactor	1|2|3;4|5|6;7|8|9		2,0	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|9		2,0	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|9		-1,-1	-3	Integer(-3)	-3
+minor	1|2|3;4|5|6;7|8|9		-1,-1	-3	Integer(-3)	-3
+cofactor	1|2|3;4|5|6;7|8|9		-2,0	-6	Integer(-6)	-6
+minor	1|2|3;4|5|6;7|8|9		-2,0	-6	Integer(-6)	-6
+minor_submatrix	1|2|3;4|5|6;7|8|10		0,0	Matrix([\n[5,  6],\n[8, 10]])	MutableDenseMatrix([[Integer(5), Integer(6)], [Integer(8), Integer(10)]])	\left[\begin{matrix}5 & 6\\8 & 10\end{matrix}\right]
+minor_submatrix	1|2|3;4|5|6;7|8|10		0,2	Matrix([\n[4, 5],\n[7, 8]])	MutableDenseMatrix([[Integer(4), Integer(5)], [Integer(7), Integer(8)]])	\left[\begin{matrix}4 & 5\\7 & 8\end{matrix}\right]
+minor_submatrix	1|2|3;4|5|6;7|8|10		1,1	Matrix([\n[1,  3],\n[7, 10]])	MutableDenseMatrix([[Integer(1), Integer(3)], [Integer(7), Integer(10)]])	\left[\begin{matrix}1 & 3\\7 & 10\end{matrix}\right]
+minor_submatrix	1|2|3;4|5|6;7|8|10		-1,-1	Matrix([\n[1, 2],\n[4, 5]])	MutableDenseMatrix([[Integer(1), Integer(2)], [Integer(4), Integer(5)]])	\left[\begin{matrix}1 & 2\\4 & 5\end{matrix}\right]
+minor_submatrix	1|2|3;4|5|6;7|8|10		-2,0	Matrix([\n[2,  3],\n[8, 10]])	MutableDenseMatrix([[Integer(2), Integer(3)], [Integer(8), Integer(10)]])	\left[\begin{matrix}2 & 3\\8 & 10\end{matrix}\right]
+minor_submatrix	1|2|3;4|5|6		1,2	Matrix([[1, 2]])	MutableDenseMatrix([[Integer(1), Integer(2)]])	\left[\begin{matrix}1 & 2\end{matrix}\right]
+inv				Matrix(0, 0, [])	MutableDenseMatrix([])	\left[\begin{matrix}\end{matrix}\right]
+inv	x			Matrix([[1/x]])	MutableDenseMatrix([[Pow(Symbol('x'), Integer(-1))]])	\left[\begin{matrix}\frac{1}{x}\end{matrix}\right]
+inv	5			Matrix([[1/5]])	MutableDenseMatrix([[Rational(1, 5)]])	\left[\begin{matrix}\frac{1}{5}\end{matrix}\right]
+inv	1/2			Matrix([[2]])	MutableDenseMatrix([[Integer(2)]])	\left[\begin{matrix}2\end{matrix}\right]
+inv	1|2;3|4			Matrix([\n[ -2,    1],\n[3/2, -1/2]])	MutableDenseMatrix([[Integer(-2), Integer(1)], [Rational(3, 2), Rational(-1, 2)]])	\left[\begin{matrix}-2 & 1\\\frac{3}{2} & - \frac{1}{2}\end{matrix}\right]
+inv	0|1;2|3			Matrix([\n[-3/2, 1/2],\n[   1,   0]])	MutableDenseMatrix([[Rational(-3, 2), Rational(1, 2)], [Integer(1), Integer(0)]])	\left[\begin{matrix}- \frac{3}{2} & \frac{1}{2}\\1 & 0\end{matrix}\right]
+inv	x|1;2|3			Matrix([\n[ 3/(3*x - 2), -1/(3*x - 2)],\n[-2/(3*x - 2),  x/(3*x - 2)]])	MutableDenseMatrix([[Mul(Integer(3), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Integer(-1), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))], [Mul(Integer(-2), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Symbol('x'), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))]])	\left[\begin{matrix}\frac{3}{3 x - 2} & - \frac{1}{3 x - 2}\\- \frac{2}{3 x - 2} & \frac{x}{3 x - 2}\end{matrix}\right]
+inv	x|y;y + 1|2*x			Matrix([\n[     2*x/(2*x**2 - y**2 - y), -y/(2*x**2 - y**2 - y)],\n[(-y - 1)/(2*x**2 - y**2 - y),  x/(2*x**2 - y**2 - y)]])	MutableDenseMatrix([[Mul(Integer(2), Symbol('x'), Pow(Add(Mul(Integer(-1), Symbol('y')), Mul(Integer(-1), Pow(Symbol('y'), Integer(2))), Mul(Integer(2), Pow(Symbol('x'), Integer(2)))), Integer(-1))), Mul(Integer(-1), Symbol('y'), Pow(Add(Mul(Integer(-1), Symbol('y')), Mul(Integer(-1), Pow(Symbol('y'), Integer(2))), Mul(Integer(2), Pow(Symbol('x'), Integer(2)))), Integer(-1)))], [Mul(Pow(Add(Mul(Integer(-1), Symbol('y')), Mul(Integer(-1), Pow(Symbol('y'), Integer(2))), Mul(Integer(2), Pow(Symbol('x'), Integer(2)))), Integer(-1)), Add(Integer(-1), Mul(Integer(-1), Symbol('y')))), Mul(Symbol('x'), Pow(Add(Mul(Integer(-1), Symbol('y')), Mul(Integer(-1), Pow(Symbol('y'), Integer(2))), Mul(Integer(2), Pow(Symbol('x'), Integer(2)))), Integer(-1)))]])	\left[\begin{matrix}\frac{2 x}{2 x^{2} - y^{2} - y} & - \frac{y}{2 x^{2} - y^{2} - y}\\\frac{- y - 1}{2 x^{2} - y^{2} - y} & \frac{x}{2 x^{2} - y^{2} - y}\end{matrix}\right]
+inv	1/2|-3/2;5/3|0			Matrix([\n[   0, 3/5],\n[-2/3, 1/5]])	MutableDenseMatrix([[Integer(0), Rational(3, 5)], [Rational(-2, 3), Rational(1, 5)]])	\left[\begin{matrix}0 & \frac{3}{5}\\- \frac{2}{3} & \frac{1}{5}\end{matrix}\right]
+inv	sqrt(2)|1;1|sqrt(2)			Matrix([\n[sqrt(2),      -1],\n[     -1, sqrt(2)]])	MutableDenseMatrix([[Pow(Integer(2), Rational(1, 2)), Integer(-1)], [Integer(-1), Pow(Integer(2), Rational(1, 2))]])	\left[\begin{matrix}\sqrt{2} & -1\\-1 & \sqrt{2}\end{matrix}\right]
+inv	I|1;0|2			Matrix([\n[-I, I/2],\n[ 0, 1/2]])	MutableDenseMatrix([[Mul(Integer(-1), I), Mul(Rational(1, 2), I)], [Integer(0), Rational(1, 2)]])	\left[\begin{matrix}- i & \frac{i}{2}\\0 & \frac{1}{2}\end{matrix}\right]
+inv	1|2|3;4|5|6;7|8|10			Matrix([\n[-2/3, -4/3,  1],\n[-2/3, 11/3, -2],\n[   1,   -2,  1]])	MutableDenseMatrix([[Rational(-2, 3), Rational(-4, 3), Integer(1)], [Rational(-2, 3), Rational(11, 3), Integer(-2)], [Integer(1), Integer(-2), Integer(1)]])	\left[\begin{matrix}- \frac{2}{3} & - \frac{4}{3} & 1\\- \frac{2}{3} & \frac{11}{3} & -2\\1 & -2 & 1\end{matrix}\right]
+inv	0|1|2;3|4|5;6|7|9			Matrix([\n[-1/3, -5/3,  1],\n[  -1,    4, -2],\n[   1,   -2,  1]])	MutableDenseMatrix([[Rational(-1, 3), Rational(-5, 3), Integer(1)], [Integer(-1), Integer(4), Integer(-2)], [Integer(1), Integer(-2), Integer(1)]])	\left[\begin{matrix}- \frac{1}{3} & - \frac{5}{3} & 1\\-1 & 4 & -2\\1 & -2 & 1\end{matrix}\right]
+inv	x|1|0;2|y|1;0|3|z			Matrix([\n[(y*z - 3)/(x*y*z - 3*x - 2*z),   -z/(x*y*z - 3*x - 2*z),         1/(x*y*z - 3*x - 2*z)],\n[     -2*z/(x*y*z - 3*x - 2*z),  x*z/(x*y*z - 3*x - 2*z),        -x/(x*y*z - 3*x - 2*z)],\n[        6/(x*y*z - 3*x - 2*z), -3*x/(x*y*z - 3*x - 2*z), (x*y - 2)/(x*y*z - 3*x - 2*z)]])	MutableDenseMatrix([[Mul(Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)), Add(Integer(-3), Mul(Symbol('y'), Symbol('z')))), Mul(Integer(-1), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))], [Mul(Integer(-2), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Symbol('x'), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Integer(-1), Symbol('x'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)))], [Mul(Integer(6), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Integer(-3), Symbol('x'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)), Add(Integer(-2), Mul(Symbol('x'), Symbol('y'))))]])	\left[\begin{matrix}\frac{y z - 3}{x y z - 3 x - 2 z} & - \frac{z}{x y z - 3 x - 2 z} & \frac{1}{x y z - 3 x - 2 z}\\- \frac{2 z}{x y z - 3 x - 2 z} & \frac{x z}{x y z - 3 x - 2 z} & - \frac{x}{x y z - 3 x - 2 z}\\\frac{6}{x y z - 3 x - 2 z} & - \frac{3 x}{x y z - 3 x - 2 z} & \frac{x y - 2}{x y z - 3 x - 2 z}\end{matrix}\right]
+inv	1/2|2|-1;3|1/3|0;0|2|4			Matrix([\n[-1/22, 15/44,  -1/88],\n[ 9/22, -3/44,   9/88],\n[-9/44,  3/88, 35/176]])	MutableDenseMatrix([[Rational(-1, 22), Rational(15, 44), Rational(-1, 88)], [Rational(9, 22), Rational(-3, 44), Rational(9, 88)], [Rational(-9, 44), Rational(3, 88), Rational(35, 176)]])	\left[\begin{matrix}- \frac{1}{22} & \frac{15}{44} & - \frac{1}{88}\\\frac{9}{22} & - \frac{3}{44} & \frac{9}{88}\\- \frac{9}{44} & \frac{3}{88} & \frac{35}{176}\end{matrix}\right]
+inv	x|1|2;0|y|3;0|0|z			Matrix([\n[1/x, -1/(x*y), (3 - 2*y)/(x*y*z)],\n[  0,      1/y,          -3/(y*z)],\n[  0,        0,               1/z]])	MutableDenseMatrix([[Pow(Symbol('x'), Integer(-1)), Mul(Integer(-1), Pow(Symbol('x'), Integer(-1)), Pow(Symbol('y'), Integer(-1))), Mul(Pow(Symbol('x'), Integer(-1)), Pow(Symbol('y'), Integer(-1)), Pow(Symbol('z'), Integer(-1)), Add(Integer(3), Mul(Integer(-2), Symbol('y'))))], [Integer(0), Pow(Symbol('y'), Integer(-1)), Mul(Integer(-3), Pow(Symbol('y'), Integer(-1)), Pow(Symbol('z'), Integer(-1)))], [Integer(0), Integer(0), Pow(Symbol('z'), Integer(-1))]])	\left[\begin{matrix}\frac{1}{x} & - \frac{1}{x y} & \frac{3 - 2 y}{x y z}\\0 & \frac{1}{y} & - \frac{3}{y z}\\0 & 0 & \frac{1}{z}\end{matrix}\right]
+inv	2|-1|0;-1|2|-1;0|0|2			Matrix([\n[2/3, 1/3, 1/6],\n[1/3, 2/3, 1/3],\n[  0,   0, 1/2]])	MutableDenseMatrix([[Rational(2, 3), Rational(1, 3), Rational(1, 6)], [Rational(1, 3), Rational(2, 3), Rational(1, 3)], [Integer(0), Integer(0), Rational(1, 2)]])	\left[\begin{matrix}\frac{2}{3} & \frac{1}{3} & \frac{1}{6}\\\frac{1}{3} & \frac{2}{3} & \frac{1}{3}\\0 & 0 & \frac{1}{2}\end{matrix}\right]
+inv	x|1;2|3			Matrix([\n[ 3/(3*x - 2), -1/(3*x - 2)],\n[-2/(3*x - 2),  x/(3*x - 2)]])	MutableDenseMatrix([[Mul(Integer(3), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Integer(-1), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))], [Mul(Integer(-2), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Symbol('x'), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))]])	\left[\begin{matrix}\frac{3}{3 x - 2} & - \frac{1}{3 x - 2}\\- \frac{2}{3 x - 2} & \frac{x}{3 x - 2}\end{matrix}\right]
+inverse_adj	1|2;3|4			Matrix([\n[ -2,    1],\n[3/2, -1/2]])	MutableDenseMatrix([[Integer(-2), Integer(1)], [Rational(3, 2), Rational(-1, 2)]])	\left[\begin{matrix}-2 & 1\\\frac{3}{2} & - \frac{1}{2}\end{matrix}\right]
+inverse_adj	x|1;2|3			Matrix([\n[ 3/(3*x - 2), -1/(3*x - 2)],\n[-2/(3*x - 2),  x/(3*x - 2)]])	MutableDenseMatrix([[Mul(Integer(3), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Integer(-1), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))], [Mul(Integer(-2), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Symbol('x'), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))]])	\left[\begin{matrix}\frac{3}{3 x - 2} & - \frac{1}{3 x - 2}\\- \frac{2}{3 x - 2} & \frac{x}{3 x - 2}\end{matrix}\right]
+inverse_adj	x|1|0;2|y|1;0|3|z			Matrix([\n[(y*z - 3)/(x*y*z - 3*x - 2*z),   -z/(x*y*z - 3*x - 2*z),         1/(x*y*z - 3*x - 2*z)],\n[     -2*z/(x*y*z - 3*x - 2*z),  x*z/(x*y*z - 3*x - 2*z),        -x/(x*y*z - 3*x - 2*z)],\n[        6/(x*y*z - 3*x - 2*z), -3*x/(x*y*z - 3*x - 2*z), (x*y - 2)/(x*y*z - 3*x - 2*z)]])	MutableDenseMatrix([[Mul(Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)), Add(Integer(-3), Mul(Symbol('y'), Symbol('z')))), Mul(Integer(-1), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))], [Mul(Integer(-2), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Symbol('x'), Symbol('z'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Integer(-1), Symbol('x'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)))], [Mul(Integer(6), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Integer(-3), Symbol('x'), Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1))), Mul(Pow(Add(Mul(Integer(-3), Symbol('x')), Mul(Integer(-2), Symbol('z')), Mul(Symbol('x'), Symbol('y'), Symbol('z'))), Integer(-1)), Add(Integer(-2), Mul(Symbol('x'), Symbol('y'))))]])	\left[\begin{matrix}\frac{y z - 3}{x y z - 3 x - 2 z} & - \frac{z}{x y z - 3 x - 2 z} & \frac{1}{x y z - 3 x - 2 z}\\- \frac{2 z}{x y z - 3 x - 2 z} & \frac{x z}{x y z - 3 x - 2 z} & - \frac{x}{x y z - 3 x - 2 z}\\\frac{6}{x y z - 3 x - 2 z} & - \frac{3 x}{x y z - 3 x - 2 z} & \frac{x y - 2}{x y z - 3 x - 2 z}\end{matrix}\right]
+inverse_adj	1/2|-3/2;5/3|0			Matrix([\n[   0, 3/5],\n[-2/3, 1/5]])	MutableDenseMatrix([[Integer(0), Rational(3, 5)], [Rational(-2, 3), Rational(1, 5)]])	\left[\begin{matrix}0 & \frac{3}{5}\\- \frac{2}{3} & \frac{1}{5}\end{matrix}\right]
+inverse_adj	1.00000000000000|2.00000000000000;3.00000000000000|4.00000000000000			Matrix([\n[-2.0,  1.0],\n[ 1.5, -0.5]])	MutableDenseMatrix([[Float('-2.0', precision=53), Float('1.0', precision=53)], [Float('1.5', precision=53), Float('-0.5', precision=53)]])	\left[\begin{matrix}-2.0 & 1.0\\1.5 & -0.5\end{matrix}\right]
+pow	1|2;3|4		-1	Matrix([\n[ -2,    1],\n[3/2, -1/2]])	MutableDenseMatrix([[Integer(-2), Integer(1)], [Rational(3, 2), Rational(-1, 2)]])	\left[\begin{matrix}-2 & 1\\\frac{3}{2} & - \frac{1}{2}\end{matrix}\right]
+pow	1|2;3|4		-2	Matrix([\n[ 11/2, -5/2],\n[-15/4,  7/4]])	MutableDenseMatrix([[Rational(11, 2), Rational(-5, 2)], [Rational(-15, 4), Rational(7, 4)]])	\left[\begin{matrix}\frac{11}{2} & - \frac{5}{2}\\- \frac{15}{4} & \frac{7}{4}\end{matrix}\right]
+pow	1|2;3|4		-3	Matrix([\n[-59/4,  27/4],\n[ 81/8, -37/8]])	MutableDenseMatrix([[Rational(-59, 4), Rational(27, 4)], [Rational(81, 8), Rational(-37, 8)]])	\left[\begin{matrix}- \frac{59}{4} & \frac{27}{4}\\\frac{81}{8} & - \frac{37}{8}\end{matrix}\right]
+pow	x|1;2|3		-1	Matrix([\n[ 3/(3*x - 2), -1/(3*x - 2)],\n[-2/(3*x - 2),  x/(3*x - 2)]])	MutableDenseMatrix([[Mul(Integer(3), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Integer(-1), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))], [Mul(Integer(-2), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Symbol('x'), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))]])	\left[\begin{matrix}\frac{3}{3 x - 2} & - \frac{1}{3 x - 2}\\- \frac{2}{3 x - 2} & \frac{x}{3 x - 2}\end{matrix}\right]
+pow	1/2|-3/2;5/3|0		-1	Matrix([\n[   0, 3/5],\n[-2/3, 1/5]])	MutableDenseMatrix([[Integer(0), Rational(3, 5)], [Rational(-2, 3), Rational(1, 5)]])	\left[\begin{matrix}0 & \frac{3}{5}\\- \frac{2}{3} & \frac{1}{5}\end{matrix}\right]
+pow	1|2|3;4|5|6;7|8|10		-1	Matrix([\n[-2/3, -4/3,  1],\n[-2/3, 11/3, -2],\n[   1,   -2,  1]])	MutableDenseMatrix([[Rational(-2, 3), Rational(-4, 3), Integer(1)], [Rational(-2, 3), Rational(11, 3), Integer(-2)], [Integer(1), Integer(-2), Integer(1)]])	\left[\begin{matrix}- \frac{2}{3} & - \frac{4}{3} & 1\\- \frac{2}{3} & \frac{11}{3} & -2\\1 & -2 & 1\end{matrix}\right]
+pow	1|2|3;4|5|6;7|8|10		-2	Matrix([\n[7/3,    -6,   3],\n[ -4,  55/3, -10],\n[5/3, -32/3,   6]])	MutableDenseMatrix([[Rational(7, 3), Integer(-6), Integer(3)], [Integer(-4), Rational(55, 3), Integer(-10)], [Rational(5, 3), Rational(-32, 3), Integer(6)]])	\left[\begin{matrix}\frac{7}{3} & -6 & 3\\-4 & \frac{55}{3} & -10\\\frac{5}{3} & - \frac{32}{3} & 6\end{matrix}\right]
+pow	x|1;2|3		-1	Matrix([\n[ 3/(3*x - 2), -1/(3*x - 2)],\n[-2/(3*x - 2),  x/(3*x - 2)]])	MutableDenseMatrix([[Mul(Integer(3), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Integer(-1), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))], [Mul(Integer(-2), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1))), Mul(Symbol('x'), Pow(Add(Integer(-2), Mul(Integer(3), Symbol('x'))), Integer(-1)))]])	\left[\begin{matrix}\frac{3}{3 x - 2} & - \frac{1}{3 x - 2}\\- \frac{2}{3 x - 2} & \frac{x}{3 x - 2}\end{matrix}\right]

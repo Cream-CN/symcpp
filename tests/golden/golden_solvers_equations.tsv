@@ -1,0 +1,73 @@
+# op	a	b	param	sstr	srepr	latex
+solve	2*x - 4	x		2	Integer(2)	2
+solve	x/2 - 1	x		2	Integer(2)	2
+solve	x/3 + 1/2	x		-3/2	Rational(-3, 2)	- \frac{3}{2}
+solve	(x - 2)*(x - 1)	x		1 @@ 2	Integer(1) @@ Integer(2)	1 @@ 2
+solve	(x - 3)*(x - 2)*(x - 1)	x		1 @@ 2 @@ 3	Integer(1) @@ Integer(2) @@ Integer(3)	1 @@ 2 @@ 3
+solve	a*x + b	x		-b/a	Mul(Integer(-1), Symbol('b'), Pow(Symbol('a'), Integer(-1)))	- \frac{b}{a}
+solve	a*x + 2*a	x		-2	Integer(-2)	-2
+solve	x/a - b	x		a*b	Mul(Symbol('a'), Symbol('b'))	a b
+solve	x + y	x		-y	Mul(Integer(-1), Symbol('y'))	- y
+solve	x - y	x		y	Symbol('y')	y
+solve	x/2 - 1	x		2	Integer(2)	2
+solve	1	x				
+solve	0	x				
+solve	0	x				
+solve	3*x	x		0	Integer(0)	0
+solve	x	x		0	Integer(0)	0
+solve	x**2 - 5*x + 6	x		2 @@ 3	Integer(2) @@ Integer(3)	2 @@ 3
+solve	x**2 - 5*x - 2	x		5/2 - sqrt(33)/2 @@ sqrt(33)/2 + 5/2	Add(Rational(5, 2), Mul(Rational(-1, 2), Pow(Integer(33), Rational(1, 2)))) @@ Add(Rational(5, 2), Mul(Rational(1, 2), Pow(Integer(33), Rational(1, 2))))	\frac{5}{2} - \frac{\sqrt{33}}{2} @@ \frac{\sqrt{33}}{2} + \frac{5}{2}
+solve	x**2 + 1	x		-I @@ I	Mul(Integer(-1), I) @@ I	- i @@ i
+solve	x**2 - 2	x		-sqrt(2) @@ sqrt(2)	Mul(Integer(-1), Pow(Integer(2), Rational(1, 2))) @@ Pow(Integer(2), Rational(1, 2))	- \sqrt{2} @@ \sqrt{2}
+solve	x**2 + 2*x + 1	x		-1	Integer(-1)	-1
+solve	x**2 - 4*x + 5	x		2 - I @@ 2 + I	Add(Integer(2), Mul(Integer(-1), I)) @@ Add(Integer(2), I)	2 - i @@ 2 + i
+solve	2*x**2 + 3*x - 2	x		-2 @@ 1/2	Integer(-2) @@ Rational(1, 2)	-2 @@ \frac{1}{2}
+solve	3*x**2 - 2*x - 1	x		-1/3 @@ 1	Rational(-1, 3) @@ Integer(1)	- \frac{1}{3} @@ 1
+solve	x**2	x		0	Integer(0)	0
+solve	x**2 - 2*x + 1	x		1	Integer(1)	1
+solve	(x - 1)**3	x		1	Integer(1)	1
+solve	x**3 - 6*x**2 + 11*x - 6	x		1 @@ 2 @@ 3	Integer(1) @@ Integer(2) @@ Integer(3)	1 @@ 2 @@ 3
+solve	x**3 - x	x		-1 @@ 0 @@ 1	Integer(-1) @@ Integer(0) @@ Integer(1)	-1 @@ 0 @@ 1
+solve	x**3 + 1	x		-1 @@ 1/2 - sqrt(3)*I/2 @@ 1/2 + sqrt(3)*I/2	Integer(-1) @@ Add(Rational(1, 2), Mul(Rational(-1, 2), I, Pow(Integer(3), Rational(1, 2)))) @@ Add(Rational(1, 2), Mul(Rational(1, 2), I, Pow(Integer(3), Rational(1, 2))))	-1 @@ \frac{1}{2} - \frac{\sqrt{3} i}{2} @@ \frac{1}{2} + \frac{\sqrt{3} i}{2}
+solve	x**3 - 1	x		1 @@ -1/2 - sqrt(3)*I/2 @@ -1/2 + sqrt(3)*I/2	Integer(1) @@ Add(Rational(-1, 2), Mul(Rational(-1, 2), I, Pow(Integer(3), Rational(1, 2)))) @@ Add(Rational(-1, 2), Mul(Rational(1, 2), I, Pow(Integer(3), Rational(1, 2))))	1 @@ - \frac{1}{2} - \frac{\sqrt{3} i}{2} @@ - \frac{1}{2} + \frac{\sqrt{3} i}{2}
+solve	x**3 + 3*x**2 + 3*x + 1	x		-1	Integer(-1)	-1
+solve	x**3 - 3*x**2 + 4	x		-1 @@ 2	Integer(-1) @@ Integer(2)	-1 @@ 2
+solve	x**4 - 1	x		-1 @@ 1 @@ -I @@ I	Integer(-1) @@ Integer(1) @@ Mul(Integer(-1), I) @@ I	-1 @@ 1 @@ - i @@ i
+solve	x**4 - 5*x**2 + 4	x		-2 @@ -1 @@ 1 @@ 2	Integer(-2) @@ Integer(-1) @@ Integer(1) @@ Integer(2)	-2 @@ -1 @@ 1 @@ 2
+solve	(x - 2)*(x - 1)*(x + 1)	x		-1 @@ 1 @@ 2	Integer(-1) @@ Integer(1) @@ Integer(2)	-1 @@ 1 @@ 2
+solve	x**4 - 2*x**3 - x**2 + 2*x	x		-1 @@ 0 @@ 1 @@ 2	Integer(-1) @@ Integer(0) @@ Integer(1) @@ Integer(2)	-1 @@ 0 @@ 1 @@ 2
+solve	x**2/2 - 1/2	x		-1 @@ 1	Integer(-1) @@ Integer(1)	-1 @@ 1
+solve	x**2/4 - 1	x		-2 @@ 2	Integer(-2) @@ Integer(2)	-2 @@ 2
+solve	(x - 1)/(x - 2)	x		1	Integer(1)	1
+solve	1/x - 2	x		1/2	Rational(1, 2)	\frac{1}{2}
+solve	(x**2 - 1)/(x - 1)	x		-1	Integer(-1)	-1
+solve	1/x	x				
+solve	3 + 2/x	x		-2/3	Rational(-2, 3)	- \frac{2}{3}
+solve	x/(x + 1) - 2	x		-2	Integer(-2)	-2
+solve	(x**2 - 4)/(x - 2)	x		-2	Integer(-2)	-2
+solve	x**2/(x - 1)	x		0	Integer(0)	0
+solve	(x + 1)/(x - 1) - 2	x		3	Integer(3)	3
+solve	1	x				
+solve	(x**2 + 1)/(x**2 - 1)	x		-I @@ I	Mul(Integer(-1), I) @@ I	- i @@ i
+solve	sqrt(x) - 2	x		4	Integer(4)	4
+solve	sqrt(x) - 3	x		9	Integer(9)	9
+solve	sqrt(x) + 1	x				
+solve	sqrt(x) + 3	x				
+solve	sqrt(2*x + 1) - 3	x		4	Integer(4)	4
+solve	sqrt(x + 1) - 2	x		3	Integer(3)	3
+solve	sqrt(x + 1) + 2	x				
+solve	exp(x) - 2	x		log(2)	log(Integer(2))	\log{\left(2 \right)}
+solve	exp(x) - 1	x		0	Integer(0)	0
+solve	2*exp(x) - 4	x		log(2)	log(Integer(2))	\log{\left(2 \right)}
+solve	log(x) - 1	x		E	E	e
+solve	log(x)	x		1	Integer(1)	1
+solve	log(2*x) - 1	x		E/2	Mul(Rational(1, 2), E)	\frac{e}{2}
+solve	log(x + 1) - 1	x		E - 1	Add(Integer(-1), E)	e - 1
+solve	log(3*x)	x		1/3	Rational(1, 3)	\frac{1}{3}
+solve	log(x) - 2	x		exp(2)	exp(Integer(2))	e^{2}
+solve_inferred	2*x - 4			2	Integer(2)	2
+solve_inferred	x**2 - 5*x + 6			2 @@ 3	Integer(2) @@ Integer(3)	2 @@ 3
+solve_inferred	(x**2 - 1)/(x - 1)			-1	Integer(-1)	-1
+solve_inferred	sqrt(x) - 2			4	Integer(4)	4
+solve_inferred	exp(x) - 2			log(2)	log(Integer(2))	\log{\left(2 \right)}
+solve_inferred	log(2*x) - 1			E/2	Mul(Rational(1, 2), E)	\frac{e}{2}

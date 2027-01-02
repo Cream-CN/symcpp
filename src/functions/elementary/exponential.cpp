@@ -14,6 +14,7 @@
 #include "symcpp/core/power.hpp"
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
+#include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
 
 namespace symcpp {
@@ -285,6 +286,11 @@ ExprPtr exp::make(const ExprPtr& arg) {
     if (!arg) {
         throw BaseCoreError("exp: null argument");
     }
+    // exp(zoo) == nan upstream; this slice models NaN results via BaseCoreError
+    // (same convention as Add/Mul NaN cases) rather than returning exp(zoo).
+    if (arg->is_ComplexInfinity()) {
+        throw BaseCoreError("exp(zoo): NaN result is not supported in this slice");
+    }
     if (arg->is_Number()) {
         if (arg->is_Rational() && detail::rat_data(arg).p == 0) return one();
         if (arg->is_Integer() && detail::rat_data(arg).p == 1) return exp1();
@@ -354,11 +360,15 @@ ExprPtr log::make(const ExprPtr& arg) {
     if (!arg) {
         throw BaseCoreError("log: null argument");
     }
+    // SymPy log(0) == log(Float(0)) == log(zoo) == zoo (log(-zoo) == zoo too,
+    // and -zoo normalizes to zoo in this slice).
+    if (arg->is_ComplexInfinity()) {
+        return zoo();
+    }
     const detail::FactIds& ids = detail::fact_ids();
     if (arg->is_Number()) {
         if (arg->is_Rational() && detail::rat_data(arg).p == 0) {
-            throw BaseCoreError(
-                "log(0): ComplexInfinity (zoo) is not implemented in this slice");
+            return zoo();
         }
         if (arg->is_Integer() && detail::rat_data(arg).p == 1) {
             return zero();
@@ -387,9 +397,9 @@ ExprPtr log::make(const ExprPtr& arg) {
             return one();
         }
     }
-    if (detail::ask_fact(*arg, ids.zero) == Tri_True) {
-        throw BaseCoreError(
-            "log(0): ComplexInfinity (zoo) is not implemented in this slice");
+    if (detail::ask_fact(*arg, ids.zero) == Tri_True ||
+        (arg->is_Float() && detail::numval_sign_expr(arg) == 0)) {
+        return zoo();
     }
     if (!arg->is_Add()) {
         ExprPtr coeff = as_coefficient_i(arg);

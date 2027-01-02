@@ -2,6 +2,8 @@
 #include "symcpp/core/numbers.hpp"
 
 #include <sstream>
+#include <functional>
+#include <cctype>
 
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/singleton.hpp"
@@ -60,14 +62,26 @@ cpp_int pow_int(cpp_int base, cpp_int exp) {
     if (exp < 0) {
         throw BaseCoreError("pow_int: negative exponent");
     }
+    if (exp == 0 || base == 1) return cpp_int(1);
+    if (base == 0) return cpp_int(0);
+    if (base == -1) return (exp & 1) != 0 ? cpp_int(-1) : cpp_int(1);
+    // Bound the result bit size before any squaring so hostile exponents
+    // (e.g. 2**(10**20) via rational power extraction) cannot request
+    // terabytes of limbs.  Normal symbolic powers stay far below this cap.
+    const cpp_int base_bits =
+        static_cast<cpp_int>(boost::multiprecision::msb(abs_int(base))) + 1;
+    const cpp_int estimated_bits = base_bits * exp;
+    if (estimated_bits > cpp_int(20000000)) {
+        throw BaseCoreError("pow_int: power result exceeds slice size limit");
+    }
     cpp_int result = 1;
     while (exp > 0) {
         if ((exp & 1) != 0) {
-            result *= base;
+            result = result * base;
         }
         exp >>= 1;
         if (exp > 0) {
-            base *= base;
+            base = base * base;
         }
     }
     return result;
@@ -80,27 +94,51 @@ bool exact_nth_root(const cpp_int& v, unsigned long n, cpp_int& root) {
         return true;
     }
     if (n == 0) return false;
-    if (n == 1) {
+    if (n == 1 || v == 1) {
         root = v;
         return true;
     }
-    unsigned long top_bit = boost::multiprecision::msb(v);
-    cpp_int lo = 1;
-    cpp_int hi = cpp_int(1) << static_cast<unsigned long>(top_bit / n + 2);
-    while (lo <= hi) {
-        cpp_int mid = (lo + hi) >> 1;
-        cpp_int c = pow_int(mid, cpp_int(n));
-        if (c == v) {
-            root = mid;
-            return true;
-        }
-        if (c < v) {
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
+    // Mirrors SymPy iroot (sympy/external/ntheory.py): for an integer root x>=2,
+    // x**n >= 2**n; if n >= bit_length(v) then 2**n >= 2**bit_length(v) > v,
+    // so no integer root can exist.  This rejects huge denominators in O(1)
+    // without computing 2**n or narrowing a big integer.
+    const unsigned long top_bit = boost::multiprecision::msb(v);
+    const unsigned long bitlen = top_bit + 1;
+    if (n >= bitlen) {
+        root = 1;
+        return false;
     }
-    return false;
+    // Initial strict upper bound g0 = 2**(msb(v)/n + 1): (g0)**n > 2**msb(v) >= v?
+    // More strongly 2**(n*(msb(v)/n + 1)) > 2**msb(v) is only >= v's bit; since
+    // k = msb(v)/n + 1 > msb(v)/n, we have k*n > msb(v) hence g0**n >= 2**(msb+1) > v.
+    // Newton iteration from an upper bound decreases monotonically, and every
+    // intermediate x stays <= g0 so x**(n-1) has < bitlen(v) + n bits.
+    cpp_int x = cpp_int(1) << (top_bit / n + 1);
+    for (int iter = 0; iter < 200; ++iter) {
+        cpp_int t = pow_int(x, cpp_int(n - 1));
+        cpp_int next = ((cpp_int(n) - 1) * x + v / t) / cpp_int(n);
+        cpp_int diff = next - x;
+        if (diff < 0) diff = -diff;
+        x = next;
+        if (diff < 2) break;
+    }
+    // Compensate to floor(v**(1/n)), mirroring iroot's correction loops.
+    cpp_int t = pow_int(x, cpp_int(n));
+    int guard = 0;
+    while (t < v && guard < 16) {
+        ++x;
+        t = pow_int(x, cpp_int(n));
+        ++guard;
+    }
+    guard = 0;
+    while (t > v && guard < 16) {
+        if (x == 1) break;
+        --x;
+        t = pow_int(x, cpp_int(n));
+        ++guard;
+    }
+    root = x;
+    return t == v;
 }
 
 namespace {
@@ -153,6 +191,27 @@ ExprPtr make_rat(const cpp_int& p, const cpp_int& q) {
 }
 
 ExprPtr make_int_str(const std::string& value) {
+    // Mirror Python 3.11+ default int_max_str_digits (4300) on plain decimal
+    // strings (upstream Integer(str) / sympify(str) fail above 4300 digits).
+    std::size_t pos = 0;
+    while (pos < value.size() && std::isspace(static_cast<unsigned char>(value[pos]))) ++pos;
+    if (pos < value.size() && (value[pos] == '+' || value[pos] == '-')) ++pos;
+    bool all_dec = (pos < value.size());
+    std::size_t dec_digits = 0;
+    for (std::size_t i = pos; i < value.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(value[i]);
+        if (c >= '0' && c <= '9') {
+            ++dec_digits;
+        } else if (c == '_') {
+            continue;
+        } else {
+            all_dec = false;
+            break;
+        }
+    }
+    if (all_dec && dec_digits > 4300u) {
+        throw BaseCoreError("Integer: decimal string exceeds 4300-digit conversion limit");
+    }
     try {
         cpp_int v(value);
         return make_int(v);
@@ -189,16 +248,14 @@ std::string Rational::p_str() const { return data_->p.convert_to<std::string>();
 std::string Rational::q_str() const { return data_->q.convert_to<std::string>(); }
 
 std::size_t Rational::hash() const {
+    // Hash canonical binary limbs directly; equals() compares cpp_int values.
+    // Decimal string conversion on every hash lookup was O(dps^2) plus heap
+    // allocation per hash probe.  Skip leading zero limbs so any internal
+    // representation of the same integer hashes identically.
     std::size_t seed = static_cast<std::size_t>(kind());
-    const std::string ps = p_str();
-    const std::string qs = q_str();
-    for (std::size_t i = 0; i < ps.size(); ++i) {
-        seed = hash_combine(seed, static_cast<unsigned char>(ps[i]));
-    }
-    seed = hash_combine(seed, 0x2f);
-    for (std::size_t i = 0; i < qs.size(); ++i) {
-        seed = hash_combine(seed, static_cast<unsigned char>(qs[i]));
-    }
+    seed = hash_combine(seed, std::hash<detail::cpp_int>()(data_->p));
+    seed = hash_combine(seed, static_cast<std::size_t>(0x5a5a));
+    seed = hash_combine(seed, std::hash<detail::cpp_int>()(data_->q));
     return seed;
 }
 

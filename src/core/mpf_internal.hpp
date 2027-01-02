@@ -20,6 +20,11 @@
 namespace symcpp {
 namespace detail {
 
+// Working binary-precision budget for transcendental mpf routines (2,000,000
+// bits ~ 602,059 decimal digits; well above evalf's 100,000 dps ceiling).
+constexpr long long kMaxMpfWorkPrec = 2000000;
+void check_mpf_work_prec(long long prec);
+
 // mpmath.libmp.libmpf.ComplexResult
 class ComplexResult : public std::runtime_error {
 public:
@@ -97,6 +102,15 @@ Mpf from_str(const std::string& text, long long prec, Round rnd);
 Mpf mpf_norm(const Mpf& x, long long prec);
 cpp_int to_int(const Mpf& s, Round rnd = kRoundFast);
 cpp_int to_fixed(const Mpf& s, long long prec);
+
+// Checked binary-exponent arithmetic shared by mpf.cpp and mpfc.cpp; throws
+// BaseCoreError("mpf: exponent overflow") on out-of-range results.  margin
+// keeps headroom for downstream normalize_impl adjustments.
+long long checked_add_exp(long long a, long long b);
+long long checked_sub_exp(long long a, long long b);
+long long checked_mul_exp(long long a, long long b);
+long long checked_mul_exp_cpp(long long a, const cpp_int& b);
+long long checked_cpp_to_ll(const cpp_int& v, long long margin = 1000000);
 
 int mpf_sign(const Mpf& s);
 Mpf mpf_pos(const Mpf& s, long long prec = 0, Round rnd = kRoundFast);

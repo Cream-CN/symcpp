@@ -11,8 +11,7 @@
 // rad_rationalize(num, den).  Third slice: fraction_expand, numer_expand and
 // denom_expand (plus their expand_* aliases), thin wrappers around the core
 // expand() hints.  Fourth slice: collect_const(expr, *vars, Numbers=True).
-// radsimp() itself depends on simplification passes not ported yet and is
-// intentionally not declared here.
+// Fifth slice: radsimp(expr, symbolic=True, max_terms=4) main routine.
 #ifndef SYMCPP_SIMPLIFY_RADSIMP_HPP
 #define SYMCPP_SIMPLIFY_RADSIMP_HPP
 
@@ -137,6 +136,11 @@ struct SplitSurdsResult {
 };
 
 SplitSurdsResult split_surds(const ExprPtr& expr);
+
+// radsimp(expr, symbolic=True, max_terms=4): rationalize square-root
+// denominators.  `symbolic=False` skips denominators containing free
+// symbols; more than max_terms radical terms leave the expression unchanged.
+ExprPtr radsimp(const ExprPtr& expr, bool symbolic = true, int max_terms = 4);
 
 // rad_rationalize(num, den): remove square roots from den, where den is a sum
 // of terms whose squares are positive rationals.  Non-Add denominators are

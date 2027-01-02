@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -147,15 +148,12 @@ bool parse_decimal(const std::string& normalized, DecParts& out) {
             ex = ex.substr(1);
         }
         ex = remove_underscores(ex);
-        if (ex.empty()) return false;
+        std::size_t ex_nz = 0;
+        while (ex_nz < ex.size() && ex[ex_nz] == '0') ++ex_nz;
+        ex = ex.substr(ex_nz);
+        if (ex.empty()) ex = "0";
         // keep the exponent inside long long; overflow falls back to from_str
-        if (ex.size() > 18) {
-            bool all_zero = true;
-            for (std::size_t k = 0; k < ex.size(); ++k) {
-                if (ex[k] != '0') all_zero = false;
-            }
-            if (!all_zero) return false;
-        }
+        if (ex.size() > 18) return false;
         long long ev = 0;
         for (std::size_t k = 0; k < ex.size(); ++k) {
             ev = ev * 10 + (ex[k] - '0');
@@ -185,27 +183,72 @@ bool parse_decimal(const std::string& normalized, DecParts& out) {
     return true;
 }
 
+// Divide-and-conquer base-10 parser: O(M(N) log N) instead of Boost's
+// left-to-right O(N^2) per-digit multiply loop on multi-hundred-thousand-digit
+// strings.
+cpp_int parse_dec_digits_dc(const std::string& digits, std::size_t lo, std::size_t hi) {
+    const std::size_t len = hi - lo;
+    if (len <= 15) {
+        cpp_int out = 0;
+        for (std::size_t i = lo; i < hi; ++i) {
+            out = out * 10 + (digits[i] - '0');
+        }
+        return out;
+    }
+    const std::size_t mid = lo + len / 2;
+    cpp_int left = parse_dec_digits_dc(digits, lo, mid);
+    cpp_int right = parse_dec_digits_dc(digits, mid, hi);
+    return left * detail::pow_int(cpp_int(10), cpp_int(hi - mid)) + right;
+}
+
 long long num_digits_int(const cpp_int& v) {
-    // sympy.core.intfunc.num_digits
+    // sympy.core.intfunc.num_digits: 1 + floor(log10(|v|)).
+    // Estimate from binary bit length and correct with exact power-of-10
+    // comparisons; avoids converting million-digit integers to decimal strings
+    // via O(dps^2) cpp_int decimal formatting just to count digits.
     cpp_int n = v < 0 ? -v : v;
     if (n == 0) return 1;
-    return static_cast<long long>(n.convert_to<std::string>().size());
+    const long long bl = static_cast<long long>(boost::multiprecision::msb(n)) + 1;
+    const long double log10_2 = 0.301029995663981195213738893507628654114L;
+    long long est = static_cast<long long>(static_cast<long double>(bl) * log10_2);
+    if (est < 1) est = 1;
+    // Keep pow_int(10, est) comfortably below its 20M-bit slice budget even at
+    // the maximum 1,000,000-digit mantissa + 1,000,000 exponent.
+    if (est > 3500000LL) est = 3500000LL;
+    cpp_int p10 = detail::pow_int(cpp_int(10), cpp_int(est));
+    while (n < p10 && est > 0) {
+        p10 /= 10;
+        --est;
+    }
+    while (est < 3500000LL && n >= p10 * 10) {
+        p10 *= 10;
+        ++est;
+    }
+    return est + 1;
 }
 
 // sympy.core.numbers._decimal_to_Rational_prec: returns the exact rational
 // value and writes len(digits) into prec_out.
 ExprPtr decimal_to_rational(const DecParts& p, long long& prec_out) {
     prec_out = static_cast<long long>(p.digits.size());
-    cpp_int d(p.digits);
-    if (p.sign) d = -d;
-    if (p.exp10 >= 0) {
-        if (p.exp10 > 1000000000LL) {
-            throw BaseCoreError("Float: decimal exponent too large");
-        }
-        return detail::make_int(d * detail::pow_int(cpp_int(10), cpp_int(p.exp10)));
+    if (p.digits.size() > 1000000u) {
+        throw BaseCoreError("Float: decimal digit count exceeds slice limit");
     }
-    if (-p.exp10 > 1000000000LL) {
+    cpp_int d = parse_dec_digits_dc(p.digits, 0, p.digits.size());
+    if (p.sign) d = -d;
+    // Exact integer/rational materialization of 10**exp10 allocates roughly
+    // 3.32*exp10 bits.  The previous 1e9 cap allowed a 12-byte string like
+    // "1e500000000" to request a 1.66-billion-bit integer (~200 MB plus heavy
+    // squaring time -> OOM).  Cap exact powers at 1,000,000 decimal digits
+    // (~3.32M bits, <1 MB) and compare BEFORE negating so LLONG_MIN never
+    // overflows unary minus.  Larger decimal exponents in binary-float
+    // precision are still supported via float_from_string's from_str path
+    // (which computes 10**exp to `prec` bits without exact materialization).
+    if (p.exp10 > 1000000LL || p.exp10 < -1000000LL) {
         throw BaseCoreError("Float: decimal exponent too large");
+    }
+    if (p.exp10 >= 0) {
+        return detail::make_int(d * detail::pow_int(cpp_int(10), cpp_int(p.exp10)));
     }
     cpp_int q = detail::pow_int(cpp_int(10), cpp_int(-p.exp10));
     return detail::make_rat(d, q);
@@ -269,8 +312,14 @@ ExprPtr float_from_string(const std::string& raw, bool has_dps, long long dps,
         }
         prec = detail::dps_to_prec(15);
     } else if (has_prec) {
+        if (precision < 1 || precision > 10000000) {
+            throw BaseCoreError("Float: binary precision out of slice range");
+        }
         prec = precision;
     } else {
+        if (dps < 1 || dps > 1000000) {
+            throw BaseCoreError("Float: dps out of slice range");
+        }
         prec = detail::dps_to_prec(dps);
     }
     const Mpf mpf = detail::from_str(num, prec, detail::RoundNearest);
@@ -294,8 +343,14 @@ ExprPtr float_from_double(double num, bool has_dps, long long dps, bool has_prec
     if (!has_dps && !has_prec) {
         prec = detail::dps_to_prec(15);
     } else if (has_prec) {
+        if (precision < 1 || precision > 10000000) {
+            throw BaseCoreError("Float: binary precision out of slice range");
+        }
         prec = precision;
     } else {
+        if (dps < 1 || dps > 1000000) {
+            throw BaseCoreError("Float: dps out of slice range");
+        }
         prec = detail::dps_to_prec(dps);
     }
     const Mpf mpf = detail::from_double(num, prec, detail::RoundNearest);
@@ -312,8 +367,14 @@ ExprPtr float_from_expr(const ExprPtr& num, bool has_dps, long long dps, bool ha
     }
     long long prec;
     if (has_prec) {
+        if (precision < 1 || precision > 10000000) {
+            throw BaseCoreError("Float: binary precision out of slice range");
+        }
         prec = precision;
     } else if (has_dps) {
+        if (dps < 1 || dps > 1000000) {
+            throw BaseCoreError("Float: dps out of slice range");
+        }
         prec = detail::dps_to_prec(dps);
     } else {
         prec = detail::dps_to_prec(15);
@@ -384,10 +445,7 @@ long long Float::prec() const { return data_->prec; }
 std::size_t Float::hash() const {
     std::size_t seed = static_cast<std::size_t>(NodeKind_Float);
     seed = hash_combine(seed, static_cast<std::size_t>(data_->mpf.sign));
-    const std::string man = data_->mpf.man.convert_to<std::string>();
-    for (std::size_t i = 0; i < man.size(); ++i) {
-        seed = hash_combine(seed, static_cast<unsigned char>(man[i]));
-    }
+    seed = hash_combine(seed, std::hash<cpp_int>()(data_->mpf.man));
     seed = hash_combine(seed, static_cast<std::size_t>(data_->mpf.exp));
     seed = hash_combine(seed, static_cast<std::size_t>(data_->mpf.bc));
     seed = hash_combine(seed, static_cast<std::size_t>(data_->prec));

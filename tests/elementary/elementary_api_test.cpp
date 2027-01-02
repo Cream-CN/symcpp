@@ -129,13 +129,22 @@ int main() {
     check_str(log::make(add(std::vector<ExprPtr>{half, mul(std::vector<ExprPtr>{half, I})})),
               "log(sqrt(2)/2) + I*pi/4", "log(1/2+I/2)");
 
-    bool threw = false;
+    check(eq(log::make(zero()), zoo()), "log(0) returns zoo");
+    check(eq(log::make(Float::make(0)), zoo()), "log(Float(0)) returns zoo");
+    check(eq(log::make(zoo()), zoo()), "log(zoo) returns zoo");
+    check(eq(pow(Float::make(0), Integer::make(-2)), zoo()),
+          "Pow(Float(0), -2) returns zoo");
+    check(eq(pow(Float::make(0), Float::make(-2)), zoo()),
+          "Pow(Float(0), Float(-2)) returns zoo");
+    check(eq(pow(Float::make(0), Integer::make(2)), Float::make(0)),
+          "Pow(Float(0), 2) returns Float(0)");
+    bool exp_zoo_threw = false;
     try {
-        log::make(zero());
+        exp::make(zoo());
     } catch (const BaseCoreError&) {
-        threw = true;
+        exp_zoo_threw = true;
     }
-    check(threw, "log(0) throws BaseCoreError");
+    check(exp_zoo_threw, "exp(zoo) raises BaseCoreError for NaN slice boundary");
 
     // Pow integration.
     check_str(pow(E, x), "exp(x)", "E**x");
