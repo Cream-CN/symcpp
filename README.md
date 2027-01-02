@@ -1,10 +1,17 @@
 # SymC++
 
-SymC++ 是用 C++14 重新实现 [SymPy](https://github.com/sympy/sympy) 的非官方分叉，目标是在不嵌入 Python 解释器的前提下，提供与冻结版 SymPy 一致的符号计算能力。
+SymC++ 是用 C++14 重新实现 [SymPy](https://github.com/sympy/sympy) 的非官方分叉，目标是在不嵌入 Python 解释器的前提下，持续跟进并实现与上游 SymPy 一致的符号计算能力。
 
-实现方式是逐模块对照 SymPy 源码改写：保留原有的类名、函数名、规范化规则和打印规则，用同一批黄金用例在 SymPy 与 C++ 两侧逐字符比对。上游参考版本冻结在 `sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`。
+实现方式是逐模块对照 SymPy 源码改写：保留原有的类名、函数名、规范化规则和打印规则，用同一批黄金用例在 SymPy 与 C++ 两侧逐字符比对。当前已对齐的上游基准为 `sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`（2026-12-26）。
 
 > 项目目前尚未发布正式版本。每个指向 `master` 分支的 PR 会自动构建、运行全量测试，并发布名为 **Build** 的滚动预发布包。
+
+## 上游同步
+
+- **已对齐基准**：`sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`（`Merge pull request #31901 from smichr/frac1`）。
+- **持续跟进**：以 `sympy/sympy` 的 `master` 分支为上游，后续更改按模块评估影响并移植到 C++ 实现；每批同步同时更新对应黄金用例、API 测试与 [`docs/symcpp-mapping.md`](docs/symcpp-mapping.md)。
+- **最近检查**：2027-01-02，上游 `master` HEAD 为 `59a0426eac5f03860db0bdd5ca8f6cfc265a1269`；自 `0e98924` 起的更改正在进行影响评估与移植。
+- **上游差异**：参见 [`0e98924...master` 对比](https://github.com/sympy/sympy/compare/0e98924aa6e5aee612cbe94dcce0f2af10583a86...master)。
 
 ## 当前状态
 
@@ -15,7 +22,7 @@ SymC++ 是用 C++14 重新实现 [SymPy](https://github.com/sympy/sympy) 的非�
 
 ### 性能
 
-24 项微基准在 Linux Release（`-O3 -DNDEBUG`、Boost 1.74、无 GMP）下与冻结版 SymPy 同机运行，24 项输出逐字符一致（`matrix_inv4` 仅保留既有列宽空白差异），几何平均结果：
+24 项微基准在 Linux Release（`-O3 -DNDEBUG`、Boost 1.74、无 GMP）下与基准版 SymPy 同机运行，24 项输出逐字符一致（`matrix_inv4` 仅保留既有列宽空白差异），几何平均结果：
 
 - 原 C++（加入缓存框架前）比 SymPy fresh 快 **23.2×**，24/24 项更快；
 - 启用缓存后的热循环比原 C++ 快 **19.38×**，24/24 项更快；
@@ -123,7 +130,7 @@ int main(void) {
 | `tests/` | 黄金用例、API 测试、边界与 C ABI 冒烟测试 |
 | `bindings/` | Python、Rust、Go、Fortran、Haskell、D、C#、F#、VB.NET、Java 语言绑定 |
 | `docs/symcpp-mapping.md` | SymPy → C++ 模块对应表、边界说明与基准数据 |
-| `sympy/` | 冻结上游 SymPy 参考源码（用于生成与核对基准） |
+| `sympy/` | 当前同步基准的上游 SymPy 参考源码（用于生成与核对基准，随同步更新） |
 | `tools/` | 辅助生成脚本 |
 | `.github/workflows/symcpp-build.yml` | master PR 构建、测试与 `Build` 预发布工作流 |
 
