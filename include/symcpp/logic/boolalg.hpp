@@ -48,7 +48,7 @@ public:
 
     NodeKind kind() const override { return NodeKind_BooleanTrue; }
     const char* type_name() const override { return "BooleanTrue"; }
-    std::size_t hash() const override { return 1; }
+    std::size_t compute_hash() const override { return 1; }
     bool equals(const Basic& other) const override {
         return other.kind() == NodeKind_BooleanTrue;
     }
@@ -64,7 +64,7 @@ public:
 
     NodeKind kind() const override { return NodeKind_BooleanFalse; }
     const char* type_name() const override { return "BooleanFalse"; }
-    std::size_t hash() const override { return 0; }
+    std::size_t compute_hash() const override { return 0; }
     bool equals(const Basic& other) const override {
         return other.kind() == NodeKind_BooleanFalse;
     }

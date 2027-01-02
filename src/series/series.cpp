@@ -20,6 +20,7 @@
 #include "symcpp/simplify/simplify.hpp"
 #include "core/mpf_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 namespace {
@@ -501,11 +502,56 @@ Series operator-(const Series& a) { return a.neg(); }
 Series operator*(const Series& a, const Series& b) { return a.mul(b); }
 Series operator/(const Series& a, const Series& b) { return a.div(b); }
 
+namespace {
+
+struct SeriesKey {
+    ExprPtr expr;
+    ExprPtr symbol;
+    int n;
+};
+
+struct SeriesKeyHash {
+    std::size_t operator()(const SeriesKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, std::hash<const void*>()(key.symbol.get()));
+        return hash_combine(seed, static_cast<std::size_t>(key.n));
+    }
+};
+
+struct SeriesKeyEq {
+    bool operator()(const SeriesKey& a, const SeriesKey& b) const {
+        return a.expr.get() == b.expr.get() &&
+               a.symbol.get() == b.symbol.get() && a.n == b.n;
+    }
+};
+
+struct SeriesValueEqual {
+    bool operator()(const Series& a, const Series& b) const {
+        return a.order() == b.order() && eq(a.symbol(), b.symbol()) &&
+               eq(a.removeO(), b.removeO());
+    }
+};
+
+typedef detail::MemoCache<SeriesKey, Series, SeriesKeyHash, SeriesKeyEq> SeriesCache;
+
+SeriesCache& series_cache() {
+    static SeriesCache* cache = new SeriesCache("series");
+    return *cache;
+}
+
+}  // namespace
+
 Series series(const ExprPtr& expr, const ExprPtr& symbol, int n) {
     if (n <= 0) throw SeriesError("series: order must be positive");
-    name_of(symbol);
-    Coeffs c = series_coeffs(expr, symbol, n);
-    return Series(build_poly(c, symbol), symbol, n);
+    SeriesKey key{expr, symbol, n};
+    return detail::cached_call_with_equal(
+        series_cache(), key,
+        [&expr, &symbol, n]() {
+            name_of(symbol);
+            Coeffs c = series_coeffs(expr, symbol, n);
+            return Series(build_poly(c, symbol), symbol, n);
+        },
+        SeriesValueEqual());
 }
 
 Series series_around(const ExprPtr& expr, const ExprPtr& symbol,

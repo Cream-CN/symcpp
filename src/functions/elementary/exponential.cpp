@@ -16,6 +16,7 @@
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -280,78 +281,94 @@ ExprPtr exp_mul_log(const ExprPtr& arg) {
 
 }  // namespace
 
+namespace {
+
+detail::ExprCache& exp_cache() {
+    static detail::ExprCache* cache = new detail::ExprCache("exp");
+    return *cache;
+}
+
+detail::ExprCache& log_cache() {
+    static detail::ExprCache* cache = new detail::ExprCache("log");
+    return *cache;
+}
+
+}  // namespace
+
 exp::exp(const ExprPtr& arg) : Expr(std::vector<ExprPtr>{arg}) {}
 
 ExprPtr exp::make(const ExprPtr& arg) {
     if (!arg) {
         throw BaseCoreError("exp: null argument");
     }
-    // exp(zoo) == nan upstream; this slice models NaN results via BaseCoreError
-    // (same convention as Add/Mul NaN cases) rather than returning exp(zoo).
-    if (arg->is_ComplexInfinity()) {
-        throw BaseCoreError("exp(zoo): NaN result is not supported in this slice");
-    }
-    if (arg->is_Number()) {
-        if (arg->is_Rational() && detail::rat_data(arg).p == 0) return one();
-        if (arg->is_Integer() && detail::rat_data(arg).p == 1) return exp1();
-    }
-    if (arg->is_Log()) {
-        return static_cast<const log&>(*arg).arg();
-    }
-    if (arg->is_Mul()) {
-        ExprPtr r = exp_pi_i_coeff(arg);
-        if (r) return r;
-        ExprPtr l = exp_mul_log(arg);
-        if (l) return l;
-    }
-    if (arg->is_Add()) {
-        std::vector<ExprPtr> out;
-        std::vector<ExprPtr> add_terms;
-        bool argchanged = false;
-        const std::vector<ExprPtr>& args = arg->args();
-        for (std::size_t i = 0; i < args.size(); ++i) {
-            const ExprPtr& a = args[i];
-            if (a->is_Integer() && detail::rat_data(a).p == 1 && detail::rat_data(a).q == 1) {
-                add_terms.push_back(a);
-                continue;
-            }
-            ExprPtr newa = exp::make(a);
-            if (newa && newa->is_Exp()) {
-                const ExprPtr& newarg = static_cast<const exp&>(*newa).arg();
-                if (!eq(newarg, a)) {
-                    add_terms.push_back(newarg);
-                    argchanged = true;
-                } else {
-                    add_terms.push_back(a);
-                }
-            } else {
-                out.push_back(newa);
-            }
+    return detail::cached_expr(exp_cache(), arg, [&arg]() -> ExprPtr {
+        // exp(zoo) == nan upstream; this slice models NaN results via BaseCoreError
+        // (same convention as Add/Mul NaN cases) rather than returning exp(zoo).
+        if (arg->is_ComplexInfinity()) {
+            throw BaseCoreError("exp(zoo): NaN result is not supported in this slice");
         }
-        if (!out.empty() || argchanged) {
-            if (add_terms.empty()) {
+        if (arg->is_Number()) {
+            if (arg->is_Rational() && detail::rat_data(arg).p == 0) return one();
+            if (arg->is_Integer() && detail::rat_data(arg).p == 1) return exp1();
+        }
+        if (arg->is_Log()) {
+            return static_cast<const log&>(*arg).arg();
+        }
+        if (arg->is_Mul()) {
+            ExprPtr r = exp_pi_i_coeff(arg);
+            if (r) return r;
+            ExprPtr l = exp_mul_log(arg);
+            if (l) return l;
+        }
+        if (arg->is_Add()) {
+            std::vector<ExprPtr> out;
+            std::vector<ExprPtr> add_terms;
+            bool argchanged = false;
+            const std::vector<ExprPtr>& args = arg->args();
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                const ExprPtr& a = args[i];
+                if (a->is_Integer() && detail::rat_data(a).p == 1 && detail::rat_data(a).q == 1) {
+                    add_terms.push_back(a);
+                    continue;
+                }
+                ExprPtr newa = exp::make(a);
+                if (newa && newa->is_Exp()) {
+                    const ExprPtr& newarg = static_cast<const exp&>(*newa).arg();
+                    if (!eq(newarg, a)) {
+                        add_terms.push_back(newarg);
+                        argchanged = true;
+                    } else {
+                        add_terms.push_back(a);
+                    }
+                } else {
+                    out.push_back(newa);
+                }
+            }
+            if (!out.empty() || argchanged) {
+                if (add_terms.empty()) {
+                    return mul(out);
+                }
+                ExprPtr addpart = Add::make(add_terms);
+                ExprPtr exp_part;
+                if (addpart->is_Integer() && detail::rat_data(addpart).p == 0) {
+                    exp_part = one();
+                } else {
+                    exp_part = exp::make(addpart);
+                }
+                if (!out.empty() && !eq(exp_part, one())) {
+                    out.push_back(exp_part);
+                } else if (out.empty()) {
+                    out.push_back(exp_part);
+                }
                 return mul(out);
             }
-            ExprPtr addpart = Add::make(add_terms);
-            ExprPtr exp_part;
-            if (addpart->is_Integer() && detail::rat_data(addpart).p == 0) {
-                exp_part = one();
-            } else {
-                exp_part = exp::make(addpart);
-            }
-            if (!out.empty() && !eq(exp_part, one())) {
-                out.push_back(exp_part);
-            } else if (out.empty()) {
-                out.push_back(exp_part);
-            }
-            return mul(out);
         }
-    }
-    const detail::FactIds& ids = detail::fact_ids();
-    if (detail::ask_fact(*arg, ids.zero) == Tri_True) {
-        return one();
-    }
-    return ExprPtr(new exp(arg));
+        const detail::FactIds& ids = detail::fact_ids();
+        if (detail::ask_fact(*arg, ids.zero) == Tri_True) {
+            return one();
+        }
+        return ExprPtr(new exp(arg));
+    });
 }
 
 log::log(const ExprPtr& arg) : Expr(std::vector<ExprPtr>{arg}) {}
@@ -360,68 +377,70 @@ ExprPtr log::make(const ExprPtr& arg) {
     if (!arg) {
         throw BaseCoreError("log: null argument");
     }
-    // SymPy log(0) == log(Float(0)) == log(zoo) == zoo (log(-zoo) == zoo too,
-    // and -zoo normalizes to zoo in this slice).
-    if (arg->is_ComplexInfinity()) {
-        return zoo();
-    }
-    const detail::FactIds& ids = detail::fact_ids();
-    if (arg->is_Number()) {
-        if (arg->is_Rational() && detail::rat_data(arg).p == 0) {
+    return detail::cached_expr(log_cache(), arg, [&arg]() -> ExprPtr {
+        // SymPy log(0) == log(Float(0)) == log(zoo) == zoo (log(-zoo) == zoo too,
+        // and -zoo normalizes to zoo in this slice).
+        if (arg->is_ComplexInfinity()) {
             return zoo();
         }
-        if (arg->is_Integer() && detail::rat_data(arg).p == 1) {
-            return zero();
-        }
-        if (arg->is_Rational() && !arg->is_Integer() && detail::rat_data(arg).p == 1) {
-            return negate_expr(log::make(detail::make_int(detail::rat_data(arg).q)));
-        }
-    }
-    if (arg->is_Pow() && arg->args()[0]->is_Exp1() &&
-        detail::ask_fact(*arg->args()[1], ids.extended_real) == Tri_True) {
-        return arg->args()[1];
-    }
-    if (arg->is_Exp()) {
-        const ExprPtr& inner = static_cast<const exp&>(*arg).arg();
-        if (detail::ask_fact(*inner, ids.extended_real) == Tri_True) {
-            return inner;
-        }
-    }
-    if (expr_is_number(*arg)) {
-        if (detail::ask_fact(*arg, ids.negative) == Tri_True) {
-            return add(std::vector<ExprPtr>{
-                mul(std::vector<ExprPtr>{imaginary_unit(), pi()}),
-                log::make(negate_expr(arg))});
-        }
-        if (arg->is_Exp1()) {
-            return one();
-        }
-    }
-    if (detail::ask_fact(*arg, ids.zero) == Tri_True ||
-        (arg->is_Float() && detail::numval_sign_expr(arg) == 0)) {
-        return zoo();
-    }
-    if (!arg->is_Add()) {
-        ExprPtr coeff = as_coefficient_i(arg);
-        if (coeff && coeff->is_Rational()) {
-            const detail::RatData& cd = detail::rat_data(coeff);
-            if (cd.p >= 0) {
-                ExprPtr half_pi_i = mul(std::vector<ExprPtr>{
-                    pi(), imaginary_unit(), detail::make_rat(1, 2)});
-                ExprPtr lg = log::make(coeff);
-                return add(std::vector<ExprPtr>{half_pi_i, lg});
+        const detail::FactIds& ids = detail::fact_ids();
+        if (arg->is_Number()) {
+            if (arg->is_Rational() && detail::rat_data(arg).p == 0) {
+                return zoo();
             }
-            ExprPtr neg_half_pi_i = mul(std::vector<ExprPtr>{
-                negative_one(), pi(), imaginary_unit(), detail::make_rat(1, 2)});
-            ExprPtr lg = log::make(detail::make_rat(-cd.p, cd.q));
-            return add(std::vector<ExprPtr>{neg_half_pi_i, lg});
+            if (arg->is_Integer() && detail::rat_data(arg).p == 1) {
+                return zero();
+            }
+            if (arg->is_Rational() && !arg->is_Integer() && detail::rat_data(arg).p == 1) {
+                return negate_expr(log::make(detail::make_int(detail::rat_data(arg).q)));
+            }
         }
-    }
-    if (arg->is_Add() && expr_is_number(*arg)) {
-        ExprPtr r = log_complex_algebraic(arg);
-        if (r) return r;
-    }
-    return ExprPtr(new log(arg));
+        if (arg->is_Pow() && arg->args()[0]->is_Exp1() &&
+            detail::ask_fact(*arg->args()[1], ids.extended_real) == Tri_True) {
+            return arg->args()[1];
+        }
+        if (arg->is_Exp()) {
+            const ExprPtr& inner = static_cast<const exp&>(*arg).arg();
+            if (detail::ask_fact(*inner, ids.extended_real) == Tri_True) {
+                return inner;
+            }
+        }
+        if (expr_is_number(*arg)) {
+            if (detail::ask_fact(*arg, ids.negative) == Tri_True) {
+                return add(std::vector<ExprPtr>{
+                    mul(std::vector<ExprPtr>{imaginary_unit(), pi()}),
+                    log::make(negate_expr(arg))});
+            }
+            if (arg->is_Exp1()) {
+                return one();
+            }
+        }
+        if (detail::ask_fact(*arg, ids.zero) == Tri_True ||
+            (arg->is_Float() && detail::numval_sign_expr(arg) == 0)) {
+            return zoo();
+        }
+        if (!arg->is_Add()) {
+            ExprPtr coeff = as_coefficient_i(arg);
+            if (coeff && coeff->is_Rational()) {
+                const detail::RatData& cd = detail::rat_data(coeff);
+                if (cd.p >= 0) {
+                    ExprPtr half_pi_i = mul(std::vector<ExprPtr>{
+                        pi(), imaginary_unit(), detail::make_rat(1, 2)});
+                    ExprPtr lg = log::make(coeff);
+                    return add(std::vector<ExprPtr>{half_pi_i, lg});
+                }
+                ExprPtr neg_half_pi_i = mul(std::vector<ExprPtr>{
+                    negative_one(), pi(), imaginary_unit(), detail::make_rat(1, 2)});
+                ExprPtr lg = log::make(detail::make_rat(-cd.p, cd.q));
+                return add(std::vector<ExprPtr>{neg_half_pi_i, lg});
+            }
+        }
+        if (arg->is_Add() && expr_is_number(*arg)) {
+            ExprPtr r = log_complex_algebraic(arg);
+            if (r) return r;
+        }
+        return ExprPtr(new log(arg));
+    });
 }
 
 }  // namespace symcpp

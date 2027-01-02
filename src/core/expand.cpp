@@ -30,6 +30,7 @@
 #include "core/assumptions_internal.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -1625,13 +1626,73 @@ ExpandOptions only_option(bool deep) {
     return o;
 }
 
+struct ExpandKey {
+    ExprPtr expr;
+    ExpandOptions options;
+};
+
+bool same_expand_options(const ExpandOptions& a, const ExpandOptions& b) {
+    return a.deep == b.deep && a.power_base == b.power_base &&
+           a.power_exp == b.power_exp && a.mul == b.mul && a.log == b.log &&
+           a.multinomial == b.multinomial && a.basic == b.basic &&
+           a.func == b.func && a.force == b.force && a.factor == b.factor &&
+           a.exact == b.exact && a.frac == b.frac && a.numer == b.numer &&
+           a.denom == b.denom && a.has_modulus == b.has_modulus &&
+           a.modulus == b.modulus;
+}
+
+struct ExpandKeyHash {
+    std::size_t operator()(const ExpandKey& key) const {
+        std::size_t seed =
+            std::hash<const void*>()(key.expr.get());
+        const ExpandOptions& o = key.options;
+        unsigned long long bits = 0;
+        bits |= static_cast<unsigned long long>(o.deep ? 1 : 0) << 0;
+        bits |= static_cast<unsigned long long>(o.power_base ? 1 : 0) << 1;
+        bits |= static_cast<unsigned long long>(o.power_exp ? 1 : 0) << 2;
+        bits |= static_cast<unsigned long long>(o.mul ? 1 : 0) << 3;
+        bits |= static_cast<unsigned long long>(o.log ? 1 : 0) << 4;
+        bits |= static_cast<unsigned long long>(o.multinomial ? 1 : 0) << 5;
+        bits |= static_cast<unsigned long long>(o.basic ? 1 : 0) << 6;
+        bits |= static_cast<unsigned long long>(o.func ? 1 : 0) << 7;
+        bits |= static_cast<unsigned long long>(o.force ? 1 : 0) << 8;
+        bits |= static_cast<unsigned long long>(o.factor ? 1 : 0) << 9;
+        bits |= static_cast<unsigned long long>(o.exact ? 1 : 0) << 10;
+        bits |= static_cast<unsigned long long>(o.frac ? 1 : 0) << 11;
+        bits |= static_cast<unsigned long long>(o.numer ? 1 : 0) << 12;
+        bits |= static_cast<unsigned long long>(o.denom ? 1 : 0) << 13;
+        bits |= static_cast<unsigned long long>(o.has_modulus ? 1 : 0) << 14;
+        seed = hash_combine(seed, static_cast<std::size_t>(bits));
+        seed = hash_combine(seed, static_cast<std::size_t>(o.modulus));
+        return seed;
+    }
+};
+
+struct ExpandKeyEq {
+    bool operator()(const ExpandKey& a, const ExpandKey& b) const {
+        return a.expr.get() == b.expr.get() &&
+               same_expand_options(a.options, b.options);
+    }
+};
+
+typedef detail::MemoCache<ExpandKey, ExprPtr, ExpandKeyHash, ExpandKeyEq> ExpandCache;
+
+ExpandCache& expand_cache() {
+    static ExpandCache* cache = new ExpandCache("expand");
+    return *cache;
+}
+
 }  // namespace
 
 ExprPtr expand(const ExprPtr& expr, const ExpandOptions& options) {
     if (!expr) {
         throw BaseCoreError("expand: null expression");
     }
-    return expand_impl(expr, options);
+    ExpandKey key{expr, options};
+    return detail::cached_expr(expand_cache(), key,
+                               [&expr, &options]() {
+                                   return expand_impl(expr, options);
+                               });
 }
 
 ExprPtr expand(const ExprPtr& expr) {

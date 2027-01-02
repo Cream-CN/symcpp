@@ -54,7 +54,7 @@ public:
     // Internal storage accessor (defined in src/core/rat_internal.hpp).
     const detail::RatData& data() const { return *data_; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
     // Internal: used by src/core/numbers.cpp factories.
@@ -124,7 +124,7 @@ public:
     // Internal storage accessor (defined in src/core/numval_internal.hpp).
     const detail::FloatData& data() const { return *data_; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
     // Internal: used by src/core/float.cpp factories.
@@ -140,7 +140,7 @@ public:
     NodeKind kind() const override { return NodeKind_ImaginaryUnit; }
     const char* type_name() const override { return "ImaginaryUnit"; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
 private:
@@ -154,7 +154,7 @@ public:
     NodeKind kind() const override { return NodeKind_Exp1; }
     const char* type_name() const override { return "Exp1"; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
 private:
@@ -168,7 +168,7 @@ public:
     NodeKind kind() const override { return NodeKind_Pi; }
     const char* type_name() const override { return "Pi"; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
 private:
@@ -183,7 +183,7 @@ public:
     NodeKind kind() const override { return NodeKind_ComplexInfinity; }
     const char* type_name() const override { return "ComplexInfinity"; }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
 private:

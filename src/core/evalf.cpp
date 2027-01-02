@@ -16,6 +16,8 @@
 // BaseCoreError.  Those branches are noted inline.
 #include "symcpp/core/evalf.hpp"
 
+#include "core/cache_internal.hpp"
+
 #include <algorithm>
 #include <map>
 #include <string>
@@ -1848,70 +1850,111 @@ ExprPtr expand_numeric_expr(const ExprPtr& e) {
 // EvalfMixin.evalf / N (evalf.py lines 1650-1841)
 // ---------------------------------------------------------------------------
 
+namespace {
+
+struct EvalfKey {
+    ExprPtr expr;
+    int n;
+    int maxn;
+    bool chop;
+    bool strict;
+};
+
+struct EvalfKeyHash {
+    std::size_t operator()(const EvalfKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, static_cast<std::size_t>(key.n));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.maxn));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.chop ? 1 : 0));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.strict ? 1 : 0));
+        return seed;
+    }
+};
+
+struct EvalfKeyEq {
+    bool operator()(const EvalfKey& a, const EvalfKey& b) const {
+        return a.expr.get() == b.expr.get() && a.n == b.n &&
+               a.maxn == b.maxn && a.chop == b.chop && a.strict == b.strict;
+    }
+};
+
+typedef detail::MemoCache<EvalfKey, ExprPtr, EvalfKeyHash, EvalfKeyEq> EvalfCache;
+
+EvalfCache& evalf_cache() {
+    static EvalfCache* cache = new EvalfCache("evalf");
+    return *cache;
+}
+
+}  // namespace
+
 ExprPtr evalf(const ExprPtr& expr, int n, int maxn, bool chop, bool strict) {
-    if (!expr) {
-        throw BaseCoreError("evalf: null expression");
-    }
-    // for sake of sage that doesn't like evalf(1): upstream special-cases
-    // `n == 1 and isinstance(self, Number)` (round to 1 significant digit);
-    // not modelled in this slice.
-    // Bound user-requested decimal precision so hostile evalf(n=INT_MAX) calls
-    // cannot force O(billions of bits) working precision (OOM / multi-minute
-    // hang).  n <= 0 keeps upstream-like tiny precision behavior (dps_to_prec
-    // returns 1); maxn <= 0 simply lets max(prec, maxn_prec) select prec.
-    if (n > 100000) {
-        throw BaseCoreError("evalf: requested precision exceeds slice limit of 100000 dps");
-    }
-    if (maxn > 1000000) {
-        throw BaseCoreError("evalf: maxn exceeds slice limit of 1000000 digits");
-    }
-    const long long nn = n;
-    const long long prec = detail::dps_to_prec(nn);
-    EvalOptions options;
-    const long long maxn_prec = static_cast<long long>(static_cast<double>(maxn) * kLg10);
-    options.maxprec = std::max(prec, maxn_prec);
-    options.chop = chop;
-    options.strict = strict;
-
-    EvalRes result;
-    try {
-        result = evalf_impl(expr, prec + 4, options);
-    } catch (const EvalNotImplemented&) {
-        // Fall back to the ordinary evalf
-        const ExprPtr v = eval_evalf(expr, prec);
-        if (!v) return expr;
-        if (!expr_is_number(*v)) return v;
-        try {
-            // If the result is numerical, normalize it
-            result = evalf_impl(v, prec, options);
-        } catch (const EvalNotImplemented&) {
-            // Probably contains symbols or unknown functions
-            return v;
+    EvalfKey key{expr, n, maxn, chop, strict};
+    return detail::cached_expr(evalf_cache(), key,
+                               [&expr, n, maxn, chop, strict]() -> ExprPtr {
+        if (!expr) {
+            throw BaseCoreError("evalf: null expression");
         }
-    }
+        // for sake of sage that doesn't like evalf(1): upstream special-cases
+        // `n == 1 and isinstance(self, Number)` (round to 1 significant digit);
+        // not modelled in this slice.
+        // Bound user-requested decimal precision so hostile evalf(n=INT_MAX) calls
+        // cannot force O(billions of bits) working precision (OOM / multi-minute
+        // hang).  n <= 0 keeps upstream-like tiny precision behavior (dps_to_prec
+        // returns 1); maxn <= 0 simply lets max(prec, maxn_prec) select prec.
+        if (n > 100000) {
+            throw BaseCoreError("evalf: requested precision exceeds slice limit of 100000 dps");
+        }
+        if (maxn > 1000000) {
+            throw BaseCoreError("evalf: maxn exceeds slice limit of 1000000 digits");
+        }
+        const long long nn = n;
+        const long long prec = detail::dps_to_prec(nn);
+        EvalOptions options;
+        const long long maxn_prec = static_cast<long long>(static_cast<double>(maxn) * kLg10);
+        options.maxprec = std::max(prec, maxn_prec);
+        options.chop = chop;
+        options.strict = strict;
 
-    // `if result is S.ComplexInfinity: return result` is handled where the
-    // upstream code would create it (BaseCoreError in evalf_add/mul/pow).
-    // `if re is S.NaN or im is S.NaN: return S.NaN`: NaN nodes do not exist.
-    if (result.re.has && detail::mpf_is_nan(result.re.v)) {
-        throw BaseCoreError("evalf: NaN result is not supported in this slice");
-    }
-    if (result.im.has && detail::mpf_is_nan(result.im.v)) {
-        throw BaseCoreError("evalf: NaN result is not supported in this slice");
-    }
-    ExprPtr re_out;
-    if (result.re.has) {
-        const long long p = std::max(std::min(prec, result.re_acc), 1LL);
-        re_out = detail::float_from_mpf(result.re.v, p);
-    } else {
-        re_out = zero();
-    }
-    if (result.im.has) {
-        const long long p = std::max(std::min(prec, result.im_acc), 1LL);
-        const ExprPtr im_out = detail::float_from_mpf(result.im.v, p);
-        return add(re_out, mul(im_out, imaginary_unit()));
-    }
-    return re_out;
+        EvalRes result;
+        try {
+            result = evalf_impl(expr, prec + 4, options);
+        } catch (const EvalNotImplemented&) {
+            // Fall back to the ordinary evalf
+            const ExprPtr v = eval_evalf(expr, prec);
+            if (!v) return expr;
+            if (!expr_is_number(*v)) return v;
+            try {
+                // If the result is numerical, normalize it
+                result = evalf_impl(v, prec, options);
+            } catch (const EvalNotImplemented&) {
+                // Probably contains symbols or unknown functions
+                return v;
+            }
+        }
+
+        // `if result is S.ComplexInfinity: return result` is handled where the
+        // upstream code would create it (BaseCoreError in evalf_add/mul/pow).
+        // `if re is S.NaN or im is S.NaN: return S.NaN`: NaN nodes do not exist.
+        if (result.re.has && detail::mpf_is_nan(result.re.v)) {
+            throw BaseCoreError("evalf: NaN result is not supported in this slice");
+        }
+        if (result.im.has && detail::mpf_is_nan(result.im.v)) {
+            throw BaseCoreError("evalf: NaN result is not supported in this slice");
+        }
+        ExprPtr re_out;
+        if (result.re.has) {
+            const long long p = std::max(std::min(prec, result.re_acc), 1LL);
+            re_out = detail::float_from_mpf(result.re.v, p);
+        } else {
+            re_out = zero();
+        }
+        if (result.im.has) {
+            const long long p = std::max(std::min(prec, result.im_acc), 1LL);
+            const ExprPtr im_out = detail::float_from_mpf(result.im.v, p);
+            return add(re_out, mul(im_out, imaginary_unit()));
+        }
+        return re_out;
+    });
 }
 
 ExprPtr N(const ExprPtr& expr, int n) { return evalf(expr, n); }

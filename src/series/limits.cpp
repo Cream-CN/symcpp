@@ -15,6 +15,7 @@
 #include "symcpp/simplify/simplify.hpp"
 
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 namespace {
@@ -269,53 +270,93 @@ ExprPtr evaluate(const ExprPtr& e, const std::string& name, const ExprPtr& point
 
 }  // namespace
 
+namespace {
+
+struct LimitKey {
+    ExprPtr expr;
+    ExprPtr symbol;
+    ExprPtr point;
+    int direction;
+};
+
+struct LimitKeyHash {
+    std::size_t operator()(const LimitKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, std::hash<const void*>()(key.symbol.get()));
+        seed = hash_combine(seed, std::hash<const void*>()(key.point.get()));
+        return hash_combine(seed, static_cast<std::size_t>(key.direction));
+    }
+};
+
+struct LimitKeyEq {
+    bool operator()(const LimitKey& a, const LimitKey& b) const {
+        return a.expr.get() == b.expr.get() &&
+               a.symbol.get() == b.symbol.get() &&
+               a.point.get() == b.point.get() &&
+               a.direction == b.direction;
+    }
+};
+
+typedef detail::MemoCache<LimitKey, ExprPtr, LimitKeyHash, LimitKeyEq> LimitCache;
+
+LimitCache& limit_cache() {
+    static LimitCache* cache = new LimitCache("limit");
+    return *cache;
+}
+
+}  // namespace
+
 ExprPtr limit(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point,
               LimitDirection direction) {
-    try {
-    const std::string name = sym_name(symbol);
-    if (!expr) throw LimitError("limit: null expression");
-    if (!point || !point->is_Rational()) {
-        throw LimitError(
-            "limit: only finite rational limit points are supported in this slice");
-    }
-    (void)direction;  // finite rational functions / exp/log are two-sided here.
-    if (count_nodes(expr, 50000) > 50000) {
-        throw LimitError("limit: input expression exceeds node budget");
-    }
-    // Upstream sympy/series/limits.py: if e == z return z0; if not e.has(z) return e.
-    // Avoid running full simplify on constant expressions (which can hit
-    // expensive algebraic identities needlessly).
-    if (eq(expr, symbol)) return point;
-    if (!contains_symbol_named(expr, name)) return expr;
-    std::pair<ExprPtr, ExprPtr> frac = split(expr);
-    ExprPtr num = frac.first;
-    ExprPtr den = frac.second;
-    for (int iter = 0; iter < 12; ++iter) {
-        ExprPtr nv = evaluate(num, name, point);
-        ExprPtr dv = evaluate(den, name, point);
-        if (!is_zero_expr(dv)) {
-            ExprPtr res = evaluate(div(num, den), name, point);
-            if (res && res->kind() == NodeKind_ComplexInfinity)
-                throw LimitError("limit: infinite limit is outside this slice");
-            return res;
+    LimitKey key{expr, symbol, point, static_cast<int>(direction)};
+    return detail::cached_expr(limit_cache(), key,
+                               [&expr, &symbol, &point, direction]() -> ExprPtr {
+        try {
+        const std::string name = sym_name(symbol);
+        if (!expr) throw LimitError("limit: null expression");
+        if (!point || !point->is_Rational()) {
+            throw LimitError(
+                "limit: only finite rational limit points are supported in this slice");
         }
-        if (is_zero_expr(nv)) {
-            num = diff(num, name);
-            den = diff(den, name);
-            if (count_nodes(num, 20000) > 20000 || count_nodes(den, 20000) > 20000) {
-                throw LimitError("limit: derivative expression grew beyond slice budget");
+        (void)direction;  // finite rational functions / exp/log are two-sided here.
+        if (count_nodes(expr, 50000) > 50000) {
+            throw LimitError("limit: input expression exceeds node budget");
+        }
+        // Upstream sympy/series/limits.py: if e == z return z0; if not e.has(z) return e.
+        // Avoid running full simplify on constant expressions (which can hit
+        // expensive algebraic identities needlessly).
+        if (eq(expr, symbol)) return point;
+        if (!contains_symbol_named(expr, name)) return expr;
+        std::pair<ExprPtr, ExprPtr> frac = split(expr);
+        ExprPtr num = frac.first;
+        ExprPtr den = frac.second;
+        for (int iter = 0; iter < 12; ++iter) {
+            ExprPtr nv = evaluate(num, name, point);
+            ExprPtr dv = evaluate(den, name, point);
+            if (!is_zero_expr(dv)) {
+                ExprPtr res = evaluate(div(num, den), name, point);
+                if (res && res->kind() == NodeKind_ComplexInfinity)
+                    throw LimitError("limit: infinite limit is outside this slice");
+                return res;
             }
-            continue;
+            if (is_zero_expr(nv)) {
+                num = diff(num, name);
+                den = diff(den, name);
+                if (count_nodes(num, 20000) > 20000 || count_nodes(den, 20000) > 20000) {
+                    throw LimitError("limit: derivative expression grew beyond slice budget");
+                }
+                continue;
+            }
+            throw LimitError(
+                "limit: divergent limit (+/-oo) is outside this slice (core has no Infinity)");
         }
-        throw LimitError(
-            "limit: divergent limit (+/-oo) is outside this slice (core has no Infinity)");
-    }
-    throw LimitError("limit: cancellation did not converge within 12 L'Hopital steps");
-    } catch (const LimitError&) {
-        throw;
-    } catch (const std::exception& ex) {
-        throw LimitError(std::string("limit: evaluation failed: ") + ex.what());
-    }
+        throw LimitError("limit: cancellation did not converge within 12 L'Hopital steps");
+        } catch (const LimitError&) {
+            throw;
+        } catch (const std::exception& ex) {
+            throw LimitError(std::string("limit: evaluation failed: ") + ex.what());
+        }
+    });
 }
 
 ExprPtr limit_left(const ExprPtr& expr, const ExprPtr& symbol, const ExprPtr& point) {

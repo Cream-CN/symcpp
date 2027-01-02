@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/internal.hpp"
+#include "core/cache_internal.hpp"
 #include "symcpp/core/add.hpp"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/expand.hpp"
@@ -1255,12 +1256,29 @@ std::vector<ExprPtr> dsolve_impl(const ExprPtr& rhs, const ExprPtr& x,
 
 }  // namespace
 
+namespace {
+
+typedef detail::MemoCache<detail::Expr2Key, std::vector<ExprPtr>,
+                  detail::Expr2KeyHash, detail::Expr2KeyEq>
+    SolveCache;
+
+SolveCache& solve_cache() {
+    static SolveCache* cache = new SolveCache("solve");
+    return *cache;
+}
+
+}  // namespace
+
 std::vector<ExprPtr> solve(const ExprPtr& equation, const ExprPtr& symbol) {
     if (!equation) throw std::invalid_argument("solve: null equation");
     if (!symbol || !symbol->is_Symbol()) {
         throw std::invalid_argument("solve: symbol must be a Symbol");
     }
-    return solve_expression(equation, symbol, 0);
+    detail::Expr2Key key{equation, symbol};
+    return detail::cached_expr_vec(solve_cache(), key,
+                                   [&equation, &symbol]() {
+                                       return solve_expression(equation, symbol, 0);
+                                   });
 }
 
 std::vector<ExprPtr> solve(const ExprPtr& equation) {
@@ -1275,7 +1293,7 @@ std::vector<ExprPtr> solve(const ExprPtr& equation) {
             "symbol in this slice");
     }
     ExprPtr sym = Symbol::make(names[0]);
-    return solve_expression(equation, sym, 0);
+    return solve(equation, sym);
 }
 
 

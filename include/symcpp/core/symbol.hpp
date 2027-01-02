@@ -26,7 +26,7 @@ public:
         return std::make_tuple(2, 0, std::string("Symbol"));
     }
 
-    std::size_t hash() const override;
+    std::size_t compute_hash() const override;
     bool equals(const Basic& other) const override;
 
 private:

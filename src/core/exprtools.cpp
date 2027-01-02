@@ -21,6 +21,7 @@
 #include "core/exprtools_factors.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 namespace {
@@ -782,86 +783,173 @@ ExprPtr rebuild_gcd_node(const ExprPtr& expr,
 
 }  // namespace
 
+namespace {
+
+struct FactorTermsKey {
+    ExprPtr expr;
+    bool radical;
+    bool clear;
+    bool fraction;
+    bool sign;
+};
+
+struct FactorTermsKeyHash {
+    std::size_t operator()(const FactorTermsKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        unsigned long long bits = 0;
+        bits |= (key.radical ? 1ULL : 0ULL) << 0;
+        bits |= (key.clear ? 1ULL : 0ULL) << 1;
+        bits |= (key.fraction ? 1ULL : 0ULL) << 2;
+        bits |= (key.sign ? 1ULL : 0ULL) << 3;
+        return hash_combine(seed, static_cast<std::size_t>(bits));
+    }
+};
+
+struct FactorTermsKeyEq {
+    bool operator()(const FactorTermsKey& a, const FactorTermsKey& b) const {
+        return a.expr.get() == b.expr.get() && a.radical == b.radical &&
+               a.clear == b.clear && a.fraction == b.fraction &&
+               a.sign == b.sign;
+    }
+};
+
+typedef detail::MemoCache<FactorTermsKey, ExprPtr, FactorTermsKeyHash,
+                  FactorTermsKeyEq>
+    FactorTermsCache;
+
+FactorTermsCache& factor_terms_cache() {
+    static FactorTermsCache* cache = new FactorTermsCache("factor_terms");
+    return *cache;
+}
+
+struct GcdTermsKey {
+    ExprPtr terms;
+    bool isprimitive;
+    bool clear;
+    bool fraction;
+};
+
+struct GcdTermsKeyHash {
+    std::size_t operator()(const GcdTermsKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.terms.get());
+        unsigned long long bits = 0;
+        bits |= (key.isprimitive ? 1ULL : 0ULL) << 0;
+        bits |= (key.clear ? 1ULL : 0ULL) << 1;
+        bits |= (key.fraction ? 1ULL : 0ULL) << 2;
+        return hash_combine(seed, static_cast<std::size_t>(bits));
+    }
+};
+
+struct GcdTermsKeyEq {
+    bool operator()(const GcdTermsKey& a, const GcdTermsKey& b) const {
+        return a.terms.get() == b.terms.get() &&
+               a.isprimitive == b.isprimitive && a.clear == b.clear &&
+               a.fraction == b.fraction;
+    }
+};
+
+typedef detail::MemoCache<GcdTermsKey, ExprPtr, GcdTermsKeyHash, GcdTermsKeyEq>
+    GcdTermsCache;
+
+GcdTermsCache& gcd_terms_cache() {
+    static GcdTermsCache* cache = new GcdTermsCache("gcd_terms");
+    return *cache;
+}
+
+}  // namespace
+
 ExprPtr gcd_terms(const ExprPtr& terms_in, bool isprimitive, bool clear,
                   bool fraction) {
     if (!terms_in) return terms_in;
-    if (terms_in->is_Add()) {
-        GcdTermsResult r =
-            gcd_terms_inner(terms_in->args(), isprimitive, fraction);
-        ExprPtr cont = r.cont;
-        ExprPtr numer = r.numer;
-        ExprPtr denom = r.denom;
-        std::pair<ExprPtr, ExprPtr> cm = term_as_coeff_Mul(cont);
-        ExprPtr coeff = cm.first;
-        ExprPtr factors = cm.second;
-        if (!clear) {
-            std::pair<ExprPtr, ExprPtr> csplit = term_as_coeff_Mul(coeff);
-            ExprPtr c = csplit.first;
-            ExprPtr extra_coeff = csplit.second;
-            if (!c->is_Integer() && numer->is_Add()) {
-                // n, d = c.as_numer_denom()
-                ExprPtr n;
-                ExprPtr d;
-                if (c->is_Rational()) {
-                    cpp_int p, q;
-                    detail::rat_parts(c, p, q);
-                    n = detail::make_int(p);
-                    d = detail::make_int(q);
-                } else {
-                    n = c;
-                    d = one();
-                }
-                ExprPtr new_numer = div(numer, d);
-                bool any_integer = false;
-                if (new_numer->is_Add()) {
-                    for (const ExprPtr& a : new_numer->args()) {
-                        std::pair<ExprPtr, ExprPtr> acm =
-                            term_as_coeff_Mul(a);
-                        if (acm.first->is_Integer()) {
-                            any_integer = true;
-                            break;
+    if (terms_in->is_Atom()) return terms_in;
+    GcdTermsKey key{terms_in, isprimitive, clear, fraction};
+    return detail::cached_expr(
+        gcd_terms_cache(), key,
+        [&terms_in, isprimitive, clear, fraction]() -> ExprPtr {
+        if (terms_in->is_Add()) {
+            GcdTermsResult r =
+                gcd_terms_inner(terms_in->args(), isprimitive, fraction);
+            ExprPtr cont = r.cont;
+            ExprPtr numer = r.numer;
+            ExprPtr denom = r.denom;
+            std::pair<ExprPtr, ExprPtr> cm = term_as_coeff_Mul(cont);
+            ExprPtr coeff = cm.first;
+            ExprPtr factors = cm.second;
+            if (!clear) {
+                std::pair<ExprPtr, ExprPtr> csplit = term_as_coeff_Mul(coeff);
+                ExprPtr c = csplit.first;
+                ExprPtr extra_coeff = csplit.second;
+                if (!c->is_Integer() && numer->is_Add()) {
+                    // n, d = c.as_numer_denom()
+                    ExprPtr n;
+                    ExprPtr d;
+                    if (c->is_Rational()) {
+                        cpp_int p, q;
+                        detail::rat_parts(c, p, q);
+                        n = detail::make_int(p);
+                        d = detail::make_int(q);
+                    } else {
+                        n = c;
+                        d = one();
+                    }
+                    ExprPtr new_numer = div(numer, d);
+                    bool any_integer = false;
+                    if (new_numer->is_Add()) {
+                        for (const ExprPtr& a : new_numer->args()) {
+                            std::pair<ExprPtr, ExprPtr> acm =
+                                term_as_coeff_Mul(a);
+                            if (acm.first->is_Integer()) {
+                                any_integer = true;
+                                break;
+                            }
                         }
                     }
-                }
-                if (any_integer) {
-                    numer = new_numer;
-                    coeff = mul(n, extra_coeff);
+                    if (any_integer) {
+                        numer = new_numer;
+                        coeff = mul(n, extra_coeff);
+                    }
                 }
             }
+            ExprPtr inner = div(mul(factors, numer), denom);
+            return detail::factors_keep_coeff(coeff, inner, clear, false);
         }
-        ExprPtr inner = div(mul(factors, numer), denom);
-        return detail::factors_keep_coeff(coeff, inner, clear, false);
-    }
-    if (terms_in->is_Atom()) return terms_in;
-    if (terms_in->is_Mul()) {
-        std::pair<ExprPtr, std::vector<ExprPtr> > cm =
-            term_as_coeff_mul(terms_in);
-        std::vector<ExprPtr> new_factors;
-        for (const ExprPtr& f : cm.second) {
-            new_factors.push_back(gcd_terms(f, isprimitive, clear, fraction));
+        if (terms_in->is_Atom()) return terms_in;
+        if (terms_in->is_Mul()) {
+            std::pair<ExprPtr, std::vector<ExprPtr> > cm =
+                term_as_coeff_mul(terms_in);
+            std::vector<ExprPtr> new_factors;
+            for (const ExprPtr& f : cm.second) {
+                new_factors.push_back(gcd_terms(f, isprimitive, clear, fraction));
+            }
+            ExprPtr inner = new_factors.empty()
+                                ? one()
+                                : (new_factors.size() == 1 ? new_factors[0]
+                                                           : Mul::make(new_factors));
+            return detail::factors_keep_coeff(cm.first, inner, clear, false);
         }
-        ExprPtr inner = new_factors.empty()
-                            ? one()
-                            : (new_factors.size() == 1 ? new_factors[0]
-                                                       : Mul::make(new_factors));
-        return detail::factors_keep_coeff(cm.first, inner, clear, false);
-    }
-    std::vector<ExprPtr> new_args;
-    new_args.reserve(terms_in->args().size());
-    bool changed = false;
-    for (const ExprPtr& a : terms_in->args()) {
-        ExprPtr r = gcd_terms(a, isprimitive, clear, fraction);
-        if (!eq(r, a)) changed = true;
-        new_args.push_back(r);
-    }
-    if (!changed) return terms_in;
-    return rebuild_gcd_node(terms_in, new_args);
+        std::vector<ExprPtr> new_args;
+        new_args.reserve(terms_in->args().size());
+        bool changed = false;
+        for (const ExprPtr& a : terms_in->args()) {
+            ExprPtr r = gcd_terms(a, isprimitive, clear, fraction);
+            if (!eq(r, a)) changed = true;
+            new_args.push_back(r);
+        }
+        if (!changed) return terms_in;
+        return rebuild_gcd_node(terms_in, new_args);
+    });
 }
 
 
 ExprPtr factor_terms(const ExprPtr& expr, bool radical, bool clear,
                      bool fraction, bool sign) {
-    return factor_terms_do(expr, radical, clear, fraction, sign);
+    if (!expr) return factor_terms_do(expr, radical, clear, fraction, sign);
+    FactorTermsKey key{expr, radical, clear, fraction, sign};
+    return detail::cached_expr(
+        factor_terms_cache(), key,
+        [&expr, radical, clear, fraction, sign]() {
+            return factor_terms_do(expr, radical, clear, fraction, sign);
+        });
 }
 
 }  // namespace symcpp

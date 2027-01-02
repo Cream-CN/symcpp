@@ -14,6 +14,7 @@ set(SYMCPP_SOURCES
     src/core/coreerrors.cpp
     src/core/singleton.cpp
     src/core/basic.cpp
+    src/core/cache.cpp
     src/core/symbol.cpp
     src/core/numbers.cpp
     src/core/mpf.cpp
@@ -502,4 +503,30 @@ if(SYMCPP_BUILD_TESTS)
         target_link_options(symcpp_robustness_test PRIVATE -Wl,--stack,8388608)
     endif()
     add_test(NAME robustness COMMAND symcpp_robustness_test)
+
+    add_executable(symcpp_cache_api_test tests/core/cache_api_test.cpp)
+    target_link_libraries(symcpp_cache_api_test PRIVATE symcpp)
+    add_test(NAME cache_api COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=1000")
+    add_test(NAME cache_api_nocache COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_nocache PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=no;SYMCPP_CACHE_SIZE=1000")
+    add_test(NAME cache_api_size_zero COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_size_zero PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=0")
+    add_test(NAME cache_api_small COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_small PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=3")
+    add_test(NAME cache_api_debug COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_debug PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=debug;SYMCPP_CACHE_SIZE=1000")
+    add_test(NAME cache_api_bad_size COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_bad_size PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=yes;SYMCPP_CACHE_SIZE=garbage"
+        WILL_FAIL TRUE)
+    add_test(NAME cache_api_bad_use COMMAND symcpp_cache_api_test)
+    set_tests_properties(cache_api_bad_use PROPERTIES
+        ENVIRONMENT "SYMCPP_USE_CACHE=bogus;SYMCPP_CACHE_SIZE=1000"
+        WILL_FAIL TRUE)
 endif()

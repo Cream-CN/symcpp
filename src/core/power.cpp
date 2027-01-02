@@ -17,6 +17,7 @@
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -798,7 +799,14 @@ ExprPtr eval_power_dispatch(const ExprPtr& base, const ExprPtr& exp) {
 
 }  // namespace
 
-ExprPtr Pow::make(const ExprPtr& base, const ExprPtr& exp) {
+namespace {
+
+detail::Expr2Cache& pow_cache() {
+    static detail::Expr2Cache* cache = new detail::Expr2Cache("Pow");
+    return *cache;
+}
+
+ExprPtr pow_make_impl(const ExprPtr& base, const ExprPtr& exp) {
     // exp is S.Zero -> 1 (including 0**0 == 1, matching sympy).  Only the
     // Integer zero singleton: x**Float(0.0) stays a Pow in sympy.
     if (exp->is_Integer() && detail::rat_is_zero(exp)) {
@@ -818,6 +826,14 @@ ExprPtr Pow::make(const ExprPtr& base, const ExprPtr& exp) {
         return obj;
     }
     return Pow::from_canonical_args(base, exp);
+}
+
+}  // namespace
+
+ExprPtr Pow::make(const ExprPtr& base, const ExprPtr& exp) {
+    detail::Expr2Key key{base, exp};
+    return detail::cached_expr(pow_cache(), key,
+                               [&base, &exp]() { return pow_make_impl(base, exp); });
 }
 
 ExprPtr pow(const ExprPtr& base, const ExprPtr& exp) {

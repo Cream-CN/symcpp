@@ -111,7 +111,9 @@ public:
     // Same as sympy Basic.args (stored, canonical order).
     const std::vector<ExprPtr>& args() const { return args_; }
 
-    virtual std::size_t hash() const;
+    // Cached structural hash.  Basic nodes are immutable, so the first
+    // computation is memoized on the node (see compute_hash() overrides).
+    std::size_t hash() const;
     virtual bool equals(const Basic& other) const;
 
     // Canonical comparison, matching sympy Basic.compare().
@@ -128,9 +130,13 @@ public:
 protected:
     explicit Basic(std::vector<ExprPtr> args);
 
+    virtual std::size_t compute_hash() const;
+
 private:
     std::vector<ExprPtr> args_;
     mutable signed char assumption_cache_[kAssumptionSlots];
+    mutable bool hash_cached_;
+    mutable std::size_t hash_cache_;
 };
 
 // Base class for atoms (sympy.core.basic.Atom).

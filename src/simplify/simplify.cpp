@@ -25,6 +25,8 @@
 //    traversal rebuilds Add/Mul/Pow/exp/log and the factorial/binomial family.
 #include "symcpp/simplify/simplify.hpp"
 
+#include "core/cache_internal.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -835,19 +837,62 @@ ExprPtr bottom_up(const ExprPtr& expr, NodeTransform transform, bool flag) {
     return transform(rebuilt, flag);
 }
 
+struct ExprBoolKey {
+    ExprPtr expr;
+    bool flag;
+};
+
+struct ExprBoolKeyHash {
+    std::size_t operator()(const ExprBoolKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        return hash_combine(seed, static_cast<std::size_t>(key.flag ? 1 : 0));
+    }
+};
+
+struct ExprBoolKeyEq {
+    bool operator()(const ExprBoolKey& a, const ExprBoolKey& b) const {
+        return a.expr.get() == b.expr.get() && a.flag == b.flag;
+    }
+};
+
+typedef detail::MemoCache<ExprBoolKey, ExprPtr, ExprBoolKeyHash, ExprBoolKeyEq>
+    ExprBoolCache;
+
+ExprBoolCache& logcombine_cache() {
+    static ExprBoolCache* cache = new ExprBoolCache("logcombine");
+    return *cache;
+}
+
+detail::ExprCache& inversecombine_cache() {
+    static detail::ExprCache* cache = new detail::ExprCache("inversecombine");
+    return *cache;
+}
+
+detail::ExprCache& signsimp_cache() {
+    static detail::ExprCache* cache = new detail::ExprCache("signsimp");
+    return *cache;
+}
+
 }  // namespace
 
 ExprPtr logcombine(const ExprPtr& expr, bool force) {
-    return bottom_up(expr, logcombine_node, force);
+    ExprBoolKey key{expr, force};
+    return detail::cached_expr(logcombine_cache(), key,
+                               [&expr, force]() {
+                                   return bottom_up(expr, logcombine_node, force);
+                               });
 }
 
 ExprPtr inversecombine(const ExprPtr& expr) {
-    return bottom_up(expr, inversecombine_node, false);
+    return detail::cached_expr(inversecombine_cache(), expr, [&expr]() {
+        return bottom_up(expr, inversecombine_node, false);
+    });
 }
 
 ExprPtr signsimp(const ExprPtr& expr) {
     if (expr->is_Atom()) return expr;
-    return signsimp_node(expr);
+    return detail::cached_expr(signsimp_cache(), expr,
+                               [&expr]() { return signsimp_node(expr); });
 }
 
 std::pair<ExprPtr, ExprPtr> clear_coefficients(const ExprPtr& expr) {
@@ -1691,12 +1736,62 @@ SimplifyOptions::SimplifyOptions()
       doit(true),
       measure() {}
 
+namespace {
+
+struct SimplifyKey {
+    ExprPtr expr;
+    double ratio;
+    int rational;
+    bool inverse;
+    bool doit;
+};
+
+struct SimplifyKeyHash {
+    std::size_t operator()(const SimplifyKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, std::hash<double>()(key.ratio));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.rational));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.inverse ? 1 : 0));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.doit ? 1 : 0));
+        return seed;
+    }
+};
+
+struct SimplifyKeyEq {
+    bool operator()(const SimplifyKey& a, const SimplifyKey& b) const {
+        return a.expr.get() == b.expr.get() && a.ratio == b.ratio &&
+               a.rational == b.rational && a.inverse == b.inverse &&
+               a.doit == b.doit;
+    }
+};
+
+typedef detail::MemoCache<SimplifyKey, ExprPtr, SimplifyKeyHash, SimplifyKeyEq>
+    SimplifyCache;
+
+SimplifyCache& simplify_cache() {
+    static SimplifyCache* cache = new SimplifyCache("simplify");
+    return *cache;
+}
+
+}  // namespace
+
 ExprPtr simplify(const ExprPtr& expr) {
-    return simplify_impl(expr, SimplifyOptions());
+    return simplify(expr, SimplifyOptions());
 }
 
 ExprPtr simplify(const ExprPtr& expr, const SimplifyOptions& options) {
-    return simplify_impl(expr, options);
+    if (!expr) {
+        return simplify_impl(expr, options);
+    }
+    if (options.measure) {
+        return simplify_impl(expr, options);
+    }
+    SimplifyKey key{expr, options.ratio, static_cast<int>(options.rational),
+                    options.inverse, options.doit};
+    return detail::cached_expr(simplify_cache(), key,
+                               [&expr, &options]() {
+                                   return simplify_impl(expr, options);
+                               });
 }
 
 }  // namespace symcpp

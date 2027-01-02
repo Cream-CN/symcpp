@@ -13,7 +13,8 @@ std::size_t hash_combine(std::size_t seed, std::size_t value) {
     return seed;
 }
 
-Basic::Basic(std::vector<ExprPtr> args) : args_(std::move(args)) {
+Basic::Basic(std::vector<ExprPtr> args)
+    : args_(std::move(args)), hash_cached_(false), hash_cache_(0) {
     for (int i = 0; i < kAssumptionSlots; ++i) {
         assumption_cache_[i] = -1;
     }
@@ -21,6 +22,14 @@ Basic::Basic(std::vector<ExprPtr> args) : args_(std::move(args)) {
 Basic::~Basic() {}
 
 std::size_t Basic::hash() const {
+    if (!hash_cached_) {
+        hash_cache_ = compute_hash();
+        hash_cached_ = true;
+    }
+    return hash_cache_;
+}
+
+std::size_t Basic::compute_hash() const {
     std::size_t seed = static_cast<std::size_t>(kind());
     for (std::size_t i = 0; i < args_.size(); ++i) {
         seed = hash_combine(seed, args_[i]->hash());

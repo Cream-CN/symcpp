@@ -30,6 +30,7 @@
 #include "symcpp/core/power.hpp"
 #include "symcpp/functions/elementary/exponential.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -983,6 +984,63 @@ ExprPtr positive_split_powers(const ExprPtr& expr) {
     return expr;
 }
 
+struct PowsimpKey {
+    ExprPtr expr;
+    int combine;
+    bool deep;
+    bool force;
+};
+
+struct PowsimpKeyHash {
+    std::size_t operator()(const PowsimpKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, static_cast<std::size_t>(key.combine));
+        seed = hash_combine(seed, static_cast<std::size_t>(key.deep ? 1 : 0));
+        return hash_combine(seed, static_cast<std::size_t>(key.force ? 1 : 0));
+    }
+};
+
+struct PowsimpKeyEq {
+    bool operator()(const PowsimpKey& a, const PowsimpKey& b) const {
+        return a.expr.get() == b.expr.get() && a.combine == b.combine &&
+               a.deep == b.deep && a.force == b.force;
+    }
+};
+
+typedef detail::MemoCache<PowsimpKey, ExprPtr, PowsimpKeyHash, PowsimpKeyEq>
+    PowsimpCache;
+
+PowsimpCache& powsimp_cache() {
+    static PowsimpCache* cache = new PowsimpCache("powsimp");
+    return *cache;
+}
+
+struct PowdenestKey {
+    ExprPtr expr;
+    bool force;
+};
+
+struct PowdenestKeyHash {
+    std::size_t operator()(const PowdenestKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        return hash_combine(seed, static_cast<std::size_t>(key.force ? 1 : 0));
+    }
+};
+
+struct PowdenestKeyEq {
+    bool operator()(const PowdenestKey& a, const PowdenestKey& b) const {
+        return a.expr.get() == b.expr.get() && a.force == b.force;
+    }
+};
+
+typedef detail::MemoCache<PowdenestKey, ExprPtr, PowdenestKeyHash, PowdenestKeyEq>
+    PowdenestCache;
+
+PowdenestCache& powdenest_cache() {
+    static PowdenestCache* cache = new PowdenestCache("powdenest");
+    return *cache;
+}
+
 }  // namespace
 
 ExprPtr powsimp(const ExprPtr& expr) {
@@ -991,49 +1049,54 @@ ExprPtr powsimp(const ExprPtr& expr) {
 
 ExprPtr powsimp(const ExprPtr& expr, const PowsimpOptions& options) {
     if (expr->is_Atom()) return expr;
+    PowsimpKey key{expr, static_cast<int>(options.combine), options.deep, options.force};
+    return detail::cached_expr(powsimp_cache(), key,
+                               [&expr, &options]() -> ExprPtr {
+        if (expr->is_Atom()) return expr;
 
-    ExprPtr current = expr;
-    if (options.deep || current->is_Add() || current->is_Mul()) {
-        std::vector<ExprPtr> args;
-        args.reserve(current->args().size());
-        bool changed = false;
-        for (const ExprPtr& a : current->args()) {
-            ExprPtr r = powsimp(a, options);
-            if (!eq(r, a)) changed = true;
-            args.push_back(r);
+        ExprPtr current = expr;
+        if (options.deep || current->is_Add() || current->is_Mul()) {
+            std::vector<ExprPtr> args;
+            args.reserve(current->args().size());
+            bool changed = false;
+            for (const ExprPtr& a : current->args()) {
+                ExprPtr r = powsimp(a, options);
+                if (!eq(r, a)) changed = true;
+                args.push_back(r);
+            }
+            if (current->is_Add()) {
+                current = Add::make(args);
+            } else if (current->is_Mul()) {
+                current = Mul::make(args);
+            } else if (options.deep && current->kind() == NodeKind_Exp) {
+                current = exp::make(args[0]);
+            } else if (options.deep && current->kind() == NodeKind_Log) {
+                current = log::make(args[0]);
+            } else if (options.deep && current->is_Pow()) {
+                current = pow(args[0], args[1]);
+            } else if (changed) {
+                // Other function-like nodes are not reconstructed in this slice;
+                // keep the canonical original node.
+                current = expr;
+            }
         }
-        if (current->is_Add()) {
-            current = Add::make(args);
-        } else if (current->is_Mul()) {
-            current = Mul::make(args);
-        } else if (options.deep && current->kind() == NodeKind_Exp) {
-            current = exp::make(args[0]);
-        } else if (options.deep && current->kind() == NodeKind_Log) {
-            current = log::make(args[0]);
-        } else if (options.deep && current->is_Pow()) {
-            current = pow(args[0], args[1]);
-        } else if (changed) {
-            // Other function-like nodes are not reconstructed in this slice;
-            // keep the canonical original node.
-            current = expr;
-        }
-    }
 
-    if (current->is_Pow()) {
+        if (current->is_Pow()) {
+            if (options.combine == PowsimpCombine::Base) {
+                return base_pass_expr(current, options);
+            }
+            current = denest_integer_base_pow(current);
+            if (options.combine == PowsimpCombine::Exp) return current;
+            return base_pass_expr(current, options);
+        }
+        if (!current->is_Mul()) return current;
+
         if (options.combine == PowsimpCombine::Base) {
             return base_pass_expr(current, options);
         }
-        current = denest_integer_base_pow(current);
-        if (options.combine == PowsimpCombine::Exp) return current;
-        return base_pass_expr(current, options);
-    }
-    if (!current->is_Mul()) return current;
-
-    if (options.combine == PowsimpCombine::Base) {
-        return base_pass_expr(current, options);
-    }
-    // combine='exp' or 'all': exp pass first, then (for all) base pass.
-    return exp_pass_mul(current, options);
+        // combine='exp' or 'all': exp pass first, then (for all) base pass.
+        return exp_pass_mul(current, options);
+    });
 }
 
 ExprPtr powsimp(const ExprPtr& expr, const std::string& combine, bool deep,
@@ -1054,22 +1117,26 @@ ExprPtr powsimp(const ExprPtr& expr, const std::string& combine, bool deep,
 }
 
 ExprPtr powdenest(const ExprPtr& expr, bool force) {
-    if (!force) {
-        return denest_nonforce(expr);
-    }
-    // Upstream force path: flatten nested powers whose outer base is a
-    // Pow/exp, treat symbols as positive (posify), then run the regular
-    // powsimp + _denest_pow transform.  The two force_rewrite calls mimic
-    // the initial flatten and the final _denest_pow pass under the positive
-    // assumptions; positive_split_powers restores SymPy's positive-base
-    // automatic splitting of sqrt(x*y)-style powers.
-    ExprPtr rewritten = force_rewrite(expr);
-    PowsimpOptions options;
-    options.force = true;
-    ExprPtr simplified = powsimp(rewritten, options);
-    simplified = positive_split_powers(simplified);
-    simplified = force_rewrite(simplified);
-    return denest_walk(simplified);
+    PowdenestKey key{expr, force};
+    return detail::cached_expr(powdenest_cache(), key,
+                               [&expr, force]() -> ExprPtr {
+        if (!force) {
+            return denest_nonforce(expr);
+        }
+        // Upstream force path: flatten nested powers whose outer base is a
+        // Pow/exp, treat symbols as positive (posify), then run the regular
+        // powsimp + _denest_pow transform.  The two force_rewrite calls mimic
+        // the initial flatten and the final _denest_pow pass under the positive
+        // assumptions; positive_split_powers restores SymPy's positive-base
+        // automatic splitting of sqrt(x*y)-style powers.
+        ExprPtr rewritten = force_rewrite(expr);
+        PowsimpOptions options;
+        options.force = true;
+        ExprPtr simplified = powsimp(rewritten, options);
+        simplified = positive_split_powers(simplified);
+        simplified = force_rewrite(simplified);
+        return denest_walk(simplified);
+    });
 }
 
 }  // namespace symcpp

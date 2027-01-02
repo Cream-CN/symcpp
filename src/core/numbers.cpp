@@ -10,6 +10,7 @@
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/singleton.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -179,40 +180,82 @@ ExprPtr make_zero_singleton() { return make_int_raw(cpp_int(0)); }
 ExprPtr make_one_singleton() { return make_int_raw(cpp_int(1)); }
 ExprPtr make_neg_one_singleton() { return make_int_raw(cpp_int(-1)); }
 
+struct CppIntHash {
+    std::size_t operator()(const cpp_int& value) const {
+        return std::hash<cpp_int>()(value);
+    }
+};
+
+struct RatKey {
+    cpp_int p;
+    cpp_int q;
+};
+
+struct RatKeyHash {
+    std::size_t operator()(const RatKey& key) const {
+        std::size_t seed = CppIntHash()(key.p);
+        return hash_combine(seed, CppIntHash()(key.q));
+    }
+};
+
+struct RatKeyEq {
+    bool operator()(const RatKey& a, const RatKey& b) const {
+        return a.p == b.p && a.q == b.q;
+    }
+};
+
+typedef MemoCache<cpp_int, ExprPtr, CppIntHash> IntegerFactoryCache;
+typedef MemoCache<RatKey, ExprPtr, RatKeyHash, RatKeyEq> RationalFactoryCache;
+
+IntegerFactoryCache& integer_factory_cache() {
+    static IntegerFactoryCache* cache = new IntegerFactoryCache("Integer");
+    return *cache;
+}
+
+RationalFactoryCache& rational_factory_cache() {
+    static RationalFactoryCache* cache = new RationalFactoryCache("Rational");
+    return *cache;
+}
+
 }  // namespace
 
 ExprPtr make_int(const cpp_int& v) {
     if (v == 0) return zero();
     if (v == 1) return one();
     if (v == -1) return negative_one();
-    return make_int_raw(v);
+    return cached_expr(integer_factory_cache(), v,
+                       [&v]() { return make_int_raw(v); });
 }
 
 ExprPtr make_rat(const cpp_int& p, const cpp_int& q) {
     if (q == 0) {
         throw BaseCoreError("Rational: denominator cannot be zero");
     }
-    cpp_int pp = p;
-    cpp_int qq = q;
-    if (qq < 0) {
-        pp = -pp;
-        qq = -qq;
-    }
-    if (pp == 0) {
-        return zero();
-    }
-    cpp_int g = gcd_int(pp, qq);
-    if (g != 1) {
-        pp /= g;
-        qq /= g;
-    }
-    if (qq == 1) {
-        return make_int(pp);
-    }
-    std::shared_ptr<RatData> d = std::make_shared<RatData>();
-    d->p = pp;
-    d->q = qq;
-    return ExprPtr(new Rational(d));
+    RatKey key{p, q};
+    return cached_expr(rational_factory_cache(), key,
+                       [&p, &q]() -> ExprPtr {
+        cpp_int pp = p;
+        cpp_int qq = q;
+        if (qq < 0) {
+            pp = -pp;
+            qq = -qq;
+        }
+        if (pp == 0) {
+            return zero();
+        }
+        cpp_int g = gcd_int(pp, qq);
+        if (g != 1) {
+            pp /= g;
+            qq /= g;
+        }
+        if (qq == 1) {
+            return make_int(pp);
+        }
+        std::shared_ptr<RatData> d = std::make_shared<RatData>();
+        d->p = pp;
+        d->q = qq;
+        return ExprPtr(new Rational(d));
+    });
 }
 
 ExprPtr make_int_str(const std::string& value) {
@@ -272,7 +315,7 @@ bool Rational::is_one() const { return data_->p == 1 && data_->q == 1; }
 std::string Rational::p_str() const { return data_->p.convert_to<std::string>(); }
 std::string Rational::q_str() const { return data_->q.convert_to<std::string>(); }
 
-std::size_t Rational::hash() const {
+std::size_t Rational::compute_hash() const {
     // Hash canonical binary limbs directly; equals() compares cpp_int values.
     // Decimal string conversion on every hash lookup was O(dps^2) plus heap
     // allocation per hash probe.  Skip leading zero limbs so any internal
@@ -304,7 +347,7 @@ ExprPtr Integer::make_str(const std::string& value) {
 
 ImaginaryUnit::ImaginaryUnit() : Atom() {}
 
-std::size_t ImaginaryUnit::hash() const {
+std::size_t ImaginaryUnit::compute_hash() const {
     return static_cast<std::size_t>(NodeKind_ImaginaryUnit) * 0x9e3779b97f4a7c15ULL;
 }
 
@@ -336,7 +379,7 @@ ExprPtr imaginary_unit() {
 
 Exp1::Exp1() : Atom() {}
 
-std::size_t Exp1::hash() const {
+std::size_t Exp1::compute_hash() const {
     return static_cast<std::size_t>(NodeKind_Exp1) * 0x9e3779b97f4a7c15ULL;
 }
 
@@ -346,7 +389,7 @@ bool Exp1::equals(const Basic& other) const {
 
 Pi::Pi() : Atom() {}
 
-std::size_t Pi::hash() const {
+std::size_t Pi::compute_hash() const {
     return static_cast<std::size_t>(NodeKind_Pi) * 0x9e3779b97f4a7c15ULL;
 }
 
@@ -368,7 +411,7 @@ ExprPtr pi() {
 
 ComplexInfinity::ComplexInfinity() : Atom() {}
 
-std::size_t ComplexInfinity::hash() const {
+std::size_t ComplexInfinity::compute_hash() const {
     return static_cast<std::size_t>(NodeKind_ComplexInfinity) * 0x9e3779b97f4a7c15ULL;
 }
 

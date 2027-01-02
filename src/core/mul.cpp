@@ -15,6 +15,7 @@
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -709,8 +710,16 @@ ExprPtr mul_impl(const std::vector<ExprPtr>& args) {
 
 }  // namespace
 
+typedef detail::ExprVecCache MulCache;
+
+MulCache& mul_cache() {
+    static MulCache* cache = new MulCache("Mul");
+    return *cache;
+}
+
 ExprPtr Mul::make(const std::vector<ExprPtr>& args) {
-    return mul_impl(args);
+    return detail::cached_expr(mul_cache(), args,
+                               [&args]() { return mul_impl(args); });
 }
 
 ExprPtr mul(const std::vector<ExprPtr>& args) {

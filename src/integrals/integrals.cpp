@@ -14,6 +14,7 @@
 #include "symcpp/printing/str.hpp"
 #include "symcpp/simplify/simplify.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 namespace {
@@ -356,69 +357,96 @@ void check_antiderivative_singular(const ExprPtr& e, const std::string& name,
         check_antiderivative_singular(e->args()[i], name, lower, upper);
 }
 
+detail::Expr2Cache& integrate_cache() {
+    static detail::Expr2Cache* cache = new detail::Expr2Cache("integrate");
+    return *cache;
+}
+
+detail::Expr2Cache& integrate_rational_cache() {
+    static detail::Expr2Cache* cache = new detail::Expr2Cache("integrate_rational");
+    return *cache;
+}
+
+detail::Expr4Cache& integrate_definite_cache() {
+    static detail::Expr4Cache* cache = new detail::Expr4Cache("integrate_definite");
+    return *cache;
+}
+
 }  // namespace
 
 ExprPtr integrate(const ExprPtr& expr, const ExprPtr& symbol) {
-    const std::string name = symbol_name(symbol);
-    // Compute the exact antiderivative first; unsupported integrands throw
-    // IntegralError from here and still propagate unchanged.
-    ExprPtr raw = integrate_inner(expr, symbol, name);
-    // Polynomial antiderivatives are already canonical expanded polynomials.
-    // Running the full simplify() pipeline here only factor_terms() out a
-    // common power (x**3/3 + x**2 + x -> x*(x**2/3 + x + 1)), diverging from
-    // SymPy's integrate result and dominating runtime on polynomial inputs.
-    if (is_expanded_polynomial_in(raw, name)) return raw;
-    try { return simplify(raw); }
-    catch (const std::exception&) {
-        // simplify()'s expansion pass conservatively rejects enormous
-        // exponents ("expand: exponent is too large in this slice"), which
-        // previously discarded an already-exact antiderivative such as
-        // x**(10**20+1)/(10**20+1).  integrate_inner's result is already in
-        // canonical core form, so fall back to it.
-        return raw;
-    }
+    detail::Expr2Key key{expr, symbol};
+    return detail::cached_expr(integrate_cache(), key,
+                               [&expr, &symbol]() -> ExprPtr {
+        const std::string name = symbol_name(symbol);
+        // Compute the exact antiderivative first; unsupported integrands throw
+        // IntegralError from here and still propagate unchanged.
+        ExprPtr raw = integrate_inner(expr, symbol, name);
+        // Polynomial antiderivatives are already canonical expanded polynomials.
+        // Running the full simplify() pipeline here only factor_terms() out a
+        // common power (x**3/3 + x**2 + x -> x*(x**2/3 + x + 1)), diverging from
+        // SymPy's integrate result and dominating runtime on polynomial inputs.
+        if (is_expanded_polynomial_in(raw, name)) return raw;
+        try { return simplify(raw); }
+        catch (const std::exception&) {
+            // simplify()'s expansion pass conservatively rejects enormous
+            // exponents ("expand: exponent is too large in this slice"), which
+            // previously discarded an already-exact antiderivative such as
+            // x**(10**20+1)/(10**20+1).  integrate_inner's result is already in
+            // canonical core form, so fall back to it.
+            return raw;
+        }
+    });
 }
 
 ExprPtr integrate_rational(const ExprPtr& expr, const ExprPtr& symbol) {
-    const std::string name = symbol_name(symbol);
-    // Accept polynomial and linear-denominator rational slices only.
-    if (!has_symbol(expr, name)) return mul(expr, symbol);
-    if (expr->is_Add()) {
-        ExprPtr r = zero();
-        for (auto& t : expr->args()) r = add(r, integrate_rational(t, symbol));
-        return simplify(r);
-    }
-    if (expr->is_Pow()) {
-        const ExprPtr& base = expr->args()[0];
-        const ExprPtr& ex = expr->args()[1];
-        ExprPtr a, b;
-        if (ex->is_Integer() && eq(ex, negative_one())) {
-            if (base->is_Symbol() && static_cast<const Symbol*>(base.get())->name() == name)
-                return log::make(symbol);
-            if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()))
-                return div(log::make(base), a);
+    detail::Expr2Key key{expr, symbol};
+    return detail::cached_expr(integrate_rational_cache(), key,
+                               [&expr, &symbol]() -> ExprPtr {
+        const std::string name = symbol_name(symbol);
+        // Accept polynomial and linear-denominator rational slices only.
+        if (!has_symbol(expr, name)) return mul(expr, symbol);
+        if (expr->is_Add()) {
+            ExprPtr r = zero();
+            for (auto& t : expr->args()) r = add(r, integrate_rational(t, symbol));
+            return simplify(r);
         }
-        throw IntegralError("integrate_rational: only polynomial and linear-denominator terms are supported in this slice");
-    }
-    return integrate(expr, symbol);
+        if (expr->is_Pow()) {
+            const ExprPtr& base = expr->args()[0];
+            const ExprPtr& ex = expr->args()[1];
+            ExprPtr a, b;
+            if (ex->is_Integer() && eq(ex, negative_one())) {
+                if (base->is_Symbol() && static_cast<const Symbol*>(base.get())->name() == name)
+                    return log::make(symbol);
+                if (linear_coeffs(base, name, &a, &b) && !eq(a, zero()))
+                    return div(log::make(base), a);
+            }
+            throw IntegralError("integrate_rational: only polynomial and linear-denominator terms are supported in this slice");
+        }
+        return integrate(expr, symbol);
+    });
 }
 
 ExprPtr integrate_definite(const ExprPtr& expr, const ExprPtr& symbol,
                            const ExprPtr& lower, const ExprPtr& upper) {
-    const std::string name = symbol_name(symbol);
-    if (!lower || !upper || !lower->is_Rational() || !upper->is_Rational())
-        throw IntegralError("integrate_definite: only finite rational endpoints are supported");
-    ExprPtr anti = integrate(expr, symbol);
-    check_antiderivative_singular(anti, name, lower, upper);
-    try {
-        ExprPtr hi = subst_eval(anti, name, upper);
-        ExprPtr lo = subst_eval(anti, name, lower);
-        return simplify(sub(hi, lo));
-    } catch (const IntegralError&) {
-        throw;
-    } catch (const std::exception& ex) {
-        throw IntegralError(std::string("integrate_definite: endpoint evaluation failed: ") + ex.what());
-    }
+    detail::Expr4Key key{expr, symbol, lower, upper};
+    return detail::cached_expr(integrate_definite_cache(), key,
+                               [&expr, &symbol, &lower, &upper]() -> ExprPtr {
+        const std::string name = symbol_name(symbol);
+        if (!lower || !upper || !lower->is_Rational() || !upper->is_Rational())
+            throw IntegralError("integrate_definite: only finite rational endpoints are supported");
+        ExprPtr anti = integrate(expr, symbol);
+        check_antiderivative_singular(anti, name, lower, upper);
+        try {
+            ExprPtr hi = subst_eval(anti, name, upper);
+            ExprPtr lo = subst_eval(anti, name, lower);
+            return simplify(sub(hi, lo));
+        } catch (const IntegralError&) {
+            throw;
+        } catch (const std::exception& ex) {
+            throw IntegralError(std::string("integrate_definite: endpoint evaluation failed: ") + ex.what());
+        }
+    });
 }
 
 }  // namespace symcpp

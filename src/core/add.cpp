@@ -14,6 +14,7 @@
 #include "core/internal.hpp"
 #include "core/numval_internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -23,7 +24,16 @@ ExprPtr Add::from_canonical_args(const std::vector<ExprPtr>& args) {
     return ExprPtr(new Add(args));
 }
 
-ExprPtr Add::make(const std::vector<ExprPtr>& args) {
+namespace {
+
+typedef detail::ExprVecCache AddCache;
+
+AddCache& add_cache() {
+    static AddCache* cache = new AddCache("Add");
+    return *cache;
+}
+
+ExprPtr add_make_impl(const std::vector<ExprPtr>& args) {
     detail::NumVal constant = detail::nv_zero();
 
     // Group like terms in sympy's Basic.compare order (upstream uses a
@@ -141,6 +151,12 @@ ExprPtr Add::make(const std::vector<ExprPtr>& args) {
     return Add::from_canonical_args(terms);
 }
 
+}  // namespace
+
+ExprPtr Add::make(const std::vector<ExprPtr>& args) {
+    return detail::cached_expr(add_cache(), args,
+                               [&args]() { return add_make_impl(args); });
+}
 ExprPtr add(const std::vector<ExprPtr>& args) {
     return Add::make(args);
 }

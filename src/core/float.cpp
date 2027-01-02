@@ -442,7 +442,7 @@ Float::Float(std::shared_ptr<const detail::FloatData> data)
 
 long long Float::prec() const { return data_->prec; }
 
-std::size_t Float::hash() const {
+std::size_t Float::compute_hash() const {
     std::size_t seed = static_cast<std::size_t>(NodeKind_Float);
     seed = hash_combine(seed, static_cast<std::size_t>(data_->mpf.sign));
     seed = hash_combine(seed, std::hash<cpp_int>()(data_->mpf.man));

@@ -33,6 +33,7 @@
 #include "core/exprtools_factors.hpp"
 #include "core/internal.hpp"
 #include "core/rat_internal.hpp"
+#include "core/cache_internal.hpp"
 
 namespace symcpp {
 
@@ -1737,52 +1738,89 @@ ExprPtr radsimp_handle(const ExprPtr& expr, bool symbolic, int max_terms);
 
 }  // namespace
 
+namespace {
+
+struct RadsimpKey {
+    ExprPtr expr;
+    bool symbolic;
+    int max_terms;
+};
+
+struct RadsimpKeyHash {
+    std::size_t operator()(const RadsimpKey& key) const {
+        std::size_t seed = std::hash<const void*>()(key.expr.get());
+        seed = hash_combine(seed, static_cast<std::size_t>(key.symbolic ? 1 : 0));
+        return hash_combine(seed, static_cast<std::size_t>(key.max_terms));
+    }
+};
+
+struct RadsimpKeyEq {
+    bool operator()(const RadsimpKey& a, const RadsimpKey& b) const {
+        return a.expr.get() == b.expr.get() && a.symbolic == b.symbolic &&
+               a.max_terms == b.max_terms;
+    }
+};
+
+typedef detail::MemoCache<RadsimpKey, ExprPtr, RadsimpKeyHash, RadsimpKeyEq>
+    RadsimpCache;
+
+RadsimpCache& radsimp_cache() {
+    static RadsimpCache* cache = new RadsimpCache("radsimp");
+    return *cache;
+}
+
+}  // namespace
+
 ExprPtr radsimp(const ExprPtr& expr_in, bool symbolic, int max_terms) {
-    std::pair<ExprPtr, ExprPtr> ca = rad_as_coeff_add(expr_in);
-    ExprPtr coeff = ca.first;
-    ExprPtr expr = ca.second;
-    if (eq(expr, zero())) {
-        return coeff;
-    }
-    std::pair<ExprPtr, ExprPtr> old = fraction(expr);
-    ExprPtr handled = radsimp_handle(expr, symbolic, max_terms);
-    std::pair<ExprPtr, ExprPtr> nd = fraction(handled);
-    ExprPtr n = nd.first;
-    ExprPtr d = nd.second;
-    if (!eq(old.first, n) || !eq(old.second, d)) {
-        if (!d->is_Atom()) {
-            ExprPtr old_n = n;
-            ExprPtr old_d = d;
-            n = signsimp(n);
-            d = signsimp(d);
-            detail::Factors u(mul(n, pow(d, negative_one())));
-            ExprPtr uexpr = u.as_expr();
-            std::pair<ExprPtr, ExprPtr> nd2 = fraction(uexpr);
-            n = nd2.first;
-            d = nd2.second;
-            if (eq(old.first, n) && eq(old.second, d)) {
-                n = old_n;
-                d = old_d;
+    RadsimpKey key{expr_in, symbolic, max_terms};
+    return detail::cached_expr(radsimp_cache(), key,
+                               [&expr_in, symbolic, max_terms]() -> ExprPtr {
+        std::pair<ExprPtr, ExprPtr> ca = rad_as_coeff_add(expr_in);
+        ExprPtr coeff = ca.first;
+        ExprPtr expr = ca.second;
+        if (eq(expr, zero())) {
+            return coeff;
+        }
+        std::pair<ExprPtr, ExprPtr> old = fraction(expr);
+        ExprPtr handled = radsimp_handle(expr, symbolic, max_terms);
+        std::pair<ExprPtr, ExprPtr> nd = fraction(handled);
+        ExprPtr n = nd.first;
+        ExprPtr d = nd.second;
+        if (!eq(old.first, n) || !eq(old.second, d)) {
+            if (!d->is_Atom()) {
+                ExprPtr old_n = n;
+                ExprPtr old_d = d;
+                n = signsimp(n);
+                d = signsimp(d);
+                detail::Factors u(mul(n, pow(d, negative_one())));
+                ExprPtr uexpr = u.as_expr();
+                std::pair<ExprPtr, ExprPtr> nd2 = fraction(uexpr);
+                n = nd2.first;
+                d = nd2.second;
+                if (eq(old.first, n) && eq(old.second, d)) {
+                    n = old_n;
+                    d = old_d;
+                }
+            }
+            n = expand_mul(n);
+            if (d->is_Number() || d->is_Add()) {
+                ExprPtr expr_g = gcd_terms(
+                    rad_raw_mul(std::vector<ExprPtr>{n, pow(d, negative_one())}));
+                std::pair<ExprPtr, ExprPtr> nd2 = fraction(expr_g);
+                ExprPtr n2 = signsimp(nd2.first);
+                ExprPtr d2 = signsimp(nd2.second);
+                if (d2->is_Number() ||
+                    count_ops(d2) <= count_ops(d)) {
+                    n = n2;
+                    d = d2;
+                }
             }
         }
-        n = expand_mul(n);
-        if (d->is_Number() || d->is_Add()) {
-            ExprPtr expr_g = gcd_terms(
-                rad_raw_mul(std::vector<ExprPtr>{n, pow(d, negative_one())}));
-            std::pair<ExprPtr, ExprPtr> nd2 = fraction(expr_g);
-            ExprPtr n2 = signsimp(nd2.first);
-            ExprPtr d2 = signsimp(nd2.second);
-            if (d2->is_Number() ||
-                count_ops(d2) <= count_ops(d)) {
-                n = n2;
-                d = d2;
-            }
-        }
-    }
-    ExprPtr body = rad_raw_mul(
-        std::vector<ExprPtr>{n, pow(d, negative_one())});
-    if (eq(coeff, zero())) return body;
-    return Add::make(std::vector<ExprPtr>{coeff, body});
+        ExprPtr body = rad_raw_mul(
+            std::vector<ExprPtr>{n, pow(d, negative_one())});
+        if (eq(coeff, zero())) return body;
+        return Add::make(std::vector<ExprPtr>{coeff, body});
+    });
 }
 
 namespace {
