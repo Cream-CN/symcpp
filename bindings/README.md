@@ -160,7 +160,7 @@ C++/C ABI 语义为唯一权威，本轮已把各语言绑定的默认参数与�
 - **`solve_congruence([], [])`**：统一交给 C ABI 返回 domain 错误（`status = 2`，消息 `ntheory: solve_congruence requires at least one congruence`），不再在 Swift 等绑定中改成 `InvalidArgument`。
 - **长度不匹配**：`crt` / `solve_congruence` 的模数与余数长度不一致统一为参数错误（Python 为 `ValueError`、Go 为 `error`，其余为 `SymError(InvalidArgument)`，消息统一为 `moduli and residues must have the same length` / `residues and moduli must have the same length`）。
 - **默认参数**：`primorial(n)` 的可选 `nth` 默认 `true`（C++ 默认值；F#/Go/Rust/Haskell 要求显式传入，显式语义一致）；`core(n)` 默认 `t = 2`；`divisor_count(n)` 默认 `modulus = 1`；`dra/drm(n)` 默认 `b = 10`；`evalf(expr)` 在支持可选参数的绑定默认 15 位；`is_nnf` 默认 `simplify = true`、`to_nnf` 默认 `simplify = true`、`to_anf` 默认 `deep = true`。
-- **验证覆盖**：最终并行审计后重跑 C++ CTest 86/86、Python 30、Rust 6、Go 6（含 vet/race）、Java 120、Swift 272（含 ASan/LSan）、D 全部断言、Haskell 全部断言（`-Wall` 零警告、`LC_ALL=C`）、C# 112、F# 105、VB.NET 113（.NET SDK 10.0.405 Linux `net10.0`）；示例均运行成功。Fortran 补丁已在 Windows 上用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例（`ifort` 不保证可用）。
+- **验证覆盖**：最终并行审计后重跑 C++ CTest 86/86、Python 30、Rust 6、Go 6（含 vet/race）、Java 120、Swift 272（含 ASan/LSan）、D 全部断言、Haskell 全部断言（`-Wall` 零警告、`LC_ALL=C`）、C# 112、F# 105、VB.NET 113（.NET SDK 10.0.405 Linux `net10.0`）；示例均运行成功。Windows PC 上另重跑 C++ CTest **86/86**（MSYS2 g++ 16.2.0 + CMake Release），以及 C#/F#/VB.NET 的 `net10.0` 与 `net472` 双目标（各 112/105/113 项检查全部通过，.NET SDK 11.0.101）；Fortran 补丁已在 Windows 上用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例（`ifort` 不保证可用）。GitHub Actions `Build` 运行 53287790783 的 Test、Bindings（含 Swift 6.0.3）与 Pre-Release 任务全部成功，`Build` 预发布已更新至 `f390b7c`。
 
 ## 统一错误与线程约定
 

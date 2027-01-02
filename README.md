@@ -4,13 +4,13 @@ SymC++ 是用 C++14 重新实现 [SymPy](https://github.com/sympy/sympy) 的非�
 
 实现方式是逐模块对照 SymPy 源码改写：保留原有的类名、函数名、规范化规则和打印规则，用同一批黄金用例在 SymPy 与 C++ 两侧逐字符比对。当前已对齐的上游基准为 `sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`（2026-12-26）。
 
-> 项目目前尚未发布正式版本。每个指向 `master` 分支的 PR 会自动构建、运行全量测试，并发布名为 **Build** 的滚动预发布包。
+> 项目目前尚未发布正式版本。每个指向 `master` 分支的 PR 以及每次推送到 `master` 的提交都会自动构建、运行全量测试，并发布名为 **Build** 的滚动预发布包。
 
 ## 上游同步
 
 - **已对齐基准**：`sympy/sympy` 提交 `0e98924aa6e5aee612cbe94dcce0f2af10583a86`（`Merge pull request #31901 from smichr/frac1`）。
 - **持续跟进**：以 `sympy/sympy` 的 `master` 分支为上游，后续更改按模块评估影响并移植到 C++ 实现；每批同步同时更新对应黄金用例、API 测试与 [`docs/symcpp-mapping.md`](docs/symcpp-mapping.md)。
-- **最近检查**：2027-01-02，上游 `master` HEAD 为 `59a0426eac5f03860db0bdd5ca8f6cfc265a1269`；自 `0e98924` 起的更改正在进行影响评估与移植。
+- **最近检查**：2027-01-02，上游 `master` HEAD 为 `59a0426eac5f03860db0bdd5ca8f6cfc265a1269`；已完成自 `0e98924` 起 58 个提交 / 78 个改动文件的影响评估：本批没有影响当前 C++ 已实现切片的确定可移植修复（52 个文件位于未实现模块或接口，17 个仅类型/等价重构/包装/清理（含 6 个未实现打印器），5 个仅文档/CI/元数据，2 个为不存在的 Py2 缺陷，1 个仅内部行为等价重构，1 个仅类型标注），黄金基准保持 `0e98924`，全量 CTest 仍 **86/86** 通过。逐类结论与后续移植要点（含 `bool_map` 重写、`intervals`/`ring_series`、Range、heurisch、eigenvals simplify、separatevars/trigsimp、pretty 等）见 [`docs/symcpp-mapping.md`](docs/symcpp-mapping.md) 第 15 批。
 - **上游差异**：参见 [`0e98924...master` 对比](https://github.com/sympy/sympy/compare/0e98924aa6e5aee612cbe94dcce0f2af10583a86...master)。
 
 ## 当前状态
@@ -109,7 +109,7 @@ int main(void) {
 | Java | [`bindings/java`](bindings/java) | JNI 绑定（包 `symcpp`，`Sym` + `Expr`），支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与 jar |
 | Swift | [`bindings/swift`](bindings/swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + Swift 封装），`Expr`/`Sym`，支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与示例 |
 
-十一种绑定均已具备编译/测试记录（Python 30 项、Rust 6 项、Go 6 项、Haskell 全部断言、D 全部断言；C# 112 项、F# 105 项、VB.NET 113 项；Java 120 项；Swift 272 项；Fortran 已在 Windows PC 使用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例，`ifort` 不保证可以使用）。其中 C#/F#/VB.NET 本轮在 Linux `.NET SDK 10.0.405` `net10.0` 上通过，此前在 Windows PC 上基于 .NET 10 与 .NET Framework 4.7.2 参考程序集验证了 `net10.0` 与 `net472`；Java 在 Linux 云主机使用 OpenJDK 17（`--release 8`）构建并通过测试；Swift 在 Linux 云主机使用官方 Swift 6.0.3（Ubuntu 22.04）构建并通过 272 项检查、ASan/LeakSanitizer 与示例；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
+十一种绑定均已具备编译/测试记录（Python 30 项、Rust 6 项、Go 6 项、Haskell 全部断言、D 全部断言；C# 112 项、F# 105 项、VB.NET 113 项；Java 120 项；Swift 272 项；Fortran 已在 Windows PC 使用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例，`ifort` 不保证可以使用）。其中 C#/F#/VB.NET 本轮在 Linux `.NET SDK 10.0.405` `net10.0` 上通过，本轮同时在 Windows PC（.NET SDK 11.0.101、.NET 10 运行时与 .NET Framework 4.7.2 参考程序集）上通过 `net10.0` 与 `net472` 各 112/105/113 项检查；Java 在 Linux 云主机使用 OpenJDK 17（`--release 8`）构建并通过测试；Swift 在 Linux 云主机使用官方 Swift 6.0.3（Ubuntu 22.04）构建并通过 272 项检查、ASan/LeakSanitizer 与示例；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
 
 绑定统一使用 C ABI 的表达式与多项式语义：语言侧对象拥有对应句柄并负责释放，错误经各语言异常或错误返回传递。
 
@@ -133,7 +133,7 @@ int main(void) {
 | `docs/symcpp-mapping.md` | SymPy → C++ 模块对应表、边界说明与基准数据 |
 | `sympy/` | 当前同步基准的上游 SymPy 参考源码（用于生成与核对基准，随同步更新） |
 | `tools/` | 辅助生成脚本 |
-| `.github/workflows/symcpp-build.yml` | master PR 构建、测试与 `Build` 预发布工作流 |
+| `.github/workflows/symcpp-build.yml` | master PR 与 master push 构建、测试与 `Build` 预发布工作流 |
 
 ## 已知边界
 

@@ -3,6 +3,9 @@
 上游冻结基准：`Cream-CN/symcpp` master `0e98924aa6e5aee612cbe94dcce0f2af10583a86`
 （与上游 `sympy/sympy` 同一提交）。C++ 代码直接照该提交的 Python 源码逐模块改写；
 类名、函数名、目录层次、规范化规则与打印规则保持一一对应。
+最近一次上游同步评估：2027-01-02 检查到 `sympy/sympy` `59a0426eac5f03860db0bdd5ca8f6cfc265a1269`
+（自基准起 58 个提交、78 个改动文件），逐类结论见“第 15 批”；黄金用例生成器仍绑定
+冻结参考树 `0e98924`，本批未产生需要更新的黄金用例。
 
 ## 约定
 
@@ -157,7 +160,11 @@
 - `logic.boolalg` 当前是命题逻辑切片：`relational`（关系式/集合）、`evaluate=False`、
   `bool_map`、`simplify_univariate`、`binary_symbols` 尚未纳入；`simplify_logic` 的
   `deep` 参数保留签名但不影响结果（上游只作用于关系式）。`And`/`Or` 保留 `commutative=True`
-  假设，`BooleanTrue/False` 等其余布尔节点无种子假设。
+  假设，`BooleanTrue/False` 等其余布尔节点无种子假设。上游 `59a0426` 已把 `bool_map`
+  重写为结构匹配 + ANF/连通分量 + `_matrix_match` 算法（新增 `force` 参数，>8 变量非
+  `force` 报错，拒绝 Relational），本批评估记录于第 15 批；当前切片仍不包含 `bool_map`，
+  后续新增该切片时按新算法实现并配独立回归测试（冻结 `0e98924` 的旧 `bool_map` 行为
+  已不适用，不能直接生成新黄金）。
 - `logic.boolalg` 的打印遵循上游 `StrPrinter`/`ReprPrinter`：`True`/`False`、`~x`、
   `&`/`|`/`^` 的优先级与括号规则、`Implies(x, y)`/`Equivalent(x, y)`/`ITE(x, y, z)`
   函数式打印；`Nand`/`Nor`/`Xnor`/`Exclusive` 无持久节点，构造时求值为 `Not(And/Or/Xor)`。
@@ -1540,6 +1547,48 @@
 |---|---|---|
 | Fortran 构建脚本 | `bindings/fortran/CMakeLists.txt` 识别 `IntelLLVM`（`ifx`）：Windows 使用 `/warn:all /stand:f08`，其他平台使用 `-warn all -stand f08`，GNU Fortran 保持 `-Wall -Wextra -std=f2008`；Windows 下 `find_file` 同时识别 `symcpp_c.lib` 与 `libsymcpp_c.dll.a`；CTest 在 CMake ≥ 3.22 使用 `ENVIRONMENT_MODIFICATION` 前置 `PATH`，修复 Windows 分号路径被当作列表分隔符导致的运行环境问题 | Windows PC：Intel Fortran `ifx` 2026.1.1（IntelLLVM）、MSVC 14.44 `link.exe`、Windows SDK 10.0.26100.0、CMake 4.3 + Ninja；使用最新源码重建 `build/windows/symcpp_c.dll` 后，`ctest` 1/1 通过、`symcpp_fortran_example` 输出正常 |
 | Fortran 编译器支持说明 | 文档明确：Windows 上已验证 `ifx`；经典 `ifort` 未验证且不保证可以使用 | `bindings/fortran/README.md`、`bindings/README.md`、`README.md`、`docs/symcpp-mapping.md` 同步说明 |
+
+### 第 15 批：上游 SymPy 同步评估（`0e98924` → `59a0426`）
+
+2027-01-02 对上游 `sympy/sympy` `0e98924aa6e5aee612cbe94dcce0f2af10583a86` →
+`59a0426eac5f03860db0bdd5ca8f6cfc265a1269`（58 个提交、78 个改动文件）逐文件评估，
+对照当前 C++ 已实现切片与接口判定影响。**结论：本批没有影响当前已实现切片的确定可移植
+修复，未修改 C++ 源码、测试或黄金用例（`git diff` 仅文档）；黄金基准保持 `0e98924`，
+全量 CTest 仍为 86/86。** 分类统计（按 78 个文件计）：不适用/未移植 52、仅类型/等价
+包装或重命名 7、仅类型/等价重构（打印器）4、未实现打印器（含仅类型/清理）6、
+仅文档/CI/元数据 5、Py2 缺陷不存在（timeutils）2、仅内部重构行为等价 1、仅类型标注 1；
+**已移植 0 项**。
+
+| 模块 / 上游改动 | 判定与本批处理 | 说明与后续移植要点 |
+|---|---|---|
+| 逻辑：`logic/boolalg.py`（`bool_map` 全量重写，新增 `force`、ANF/结构匹配/连通分量/矩阵匹配）、新增 `logic/_matrix_match.py` 及 `test_boolalg.py`/`test_matrix_match.py` 新用例 | **不适用 / 仍未移植（后续切片再评估）**，本批不改代码 | 当前 symcpp `logic.boolalg` 切片明确未包含 `bool_map`（`include/symcpp/logic/boolalg.hpp` 注释），既有节点、`simplify_logic`、`SOPform/POSform`、`truth_table`、`anf_coeffs` 未受上游改动。未来移植 `bool_map` 需按 59a0426 实现：结构 `walk`、重复变量 `fingerprint/match_repeated`、`anf_data`（`doit` 重建 + 真值表 `anf_coeffs`，>8 变量且非 `force` 抛 ValueError、Relational 拒绝）、`components` 与 `_matrix_match`（行/列重排匹配，迭代栈避免递归限制）、`finish`（`count_ops` 比较、未映射变量置 `False`、映射为插入序 dict）、返回 `False` 语义；冻结 golden 无 `bool_map` 用例，届时需用上游新版本生成独立基线而非 `0e98924`。注意 `POSform` 既有空输入语义保持冻结基准。 |
+| 逻辑：`logic/algorithms/minisat22_wrapper.py`（`all_models=True` 不可满足时产出 `[False]`）、`test_inference.py`（minisat/CNF 用例） | **不适用（无 `satisfiable`/minisat 接口）** | 当前只移植了 `boolalg` 布尔代数，无 SAT 求解器/模型枚举；未来实现时 `all_models=True` 不可满足须保留 `[False]` 哨兵。 |
+| 假设：`assumptions/cnf.py`（`CNF._not()` 对空子句集/含空子句集返回重言式/矛盾式） | **不适用（assumptions CNF 类未移植）** | `src/core/assumptions.cpp` 仅有 `ask` 规则闭包；注意与 `logic.boolalg.to_cnf` 是两套实现，后者不受影响。 |
+| 核心：`core/expr.py`（`_expand_hint(expr, hint, deep, hints)` 签名由 `**hints` 改为显式参数，递归显式传 `True`） | **仅内部重构（行为等价，不适用）** | `src/core/expand.cpp` 的 `expand_hint_walk` 递归已硬编码 `true`、顶层传 `opts.deep`，与修改后上游一致；`Mul._eval_expand_mul` 的 `deep` 分支同为死路径；golden 442 条与 API 测试覆盖。 |
+| 矩阵：`matrices/eigen.py`（`_eigenvals_dict` 在 `simplify` 后键冲突时累加 multiplicity）及 `test_eigen.py`（三角符号矩阵用例） | **当前切片不适用（无 `simplify`/`multiple` 接口）** | symcpp `eigenvals(bool)` 仅支持精确有理矩阵、返回 `vector<pair<ExprPtr,int>>`，无 dict 推导覆盖；`add_root` 已按 `eq` 合并重数。未来加入 `simplify=`/`multiple=` 时须按简化后 key 累加重数并按重数展开 `multiple=True`，同时补符号矩阵特征值支持（当前无 `sin/cos` 等函数节点）。 |
+| 时间工具：`utilities/timeutils.py`（`func.func_name` → `func.__name__`）及 `test_timeutils.py`（`timethis` 用例） | **不适用（Py2 缺陷不存在）** | C++ `timethis(name, func)` 使用显式名字参数，不内省函数名；`tests/utilities/utilities_api_test.cpp` 已覆盖输出含名字、嵌套、异常恢复与开关；无需补测试。 |
+| 整数函数：`functions/elementary/integers.py`（实为 `frac.__ge__/__gt__` 比较分支修复，非 floor/ceiling）及 `test_integers.py` | **不适用（`frac`/`floor`/`ceiling`/`Max`/`Min` 未移植）** | `src/functions/elementary/` 仅有 `exp/log`；未来移植 `frac` 时须保留三值判定顺序修复及 `Max/Min(frac(y), 1)` 测试。 |
+| 化简：`simplify/simplify.py`（`_separatevars` 递归须 `separatevars(a, force=force)`，原位置传参把布尔错传给 `symbols` 并丢 `force`）、`simplify/trigsimp.py`（仅 `method != 'old'` 时弹出 `deep/recursive`）及对应测试 | **不适用 / 仍待处理（`separatevars`、`trigsimp` 未实现）** | 现有 `powsimp`/`radsimp`/`simplify` 切片无同构递归参数错位；未来移植须携带这两处修复与新增断言（`separatevars(2*(x*y)**z, force=True) == 2*x**z*y**z`、`trigsimp(log(2*sin(x)**2 + 2*cos(x)**2), method='old', deep=True) == log(2)`）。 |
+| 打印器：`printing/{str,repr,latex,printer}.py`（`Generic[str]`、注解、`super()` 等价重构、`emptyPrinter -> str`） | **仅类型/等价重构（无行为变化）** | 三个打印器输出规则未变；C++ 无泛型 `Printer` 基类。 |
+| 打印器：`printing/pretty/pretty.py`（`_print_stringPict` → `_print_prettyForm`、空格占位改 `prettyForm`、`_hprint_vseparator` 改 `prettyForm`、`_print_ConditionSet` 去重复打印）及 pretty 测试 | **不适用（pretty 未实现）/ 仍待处理** | 含 3 处真实 bug 修复；未来实现 pretty 切片时必须整体带上，并补单元素元组 `prettyForm` 回归测试。 |
+| 打印器：`printing/{mathml,smtlib,llvmjitcode,aesaracode,theanocode}.py`（类型/注解调整）、`printing/pycode.py`（删除一行自导入） | **不适用（打印器未实现）+ 仅类型/清理** | symcpp `src/printing` 仅 str/repr/latex，`codegen` 仅 ccode/pycode；上游 `pycode` 为纯清理，无行为变化。 |
+| 多项式：`polys/{densebasic,euclidtools,polyclasses,sqfreetools,domains/gaussiandomains,zippel,rootoftools}.py` | **仅类型/等价包装/重命名（无行为变化）** | 多为 `_dup`/`_dmp` 类型化包装、变量重命名与 `discriminant` 等价 `return`；symcpp 无 dense/euclid/ring/field/Gaussian 域对应实现。 |
+| 多项式：`polys/polytools.py`（`intervals` 列表分支：`all=True` 对列表报 NotImplementedError、`sqf=True` 逐多项式 `sqf_part`）、`polys/densearith.py`（`dup_series_mul` 估值截断、`dup_series_sqr` 截断、Karatsuba 递归改 `dup_series_sqr`）、`polys/fields.py`（`FracElement.evaluate` 多项式/有限域 ground 域返回域元素）、`polys/ring_series.py`（`_rs_mul_high`/`rs_nth_root`/`rs_series_inversion` 边界修复）及对应测试 | **不适用（功能未移植）；future 移植须复现** | symcpp `Poly` 切片无 `intervals`/根隔离、无 dense series（`src/series/series.cpp` 为定长 Taylor 级数，输入天然截断，无同构估值越界）、无 `FracField`/多项式 ground、无 `ring_series`；`domain.hpp` 的 FractionField/Gaussian 标志未启用。未来实现 `intervals` 时列表分支须拒绝 `all=True` 并支持 `sqf`；实现 dense series 时须按 n 截断输入并收缩 `min(n, len(f)+len(g)-1)`；实现 `ring_series` 时注意 `prec<=0` 与 Newton 高阶残差用例。黄金 `golden_polytools.tsv` 不含 `intervals`。 |
+| 积分：`integrals/integrals.py`（仅 `SymbolLimits` typing 扩展）、`integrals/heurisch.py`（`poly_coeffs` 改为局部 `coeffs=list(...)`，避免多次调用累积重复符号进入 `PolyRing`）及 `test_heurisch.py`（issue 31902） | **仅类型标注 / 不适用（heurisch 未实现）** | 当前积分切片仅手写多项式、线性分母 exp/log 与分部积分子集，无 Heurisch/PolyRing；未来移植 heurisch 须保留局部拷贝与 `ring.symbols` 唯一性回归测试。 |
+| 数论：`ntheory/elliptic_curve.py`（`torsion_points` 一般 Weierstrass 整数化/短 Weierstrass 映射、候选点枚举与 1..12 倍点判阶）及测试 | **不适用（椭圆曲线模块未实现）** | 当前 `ntheory` 切片仅素数/分解/模运算/剩余/数位；未来实现需 `cpp_int` 配套 `divisors(generator=True)` 与有理数运算。 |
+| 集合：`sets/fancysets.py`（Range 符号步长用 `ceiling` 统一规范化）、`sets/handlers/issubset.py`（整数 Range 子集整除/端点规则）及测试 | **不适用（`Range` 未移植）** | 当前集合切片仅 FiniteSet/有限 Interval/Union/Intersection/Complement；未来实现 Range 时须用统一 `ceiling` 规范化并对整数步长集合启用整除子集规则。 |
+| 求解器：`solvers/tests/test_solveset.py`（solveset 实域零点测试新增） | **不适用（`solveset` 未移植）** | 当前 `solvers` 切片为 `solve`/一元有理不等式/一阶 ODE；仅测试新增无源码改动。 |
+| 未实现模块：`combinatorics/{permutations,free_groups}.py`、`functions/special/tensor_functions.py`、`geometry/{line,point,polygon,util}.py`、`vector/coordsysrect.py`、`physics/quantum/innerproduct.py` 及对应测试 | **不适用（模块均未移植）** | 为未来移植记录要点：`Permutation.max/min` 改返回错位位置下标并修恒等排列 ValueError；`free_groups.power_of` 加空词守卫；`LeviCivita` 改用 `sign()`（依赖未移植 `sign` 节点）；`geometry.Line.contains` 对非序列先返回 False；`point.affine_rank` 使用精确 Rational 且依赖缺失的 `Matrix.rank`；`RegularPolygon.scale` 支持中心/负缩放但依赖缺失 `Piecewise`；`idiff` 的 `Function` 分支补 `dep=set()`；`CoordSys3D` 修 `_check_strings('variable_names', variable_names)` 误用、迭代器物化顺序、移除死方法与空逆变换守卫；`InnerProduct` 错误信息用 `bra` 而非 `ket`。 |
+| 文档 / CI / 元数据：`doc/requirements.txt`、`doc/src/_static/custom.css`、`doc/src/modules/printing.rst`、`.github/workflows/runtests.yml`、`.mailmap` | **仅文档/CI/元数据（不改）** | 按任务约束不改 `.github/workflows`；vendored `sympy/` 冻结参考树保持 `0e98924` 不变，确保黄金生成可复现。 |
+
+### 第 16 批：Windows 全量回归、Build 工作流与推送验证
+
+| 范围 | 内容 | 验证 |
+|---|---|---|
+| Windows C++ 全量回归 | Windows PC 使用 MSYS2 g++ 16.2.0、CMake 4.3、Ninja Release 配置构建 `build` | 全量 CTest **86/86** 通过 |
+| .NET Windows 双目标回归 | Windows PC（.NET SDK 11.0.101、.NET 10 运行时、.NET Framework 4.7.2 参考程序集）基于最新绑定源码构建 `net10.0` 与 `net472` | C# **112**、F# **105**、VB.NET **113** 项检查在两个目标均通过，均 0 警告 0 错误 |
+| 推送与 GitHub Actions | 将最新提交推送到远端 `dev`（`ac19745`），合并 `master` 并推送 `e38a706`，再推送工作流更新 `f390b7c`；`symcpp-build.yml` 增加 `master` push 触发并保留 `master` PR 触发 | 工作流运行 53287790783：Test、Bindings（Python/Go/Rust/Fortran/Haskell/D/Java/**Swift 6.0.3**/C#/F#/VB.NET）、Pre-Release 全部成功；`Build` 预发布刷新为 `Build pre-release (master f390b7c...)`，资产 `symcpp-0.1.0-linux-x86_64.tar.gz`（约 4.4 MB） |
+| 上游 SymPy 同步评估 | 完成 `0e98924` → `59a0426` 的 58 提交/78 文件逐类评估（详见第 15 批），无适用修复、无源码改动 | VM CTest **86/86** 保持通过 |
 
 ## 语言绑定
 
