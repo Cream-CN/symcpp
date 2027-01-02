@@ -1454,7 +1454,37 @@
 | 结构哈希缓存（`include/symcpp/core/basic.hpp`、`src/core/basic.cpp` 及各原子 override） | `Basic` 增加 `mutable bool hash_cached_` 与 `mutable std::size_t hash_cache_`；`hash()` 改为非虚入口，首次计算后缓存，原各节点哈希实现改名为 `compute_hash()` override（`Symbol`/`Rational`/`Float`/`ImaginaryUnit`/`Exp1`/`Pi`/`ComplexInfinity`/布尔常量），组合节点仍递归组合子节点哈希 | 结构相等且指针不同的表达式哈希一致、重复 `hash()` 稳定；全量 CTest 81/81 通过。测试版按用户要求不保留 ABI 兼容（`Basic` 对象布局变更，所有 TU 重编） |
 | 构造器缓存（`Symbol`、`Integer`、`Rational`、`Pow`、`exp`、`log`、`Add`、`Mul`、`factorial`/`subfactorial`/`factorial2`/`RisingFactorial`/`FallingFactorial`/`binomial`） | 对应 SymPy `Symbol.__xnew_cached_`、`Integer/Rational/Pow/AssocOp.__new__`、`DefinedFunction.__new__` 与阶乘族构造器的 `@cacheit`。键为输入指针/值并**在键中持有 `ExprPtr` 强引用**（防止输入节点销毁后地址复用导致错误命中）；`Add::make`/`Mul::make` 以 `std::vector<ExprPtr>` 指针序列为键，`Integer`/`Rational` 以 `cpp_int`/`(p,q)` 值对为键，`Symbol` 以名称为键。命中时返回同一节点（提升 `eq()` 指针快路径命中率与构造共享） | `Symbol` 重名返回同指针；`Integer/Rational/Pow/exp/log/Add/Mul/factorial/...` 重复调用返回同指针；`clear_cache()` 后重置为重新分配；`Rational(2,4)` 与 `Rational(1,2)` 键不同但结构相等且打印 `1/2`；`log::make(null)` 抛 `BaseCoreError` 且不污染缓存；`cache_api_small` 验证 LRU 淘汰顺序 |
 | 顶层纯函数缓存（`expand`、`simplify`、`logcombine`、`inversecombine`、`signsimp`、`powsimp`、`powdenest`、`radsimp`、`factor_terms`、`gcd_terms`、`series`、`limit`、`integrate`、`integrate_rational`、`integrate_definite`、`solve`、`evalf`） | 包括 `expand_log/expand_mul/...` 等包装器（它们最终走 `expand(expr, options)` 的缓存）。键包含 `ExprPtr` 与全部影响语义的选项字段：`ExpandOptions` 全部 16 个选项、`SimplifyOptions` 的 `ratio/rational/inverse/doit`（自定义 `measure` 函数对象无法安全比较，此时显式旁路缓存）、`PowsimpOptions(combine/deep/force)`、`powdenest(force)`、`radsimp(symbolic/max_terms)`、`factor_terms`/`gcd_terms` 各布尔项、`series(expr,symbol,n)`、`limit(expr,symbol,point,direction)`、`integrate` 的参数/上下限、`solve(equation,symbol)`、`evalf(expr,n,maxn,chop,strict)`；`series` 值带专用调试比较器（order + symbol + removeO 结构相等），`solve` 向量逐元素 `eq` 比较。`simplify(expr)` 与 `solve(equation)` 改为转发到缓存重载，保证单参数/双参数入口共享缓存 | 选项不同不会串缓存（`expand` 不同选项 `currsize>=2`；`expand_log(log(2*x))` 返回 `log(2) + log(x)` 而 `expand_mul` 保持 `log(2*x)`；`series` 阶数、`evalf` 精度、`logcombine` force 均分键）；抛异常的调用（`expand` 非法 modulus、`limit(1/x,x,0)`）不得缓存；`simplify` 自定义 measure 每次调用都执行且不改变默认缓存；`solve(equation)` 复用 `(equation,symbol)` 缓存。`integrate_rational` 的 `x**-1 -> log(x)` 等结果由原有 golden 测试复核 |
-| 性能与回归验证 | 24 项微基准（VM Linux/Release `-O3 -DNDEBUG`，Boost 1.74，无 GMP）：开启缓存后热循环相对缓存前 C++ 几何平均加速 **19.38×**，24/24 项均更快（如 `simplify_rat_mix` 1024.29→2.16 µs、`solve_cubic` 79.57→0.55 µs、`expand_log_2pow2048_plus1` 323.88→6.22 µs、`series_exp12` 915.44→13.44 µs、`matrix_det5` 137.09→10.96 µs）。`clear_cache()` 强制每次都 miss 的冷路径下，构造器/内部递归缓存仍使多项算法优于无缓存（如 `expand_multinomial12` 303.6→156.7 µs、`series_exp12` 988.0→241.6 µs），小算子开销约 0–17%（如 `evalf_pi200` 4.7→5.5 µs、`expand_log_2pow2048_plus1` 345.8→363.6 µs）。对冻结 SymPy：缓存后热循环 24/24 快于 SymPy warm（几何平均 128.3×），24/24 快于 SymPy fresh（几何平均 449.4×），全部 24 项输出与 SymPy 逐字符一致（`matrix_inv4` 仅原有列宽空白差异） | 全量 CTest **81/81** 通过（原 74 项 + 7 个缓存变体）；输出与缓存前一致（24 项样本逐字符一致）；`cache_api_debug` 与 `robustness` 通过；未改 `sympy/` 冻结上游源码 |
+| 性能与回归验证 | 24 项微基准（VM Linux/Release `-O3 -DNDEBUG`，Boost 1.74，无 GMP）：开启缓存后热循环相对缓存前 C++ 几何平均加速 **19.38×**，24/24 项均更快（如 `simplify_rat_mix` 1024.29→2.16 µs、`solve_cubic` 79.57→0.55 µs、`expand_log_2pow2048_plus1` 323.88→6.22 µs、`series_exp12` 915.44→13.44 µs、`matrix_det5` 137.09→10.96 µs）。`clear_cache()` 强制每次都 miss 的冷路径下，构造器/内部递归缓存仍使多项算法优于无缓存（如 `expand_multinomial12` 303.6→156.7 µs、`series_exp12` 988.0→241.6 µs），小算子开销约 0–17%（如 `evalf_pi200` 4.7→5.5 µs、`expand_log_2pow2048_plus1` 345.8→363.6 µs）。对冻结 SymPy：缓存后热循环 24/24 快于 SymPy warm（几何平均 128.3×），24/24 快于 SymPy fresh（几何平均 449.4×），全部 24 项输出与 SymPy 逐字符一致（`matrix_inv4` 仅原有列宽空白差异） | 全量 CTest **81/81** 通过（原 74 项 + 7 个缓存变体；`cache_api` 变体新增缓存名映射断言）；输出与缓存前一致（24 项样本逐字符一致）；`cache_api_debug` 与 `robustness` 通过；未改 `sympy/` 冻结上游源码 |
+
+### 缓存名 ↔ 冻结 SymPy 函数对应表
+
+`include/symcpp/core/cache.hpp` 新增 `SympyCacheMapping { sympy_function, direct_cacheit }`、`sympy_cache_mapping(name)` 与 `sympy_cache_mapping_names()`：映射表为静态表，不依赖缓存对象是否已经懒注册；未知缓存名与 `cache_info` 一样抛 `std::out_of_range("unknown symcpp cache: ...")`。`direct_cacheit=true` 表示冻结 SymPy 在该函数上直接使用 `@cacheit`；`false` 表示 C++ 在该顶层入口额外加缓存，冻结 SymPy 的缓存落在内部子步骤或其他入口。当前 31 个缓存名中 15 个直接对应 7 个 SymPy `@cacheit` 函数，另外 16 个为 C++ 额外缓存。
+
+直接对应（`direct_cacheit=true`）：
+
+| C++ 缓存名 | SymPy 函数 |
+|---|---|
+| `Symbol` | `sympy.core.symbol.Symbol.__xnew_cached_` |
+| `Integer` | `sympy.core.numbers.Integer.__new__` |
+| `Rational` | `sympy.core.numbers.Rational.__new__` |
+| `Pow` | `sympy.core.power.Pow.__new__` |
+| `Add`、`Mul` | `sympy.core.operations.AssocOp.__new__` |
+| `exp`、`log`、`factorial`、`subfactorial`、`factorial2`、`RisingFactorial`、`FallingFactorial`、`binomial` | `sympy.core.function.DefinedFunction.__new__` |
+| `expand` | `sympy.core.expr.Expr.expand` |
+
+额外缓存（`direct_cacheit=false`）：
+
+| C++ 缓存名 | 概念上对应的 SymPy 入口 |
+|---|---|
+| `simplify`、`logcombine`、`inversecombine`、`signsimp` | 各自 `sympy.simplify.simplify.<name>` |
+| `powsimp`、`powdenest` | `sympy.simplify.powsimp.powsimp` / `powdenest` |
+| `radsimp` | `sympy.simplify.radsimp.radsimp` |
+| `factor_terms`、`gcd_terms` | `sympy.core.exprtools.factor_terms` / `gcd_terms` |
+| `series` | `sympy.series.series.series` |
+| `limit` | `sympy.series.limits.limit` |
+| `integrate`、`integrate_rational`、`integrate_definite` | `sympy.integrals.integrals.integrate`（后两者分别为有理函数切片与定积分路径） |
+| `solve` | `sympy.solvers.solvers.solve` |
+| `evalf` | `sympy.core.evalf.EvalfMixin.evalf`（`N` 共用） |
 
 ## 构建与测试
 

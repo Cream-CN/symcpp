@@ -57,6 +57,92 @@ void require_cached_ptr(const ExprPtr& a, const ExprPtr& b,
     require(eq(a, b), what + ": cached values must compare equal");
 }
 
+void test_mapping() {
+    const std::vector<std::string> names = sympy_cache_mapping_names();
+    require(names.size() == 31,
+            "mapping: expected 31 mapped cache names");
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (i > 0) {
+            require(names[i - 1] < names[i],
+                    "mapping: mapped names must be sorted and unique");
+        }
+        const SympyCacheMapping mapping = sympy_cache_mapping(names[i]);
+        require(!mapping.sympy_function.empty(),
+                "mapping: sympy function name must not be empty");
+    }
+
+    std::size_t direct_count = 0;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (sympy_cache_mapping(names[i]).direct_cacheit) ++direct_count;
+    }
+    require(direct_count == 15,
+            "mapping: expected 15 direct @cacheit correspondences");
+
+    const SympyCacheMapping symbol = sympy_cache_mapping("Symbol");
+    require(symbol.direct_cacheit &&
+                symbol.sympy_function ==
+                    "sympy.core.symbol.Symbol.__xnew_cached_",
+            "mapping: Symbol should map to Symbol.__xnew_cached__");
+    const SympyCacheMapping add_map = sympy_cache_mapping("Add");
+    const SympyCacheMapping mul_map = sympy_cache_mapping("Mul");
+    require(add_map.direct_cacheit && mul_map.direct_cacheit &&
+                add_map.sympy_function ==
+                    "sympy.core.operations.AssocOp.__new__" &&
+                mul_map.sympy_function == add_map.sympy_function,
+            "mapping: Add/Mul should share AssocOp.__new__");
+    const char* function_classes[] = {"exp", "log", "factorial",
+                                      "subfactorial", "factorial2",
+                                      "RisingFactorial",
+                                      "FallingFactorial", "binomial"};
+    for (std::size_t i = 0;
+         i < sizeof(function_classes) / sizeof(function_classes[0]); ++i) {
+        const SympyCacheMapping mapping =
+            sympy_cache_mapping(function_classes[i]);
+        require(mapping.direct_cacheit &&
+                    mapping.sympy_function ==
+                        "sympy.core.function.DefinedFunction.__new__",
+                "mapping: function class should map to DefinedFunction.__new__");
+    }
+    const SympyCacheMapping expand_map = sympy_cache_mapping("expand");
+    require(expand_map.direct_cacheit &&
+                expand_map.sympy_function == "sympy.core.expr.Expr.expand",
+            "mapping: expand should map to Expr.expand");
+    const SympyCacheMapping simplify_map = sympy_cache_mapping("simplify");
+    require(!simplify_map.direct_cacheit &&
+                simplify_map.sympy_function ==
+                    "sympy.simplify.simplify.simplify",
+            "mapping: simplify should map to its non-cacheit entry point");
+    const SympyCacheMapping integrate_map = sympy_cache_mapping("integrate");
+    const SympyCacheMapping integrate_rational_map =
+        sympy_cache_mapping("integrate_rational");
+    const SympyCacheMapping integrate_definite_map =
+        sympy_cache_mapping("integrate_definite");
+    require(!integrate_map.direct_cacheit &&
+                !integrate_rational_map.direct_cacheit &&
+                !integrate_definite_map.direct_cacheit &&
+                integrate_map.sympy_function ==
+                    "sympy.integrals.integrals.integrate" &&
+                integrate_rational_map.sympy_function ==
+                    integrate_map.sympy_function &&
+                integrate_definite_map.sympy_function ==
+                    integrate_map.sympy_function,
+            "mapping: integrate helpers should map to integrate");
+    const SympyCacheMapping evalf_map = sympy_cache_mapping("evalf");
+    require(!evalf_map.direct_cacheit &&
+                evalf_map.sympy_function ==
+                    "sympy.core.evalf.EvalfMixin.evalf",
+            "mapping: evalf should map to EvalfMixin.evalf");
+
+    bool unknown_threw = false;
+    try {
+        (void)sympy_cache_mapping("definitely_not_a_cache");
+    } catch (const std::out_of_range&) {
+        unknown_threw = true;
+    }
+    require(unknown_threw,
+            "mapping: unknown cache name should throw out_of_range");
+}
+
 void test_disabled() {
     require(!cache_enabled(), "cache_enabled() must be false");
     require(!cache_debug(), "cache_debug() must be false");
@@ -508,6 +594,21 @@ void test_full_api() {
             "after clear_cache expand must recompute a fresh node");
     require(eq(after_clear, before_clear),
             "recomputed expand result must stay structurally equal");
+
+    // Every cache exercised by this full test must be covered by the static
+    // C++ cache name -> SymPy function mapping, and vice versa.
+    const std::vector<std::string> registered = cache_names();
+    const std::vector<std::string> mapped = sympy_cache_mapping_names();
+    require(registered.size() == mapped.size(),
+            "full: registered cache count must match mapping count");
+    for (std::size_t i = 0; i < registered.size(); ++i) {
+        (void)sympy_cache_mapping(registered[i]);
+        bool found = false;
+        for (std::size_t j = 0; j < mapped.size(); ++j) {
+            if (mapped[j] == registered[i]) found = true;
+        }
+        require(found, "full: registered cache missing from mapping");
+    }
 }
 
 }  // namespace
@@ -527,6 +628,7 @@ int main() {
         } else {
             require(enabled, "yes env should enable caching");
         }
+        test_mapping();
         if (!enabled) {
             test_disabled();
         } else if (use_env == "debug") {

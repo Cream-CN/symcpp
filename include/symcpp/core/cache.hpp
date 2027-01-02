@@ -219,6 +219,24 @@ std::string format_cache();
 CacheInfo cache_info(const std::string& name);
 std::vector<std::string> cache_names();
 
+// Correspondence between the C++ cache registry names and the frozen SymPy
+// implementation.  `sympy_function` is the qualified Python name of the
+// mapped function; `direct_cacheit` is true when the frozen SymPy source
+// decorates that exact function with @cacheit.
+struct SympyCacheMapping {
+    std::string sympy_function;
+    bool direct_cacheit;
+};
+
+// Throws std::out_of_range for an unknown C++ cache name (same contract as
+// cache_info()).  The mapping is static and does not depend on whether the
+// cache has been lazily registered yet.
+SympyCacheMapping sympy_cache_mapping(const std::string& name);
+
+// All C++ cache names covered by sympy_cache_mapping(), sorted
+// lexicographically.
+std::vector<std::string> sympy_cache_mapping_names();
+
 }  // namespace symcpp
 
 #endif  // SYMCPP_CORE_CACHE_HPP

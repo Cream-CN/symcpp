@@ -120,6 +120,50 @@ CacheBase* find_cache(const std::string& name) {
 
 }  // namespace detail
 
+namespace {
+
+struct SympyCacheMapEntry {
+    const char* name;
+    const char* sympy_function;
+    bool direct_cacheit;
+};
+
+const SympyCacheMapEntry kSympyCacheMap[] = {
+    {"Add", "sympy.core.operations.AssocOp.__new__", true},
+    {"FallingFactorial", "sympy.core.function.DefinedFunction.__new__", true},
+    {"Integer", "sympy.core.numbers.Integer.__new__", true},
+    {"Mul", "sympy.core.operations.AssocOp.__new__", true},
+    {"Pow", "sympy.core.power.Pow.__new__", true},
+    {"Rational", "sympy.core.numbers.Rational.__new__", true},
+    {"RisingFactorial", "sympy.core.function.DefinedFunction.__new__", true},
+    {"Symbol", "sympy.core.symbol.Symbol.__xnew_cached_", true},
+    {"binomial", "sympy.core.function.DefinedFunction.__new__", true},
+    {"evalf", "sympy.core.evalf.EvalfMixin.evalf", false},
+    {"exp", "sympy.core.function.DefinedFunction.__new__", true},
+    {"expand", "sympy.core.expr.Expr.expand", true},
+    {"factor_terms", "sympy.core.exprtools.factor_terms", false},
+    {"factorial", "sympy.core.function.DefinedFunction.__new__", true},
+    {"factorial2", "sympy.core.function.DefinedFunction.__new__", true},
+    {"gcd_terms", "sympy.core.exprtools.gcd_terms", false},
+    {"integrate", "sympy.integrals.integrals.integrate", false},
+    {"integrate_definite", "sympy.integrals.integrals.integrate", false},
+    {"integrate_rational", "sympy.integrals.integrals.integrate", false},
+    {"inversecombine", "sympy.simplify.simplify.inversecombine", false},
+    {"limit", "sympy.series.limits.limit", false},
+    {"log", "sympy.core.function.DefinedFunction.__new__", true},
+    {"logcombine", "sympy.simplify.simplify.logcombine", false},
+    {"powdenest", "sympy.simplify.powsimp.powdenest", false},
+    {"powsimp", "sympy.simplify.powsimp.powsimp", false},
+    {"radsimp", "sympy.simplify.radsimp.radsimp", false},
+    {"series", "sympy.series.series.series", false},
+    {"signsimp", "sympy.simplify.simplify.signsimp", false},
+    {"simplify", "sympy.simplify.simplify.simplify", false},
+    {"solve", "sympy.solvers.solvers.solve", false},
+    {"subfactorial", "sympy.core.function.DefinedFunction.__new__", true},
+};
+
+}  // namespace
+
 bool cache_enabled() {
     const detail::CacheConfig& cfg = detail::cache_config();
     return cfg.mode != detail::CacheMode::No && cfg.maxsize != 0;
@@ -169,6 +213,31 @@ std::vector<std::string> cache_names() {
     names.reserve(caches.size());
     for (std::size_t i = 0; i < caches.size(); ++i) {
         names.push_back(caches[i]->cache_name());
+    }
+    return names;
+}
+
+SympyCacheMapping sympy_cache_mapping(const std::string& name) {
+    const std::size_t count =
+        sizeof(kSympyCacheMap) / sizeof(kSympyCacheMap[0]);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (name == kSympyCacheMap[i].name) {
+            SympyCacheMapping mapping;
+            mapping.sympy_function = kSympyCacheMap[i].sympy_function;
+            mapping.direct_cacheit = kSympyCacheMap[i].direct_cacheit;
+            return mapping;
+        }
+    }
+    throw std::out_of_range("unknown symcpp cache: " + name);
+}
+
+std::vector<std::string> sympy_cache_mapping_names() {
+    const std::size_t count =
+        sizeof(kSympyCacheMap) / sizeof(kSympyCacheMap[0]);
+    std::vector<std::string> names;
+    names.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        names.push_back(kSympyCacheMap[i].name);
     }
     return names;
 }
