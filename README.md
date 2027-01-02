@@ -107,8 +107,9 @@ int main(void) {
 | F# | [`bindings/fsharp`](bindings/fsharp) | 顶层模块 `SymCpp` 函数式封装，`net10.0;net472` 多目标 |
 | VB.NET | [`bindings/vbnet`](bindings/vbnet) | 命名空间 `SymCpp`（模块 `Sym` + `Expr`），`net10.0;net472` 多目标 |
 | Java | [`bindings/java`](bindings/java) | JNI 绑定（包 `symcpp`，`Sym` + `Expr`），支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与 jar |
+| Swift | [`bindings/swift`](bindings/swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + Swift 封装），`Expr`/`Sym`，支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与示例 |
 
-十种绑定均已在各自目标平台编译并通过测试（Python 20 项、Rust 5 项、Go 4 项、Fortran 1 项、Haskell 全部断言、D 全部断言；C# 74 项、F# 68 项、VB.NET 75 项；Java 95 项）。其中 C#/F#/VB.NET 在 Windows PC 上基于 .NET 10 与 .NET Framework 4.7.2 参考程序集同时验证了 `net10.0` 与 `net472`；Java 在 Linux 云主机使用 OpenJDK 17（`--release 8`）构建并通过测试，并用系统 OpenJDK 11 运行时验证通过；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
+十一种绑定均已具备编译/测试记录（Python 30 项、Rust 6 项、Go 6 项、Haskell 全部断言、D 全部断言；C# 112 项、F# 105 项、VB.NET 113 项；Java 120 项；Swift 272 项；Fortran 已在 Windows PC 使用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例，`ifort` 不保证可以使用）。其中 C#/F#/VB.NET 本轮在 Linux `.NET SDK 10.0.405` `net10.0` 上通过，此前在 Windows PC 上基于 .NET 10 与 .NET Framework 4.7.2 参考程序集验证了 `net10.0` 与 `net472`；Java 在 Linux 云主机使用 OpenJDK 17（`--release 8`）构建并通过测试；Swift 在 Linux 云主机使用官方 Swift 6.0.3（Ubuntu 22.04）构建并通过 272 项检查、ASan/LeakSanitizer 与示例；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
 
 绑定统一使用 C ABI 的表达式与多项式语义：语言侧对象拥有对应句柄并负责释放，错误经各语言异常或错误返回传递。
 
@@ -128,7 +129,7 @@ int main(void) {
 | `include/symcpp/` | 公共 C++ 与 C ABI 头文件 |
 | `src/` | C++ 实现与 `src/capi/symcpp_c.cpp` |
 | `tests/` | 黄金用例、API 测试、边界与 C ABI 冒烟测试 |
-| `bindings/` | Python、Rust、Go、Fortran、Haskell、D、C#、F#、VB.NET、Java 语言绑定 |
+| `bindings/` | Python、Rust、Go、Fortran、Haskell、D、C#、F#、VB.NET、Java、Swift 语言绑定 |
 | `docs/symcpp-mapping.md` | SymPy → C++ 模块对应表、边界说明与基准数据 |
 | `sympy/` | 当前同步基准的上游 SymPy 参考源码（用于生成与核对基准，随同步更新） |
 | `tools/` | 辅助生成脚本 |

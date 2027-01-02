@@ -39,6 +39,25 @@ Module Program
         Throw New Exception("expected SymError: " & label)
     End Sub
 
+    Private Sub ExpectSymStatus(ByVal status As SymStatus, ByVal action As Action, ByVal label As String)
+        Try
+            action()
+        Catch ex As SymError
+            If ex.Status = status Then
+                checks += 1
+                Return
+            End If
+            Throw
+        End Try
+        Throw New Exception("expected SymError " & status.ToString() & ": " & label)
+    End Sub
+
+    Private Function StrOf(ByVal make As Func(Of Expr)) As String
+        Using e As Expr = make()
+            Return e.Str()
+        End Using
+    End Function
+
     Sub Main()
         Try
             RunTests()
@@ -91,6 +110,8 @@ Module Program
                        End Sub, "rational with zero denominator")
 
         Dim piExpr As Expr = Sym.Pi()
+        Dim eDefault As Expr = piExpr.Evalf()
+        EqString("3.14159265358979", eDefault.Str(), "pi.Evalf() default 15")
         Dim e15 As Expr = piExpr.Evalf(15)
         EqString("3.14159265358979", e15.Str(), "pi.evalf(15)")
         Dim e20 As Expr = Sym.Evalf(piExpr, 20)
@@ -156,6 +177,7 @@ Module Program
         EqLong(11L, Sym.NextPrime(7), "nextprime(7)")
         EqLong(7L, Sym.PrevPrime(11), "prevprime(11)")
         EqLong(2310L, Sym.Primorial(5, True), "primorial(5, nth=true)")
+        EqLong(2310L, Sym.Primorial(5), "primorial default nth=true")
         EqLong(210L, Sym.Primorial(10, False), "primorial(10, nth=false)")
         Check(Sym.IsPrime(97), "isprime(97)")
         Check(Not Sym.IsPrime(98), "isprime(98)")
@@ -185,6 +207,8 @@ Module Program
         EqLong(30L, crtResult.Modulus, "crt modulus")
         Dim noCrt As CrtResult = Sym.Crt(New Long() {12L, 6L}, New Long() {3L, 4L}, False, True)
         Check(Not noCrt.Found, "crt no solution")
+        Dim emptyCrt As CrtResult = Sym.Crt(New Long() {}, New Long() {}, False, True)
+        Check(emptyCrt.Found AndAlso emptyCrt.Residue = 0L AndAlso emptyCrt.Modulus = 1L, "crt empty input returns 0 mod 1")
         ExpectSymError(Sub()
                            Dim bad As CrtResult = Sym.Crt(New Long() {6L}, New Long() {1L, 2L}, False, True)
                        End Sub, "crt mismatched lengths")
@@ -193,6 +217,8 @@ Module Program
         ExpectSymError(Sub()
                            Dim bad As Long = Sym.Prime(0)
                        End Sub, "prime(0)")
+
+        RunEdgeCases()
 
         Dim lifetime As Expr = Sym.IntegerValue(7)
         lifetime.Close()
@@ -212,5 +238,87 @@ Module Program
         ExpectSymError(Sub()
                            Dim s As String = Sym.ToStr(Nothing)
                        End Sub, "null expression")
+    End Sub
+
+    Private Sub RunEdgeCases()
+        ' Empty n-ary calls reach the C ABI with n=0 / NULL and return the C++
+        ' identity values (no crash, no managed rejection).
+        EqString("0", StrOf(Function() Sym.Add()), "empty add identity")
+        EqString("1", StrOf(Function() Sym.Mul()), "empty mul identity")
+        EqString("True", StrOf(Function() Sym.LogicalAnd()), "empty and identity")
+        EqString("False", StrOf(Function() Sym.LogicalOr()), "empty or identity")
+        EqString("False", StrOf(Function() Sym.LogicalXor()), "empty xor identity")
+        EqString("False", StrOf(Function() Sym.LogicalNand()), "empty nand identity")
+        EqString("True", StrOf(Function() Sym.LogicalNor()), "empty nor identity")
+        EqString("True", StrOf(Function() Sym.LogicalXnor()), "empty xnor identity")
+        EqString("True", StrOf(Function() Sym.LogicalExclusive()), "empty exclusive identity")
+        EqString("True", StrOf(Function() Sym.Equivalent()), "empty equivalent identity")
+
+        Using one As Expr = Sym.IntegerValue(1)
+            ExpectSymError(Sub() Sym.Add(one, Nothing), "add with null element")
+            ExpectSymError(Sub() Sym.LogicalAnd(one, Nothing), "and with null element")
+        End Using
+        ExpectSymError(Sub() Sym.Add(Nothing), "add with null array")
+
+        ' UTF-8 round trip for non-ASCII symbols and parsed expressions.
+        EqString("α", StrOf(Function() Sym.Symbol("α")), "UTF-8 symbol round trip")
+        EqString("π", StrOf(Function() Sym.ParseExpr("π")), "UTF-8 parse round trip")
+
+        ' Null text is a C ABI invalid-argument error, not a crash.
+        ExpectSymError(Sub() Sym.Symbol(Nothing), "symbol(Nothing)")
+        ExpectSymError(Sub() Sym.ParseExpr(Nothing), "parseExpr(Nothing)")
+
+        ' Symmetric CRT flag.
+        Dim symCrt As CrtResult = Sym.Crt(New Long() {5L}, New Long() {3L}, True, True)
+        Check(symCrt.Found AndAlso symCrt.Residue = -2L AndAlso symCrt.Modulus = 5L, "crt symmetric 3 mod 5 = -2")
+
+        ' solve_congruence: residues-first argument order, no check flag.
+        Dim sol As CrtResult = Sym.SolveCongruence(New Long() {4L, 6L}, New Long() {6L, 10L})
+        Check(sol.Found AndAlso sol.Residue = 16L AndAlso sol.Modulus = 30L, "solve_congruence 4/6 mod 6/10 = 16 mod 30")
+        Dim solNone As CrtResult = Sym.SolveCongruence(New Long() {3L, 4L}, New Long() {12L, 6L})
+        Check(Not solNone.Found, "solve_congruence inconsistent returns no solution")
+        Dim solSym As CrtResult = Sym.SolveCongruence(New Long() {3L}, New Long() {5L}, True)
+        Check(solSym.Found AndAlso solSym.Residue = -2L AndAlso solSym.Modulus = 5L, "solve_congruence symmetric -2 mod 5")
+        ExpectSymStatus(SymStatus.Domain, Sub() Sym.SolveCongruence(New Long() {}, New Long() {}), "solve_congruence empty is domain error")
+        ExpectSymError(Sub() Sym.SolveCongruence(New Long() {1L}, New Long() {}), "solve_congruence length mismatch")
+        ExpectSymError(Sub() Sym.SolveCongruence(Nothing, New Long() {1L}), "solve_congruence null residues")
+
+        ' Default simplify=true for ToNNF/IsNNF collapses contradictions;
+        ' simplify=false keeps the structural NNF.
+        Using x As Expr = Sym.Symbol("x")
+            Using notX As Expr = Sym.LogicalNot(x)
+                Using contradiction As Expr = Sym.LogicalAnd(x, notX)
+                    EqString("False", StrOf(Function() Sym.ToNNF(contradiction)), "ToNNF default simplify=true collapses x & ~x")
+                    EqString("x & ~x", StrOf(Function() Sym.ToNNF(contradiction, False, Nothing)), "ToNNF simplify=false keeps x & ~x")
+                    Check(Not Sym.IsNNF(contradiction), "IsNNF default simplified rejects contradictory pair")
+                    Check(Sym.IsNNF(contradiction, False), "IsNNF simplify=false is structural")
+                End Using
+            End Using
+        End Using
+
+        ' Default deep=true for ToANF fully expands over XOR.
+        Using x As Expr = Sym.Symbol("x")
+            Using y As Expr = Sym.Symbol("y")
+                Using z As Expr = Sym.Symbol("z")
+                    Using orXY As Expr = Sym.LogicalOr(x, y)
+                        Using anfFormula As Expr = Sym.LogicalAnd(orXY, z)
+                            EqString("(x & z) ^ (y & z) ^ (x & y & z)", StrOf(Function() Sym.ToANF(anfFormula)), "ToANF default deep=true")
+                            EqString("z & (x | y)", StrOf(Function() Sym.ToANF(anfFormula, False)), "ToANF deep=false keeps nested form")
+                        End Using
+                    End Using
+                End Using
+            End Using
+        End Using
+
+        ' Buffer / edge inputs must not crash and stay consistent with the fixed
+        ' C ABI slice (factorint keeps the sign/zero as a factor).
+        Check(Sym.FactorInt(1L).Length = 0, "factorint(1) has no prime factors")
+        Dim negFactors As Factor() = Sym.FactorInt(-1L)
+        Check(negFactors.Length = 1 AndAlso negFactors(0).Prime = -1L AndAlso negFactors(0).Exponent = 1L, "factorint(-1) = [(-1,1)]")
+        Dim divOne As Long() = Sym.Divisors(1L)
+        Check(divOne.Length = 1 AndAlso divOne(0) = 1L, "divisors(1) = [1]")
+        Check(Sym.Divisors(0L).Length = 0, "divisors(0) returns empty")
+        Dim divNegOne As Long() = Sym.Divisors(-1L)
+        Check(divNegOne.Length = 1 AndAlso divNegOne(0) = 1L, "divisors(-1) returns [1]")
     End Sub
 End Module

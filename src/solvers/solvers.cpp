@@ -1305,6 +1305,11 @@ std::vector<SolutionMap> solve(const std::vector<ExprPtr>& equations,
     if (symbols.empty()) {
         throw std::invalid_argument("solve: empty symbol list");
     }
+    for (std::size_t i = 0; i < equations.size(); ++i) {
+        if (!equations[i]) {
+            throw std::invalid_argument("solve: null equation");
+        }
+    }
     return solve_linear_system_impl(equations, symbols);
 }
 
@@ -1325,6 +1330,12 @@ ExprPtr reduce_inequalities(
     if (!symbol || !symbol->is_Symbol()) {
         throw std::invalid_argument(
             "reduce_inequalities: symbol must be a Symbol");
+    }
+    for (std::size_t i = 0; i < inequalities.size(); ++i) {
+        if (!inequalities[i].first) {
+            throw std::invalid_argument(
+                "reduce_inequalities: null inequality expression");
+        }
     }
     return reduce_inequalities_impl(inequalities, symbol);
 }

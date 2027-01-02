@@ -40,14 +40,23 @@ def _from_ptr(ptr) -> "Expr":
 
 
 class Expr:
-    """Immutable symbolic expression backed by a symcpp::Basic handle."""
+    """Immutable symbolic expression backed by a symcpp::Basic handle.
 
-    __slots__ = ("_handle",)
+    Copying an :class:`Expr` shares the same immutable C handle; a small
+    shared reference count ensures the handle is freed exactly once when the
+    last wrapper is collected.
+    """
+
+    __slots__ = ("_handle", "_refcount")
 
     def __init__(self, handle):
         if isinstance(handle, Expr):
-            handle = handle._handle
-        self._handle = handle
+            self._handle = handle._handle
+            self._refcount = handle._refcount
+            self._refcount[0] += 1
+        else:
+            self._handle = handle
+            self._refcount = [1]
 
     @classmethod
     def _adopt(cls, handle) -> "Expr":
@@ -55,12 +64,17 @@ class Expr:
 
     def __del__(self):
         handle = getattr(self, "_handle", None)
-        if handle:
-            self._handle = None
-            try:
-                get_lib().sym_expr_free(handle)
-            except Exception:
-                pass
+        refcount = getattr(self, "_refcount", None)
+        if not handle or refcount is None:
+            return
+        refcount[0] -= 1
+        if refcount[0] != 0:
+            return
+        self._handle = None
+        try:
+            get_lib().sym_expr_free(handle)
+        except Exception:
+            pass
 
     def _unary_call(self, name: str) -> "Expr":
         return _from_ptr(getattr(get_lib(), name)(_ptr(self)))

@@ -325,6 +325,9 @@ contains
     if (g_status == 0_c_int) then
       e%ptr = p
     else
+      ! The C ABI returns NULL on failure; free defensively in case a future
+      ! implementation ever returns a non-null handle alongside an error.
+      if (c_associated(p)) call sym_c_expr_free(p)
       e%ptr = c_null_ptr
     end if
   end function finish_expr
@@ -477,9 +480,13 @@ contains
     type(sym_expr_t), intent(in) :: a, b
     type(sym_expr_t) :: e
     type(sym_expr_t) :: minus_one, inv
+    ! The C ABI does not consume its input handles; release the temporaries
+    ! explicitly (Fortran has no finalizer on sym_expr_t).
     minus_one = sym_integer(-1_c_int64_t)
     inv = sym_pow(b, minus_one)
     e = sym_mul(a, inv)
+    call sym_free(inv)
+    call sym_free(minus_one)
   end function sym_div
 
   function sym_neg(a) result(e)
@@ -488,6 +495,7 @@ contains
     type(sym_expr_t) :: minus_one
     minus_one = sym_integer(-1_c_int64_t)
     e = sym_mul(a, minus_one)
+    call sym_free(minus_one)
   end function sym_neg
 
   function sym_sympify(text) result(e)
@@ -511,14 +519,21 @@ contains
 
   function sym_evalf(x, n) result(e)
     type(sym_expr_t), intent(in) :: x
-    integer(c_int), intent(in) :: n
+    integer(c_int), intent(in), optional :: n
+    integer(c_int) :: digits
     type(sym_expr_t) :: e
-    if (n < 1_c_int) then
+    ! Match the C++/other-binding default of 15 digits.
+    if (present(n)) then
+      digits = n
+    else
+      digits = 15_c_int
+    end if
+    if (digits < 1_c_int) then
       call set_local_error(1_c_int, "evalf digits must be >= 1")
       e%ptr = c_null_ptr
       return
     end if
-    e = finish_expr(sym_c_evalf(x%ptr, n))
+    e = finish_expr(sym_c_evalf(x%ptr, digits))
   end function sym_evalf
 
   function sym_expand(x) result(e)
@@ -574,12 +589,8 @@ contains
     type(c_ptr) :: p
     p = sym_c_str(x%ptr)
     call update_error()
-    if (g_status /= 0_c_int) then
-      res = ""
-      return
-    end if
     res = c_string(p)
-    call sym_c_string_free(p)
+    if (c_associated(p)) call sym_c_string_free(p)
   end function sym_str
 
   function sym_srepr(x) result(res)
@@ -588,12 +599,8 @@ contains
     type(c_ptr) :: p
     p = sym_c_srepr(x%ptr)
     call update_error()
-    if (g_status /= 0_c_int) then
-      res = ""
-      return
-    end if
     res = c_string(p)
-    call sym_c_string_free(p)
+    if (c_associated(p)) call sym_c_string_free(p)
   end function sym_srepr
 
   function sym_latex(x) result(res)
@@ -602,12 +609,8 @@ contains
     type(c_ptr) :: p
     p = sym_c_latex(x%ptr)
     call update_error()
-    if (g_status /= 0_c_int) then
-      res = ""
-      return
-    end if
     res = c_string(p)
-    call sym_c_string_free(p)
+    if (c_associated(p)) call sym_c_string_free(p)
   end function sym_latex
 
   subroutine sym_free(x)
@@ -638,9 +641,13 @@ contains
 
   function expr_evalf(self, n) result(e)
     class(sym_expr_t), intent(in) :: self
-    integer(c_int), intent(in) :: n
+    integer(c_int), intent(in), optional :: n
     type(sym_expr_t) :: e
-    e = sym_evalf(self, n)
+    if (present(n)) then
+      e = sym_evalf(self, n)
+    else
+      e = sym_evalf(self)
+    end if
   end function expr_evalf
 
   function expr_expand(self) result(e)

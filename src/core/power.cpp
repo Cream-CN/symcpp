@@ -25,6 +25,9 @@ Pow::Pow(const ExprPtr& base, const ExprPtr& exp)
     : Expr(std::vector<ExprPtr>{base, exp}) {}
 
 ExprPtr Pow::from_canonical_args(const ExprPtr& base, const ExprPtr& exp) {
+    if (!base || !exp) {
+        throw BaseCoreError("Pow::from_canonical_args: null argument");
+    }
     return ExprPtr(new Pow(base, exp));
 }
 
@@ -831,6 +834,7 @@ ExprPtr pow_make_impl(const ExprPtr& base, const ExprPtr& exp) {
 }  // namespace
 
 ExprPtr Pow::make(const ExprPtr& base, const ExprPtr& exp) {
+    if (!base || !exp) throw BaseCoreError("Pow::make: null argument");
     detail::Expr2Key key{base, exp};
     return detail::cached_expr(pow_cache(), key,
                                [&base, &exp]() { return pow_make_impl(base, exp); });

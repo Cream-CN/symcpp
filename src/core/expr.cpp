@@ -7,6 +7,7 @@
 #include <map>
 
 #include "symcpp/core/add.hpp"
+#include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -205,6 +206,7 @@ int sort_key_cmp(const ExprPtr& a, const ExprPtr& b) {
 }  // namespace detail
 
 std::vector<ExprPtr> as_ordered_factors(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("as_ordered_factors: null expression");
     if (!expr->is_Mul()) {
         return std::vector<ExprPtr>(1, expr);
     }
@@ -235,6 +237,7 @@ struct TermInfo {
 }  // namespace
 
 std::vector<ExprPtr> as_ordered_terms(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("as_ordered_terms: null expression");
     if (!expr->is_Add()) {
         return std::vector<ExprPtr>(1, expr);
     }

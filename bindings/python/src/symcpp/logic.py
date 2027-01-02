@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ctypes
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _ffi
 from ._ffi import encode, expr_array, get_lib, take_string
@@ -108,7 +108,7 @@ def is_literal(expr: ExprLike) -> bool:
     return _pred("sym_is_literal", expr)
 
 
-def is_nnf(expr: ExprLike, simplify: bool = False) -> bool:
+def is_nnf(expr: ExprLike, simplify: bool = True) -> bool:
     return _pred("sym_is_nnf", expr, int(simplify))
 
 
@@ -147,7 +147,7 @@ def to_dnf(expr: ExprLike, simplify: bool = False, force: bool = False) -> Expr:
     )
 
 
-def to_anf(expr: ExprLike, deep: bool = False) -> Expr:
+def to_anf(expr: ExprLike, deep: bool = True) -> Expr:
     e = _coerce(expr)
     return _from_ptr(get_lib().sym_to_anf(_ptr(e), int(deep)))
 
@@ -162,15 +162,16 @@ def eliminate_implications(expr: ExprLike, form: Optional[str] = None) -> Expr:
 
 
 def simplify_logic(expr: ExprLike, form: Optional[str] = None, deep: bool = True,
-                   force: bool = False) -> Expr:
+                   force: bool = False, dontcare: Optional[ExprLike] = None) -> Expr:
     e = _coerce(expr)
+    dc = _coerce(dontcare) if dontcare is not None else None
     return _from_ptr(
         get_lib().sym_simplify_logic(
             _ptr(e),
             encode(form) if form else None,
             int(deep),
             int(force),
-            None,
+            _ptr(dc) if dc is not None else None,
         )
     )
 
@@ -212,6 +213,8 @@ def gateinputcount(expr: ExprLike) -> int:
 
 
 def term_to_integer(bits: str) -> int:
+    if not isinstance(bits, str):
+        raise TypeError("bits must be a bit string such as '101'")
     lib = get_lib()
     result = int(lib.sym_term_to_integer(encode(bits)))
     if result == -1 or lib.sym_last_status() != 0:
@@ -220,6 +223,14 @@ def term_to_integer(bits: str) -> int:
 
 
 def integer_to_term(value: int, bits: int) -> List[int]:
+    if not isinstance(value, int):
+        raise TypeError("value must be an integer")
+    if not isinstance(bits, int) or bits < 0:
+        # A negative bits would wrap to a huge size_t before reaching the C
+        # validation; reject it up front with a Python-level error.
+        raise ValueError("bits must be a non-negative integer")
+    if bits > 2**31 - 1:
+        raise ValueError("bits exceeds the supported range")
     lib = get_lib()
     out_len = ctypes.c_size_t(0)
     ptr = lib.sym_integer_to_term(value, bits, ctypes.byref(out_len))
@@ -231,8 +242,36 @@ def integer_to_term(value: int, bits: int) -> List[int]:
         lib.sym_ints_free(ptr)
 
 
+def _truth_table_value(lib, row) -> Union[bool, Expr, str]:
+    """Convert a C truth-table row value.
+
+    Boolean functions yield BooleanTrue/BooleanFalse (printed ``True`` /
+    ``False``).  Arithmetic literals yield an Integer and expressions with
+    omitted variables stay symbolic; those must not be collapsed to
+    ``False`` merely because their printed form is not ``"True"``.
+    """
+    text = take_string(lib.sym_str(row.value))
+    if text == "True":
+        return True
+    if text == "False":
+        return False
+    try:
+        return _from_ptr(lib.sym_parse_expr(text.encode("utf-8")))
+    except _ffi.SymCppError:
+        # Defensive fallback: never lose the printed value.
+        return text
+
+
 def truth_table(expr: ExprLike, variables: Iterable[ExprLike] = (),
-                with_inputs: bool = True) -> List[Tuple[Optional[Tuple[int, ...]], bool]]:
+                with_inputs: bool = True
+                ) -> List[Tuple[Optional[Tuple[int, ...]], Union[bool, Expr, str]]]:
+    """Return ``(input_bits, value)`` rows in lexicographic input order.
+
+    ``value`` is a Python ``bool`` for Boolean results, an :class:`Expr` for
+    arithmetic/symbolic results, or the printed string if it cannot be
+    parsed.  ``input_bits`` is ``None`` when the C layer reports no input
+    vector (``with_inputs=False`` or zero variables).
+    """
     lib = get_lib()
     e = _coerce(expr)
     vals = [_coerce(v) for v in variables]
@@ -253,8 +292,8 @@ def truth_table(expr: ExprLike, variables: Iterable[ExprLike] = (),
             inputs = None
             if row.inputs:
                 inputs = tuple(int(row.inputs[j]) for j in range(row.ninputs))
-            text = take_string(lib.sym_str(row.value))
-            result.append((inputs, text == "True"))
+            value = _truth_table_value(lib, row)
+            result.append((inputs, value))
     finally:
         lib.sym_truth_table_free(rows, nrows.value)
     return result

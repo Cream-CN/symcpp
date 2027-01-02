@@ -70,3 +70,15 @@ import qualified SymCpp as S
 
 SymC++ is not thread-safe internally; invoke it from one Haskell thread at a
 time (or guard calls with an `MVar`).
+
+## 字符串编码与默认参数
+
+- 所有 C 字符串按 **UTF-8** 显式编解码（`withUtf8CString` /
+  `peekUtf8CString`），不依赖进程 `localeEncoding`；非 ASCII 符号名可原样
+  往返。
+- Haskell 没有默认参数语法，因此 `evalf`（位数）、`primorial`（`nth`）、
+  `isNNF`/`toNNF`（`simplify`）、`toANF`（`deep`）等均需显式传参。调用方
+  应与 C++ 默认值保持一致：`evalf` 用 `15`，`primorial` 的 `nth=True`，
+  `isNNF`/`toNNF` 的 `simplify=True`，`toANF` 的 `deep=True`。
+- 空 n-ary 列表（如 `add []`、`andE []`）按 C ABI 返回代数/布尔恒等元
+  （`0`、`1`、`True`、`False` 等）；空 `crt [] []` 成功返回 `Just (0, 1)`。

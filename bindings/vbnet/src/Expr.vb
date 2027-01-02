@@ -63,7 +63,7 @@ Public NotInheritable Class Expr
         End Try
     End Function
 
-    Public Function Evalf(ByVal digits As Integer) As Expr
+    Public Function Evalf(Optional ByVal digits As Integer = 15) As Expr
         Return Sym.Evalf(Me, digits)
     End Function
 

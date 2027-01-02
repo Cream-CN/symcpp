@@ -405,6 +405,7 @@ Series::Series() : expr_(zero()), symbol_(Symbol::make("x")), order_(0) {}
 
 Series::Series(const ExprPtr& expr, const ExprPtr& symbol, int order)
     : expr_(expr), symbol_(symbol), order_(order) {
+    if (!expr_) throw std::invalid_argument("series: null expression");
     if (!symbol_ || !symbol_->is_Symbol()) {
         throw std::invalid_argument("Series: symbol must be a Symbol");
     }

@@ -109,15 +109,25 @@ public final class Sym {
     }
 
     public static Expr neg(Expr expr) {
-        return mul(integer(-1), expr);
+        // The C ABI does not consume its input handles; release the temporary
+        // integer(-1) deterministically instead of relying on the finalizer.
+        try (Expr minusOne = integer(-1)) {
+            return mul(minusOne, expr);
+        }
     }
 
     public static Expr sub(Expr a, Expr b) {
-        return add(a, neg(b));
+        try (Expr minusOne = integer(-1);
+             Expr negB = mul(minusOne, b)) {
+            return add(a, negB);
+        }
     }
 
     public static Expr divide(Expr a, Expr b) {
-        return mul(a, pow(b, integer(-1)));
+        try (Expr minusOne = integer(-1);
+             Expr inverse = pow(b, minusOne)) {
+            return mul(a, inverse);
+        }
     }
 
     // ---------- parsing, printing, evaluation ----------
@@ -148,6 +158,10 @@ public final class Sym {
 
     public static Expr parseExprEx(String text, int flags) {
         return Core.wrap(Native.parseExprEx(Core.utf8(text), flags));
+    }
+
+    public static Expr evalf(Expr expr) {
+        return evalf(expr, 15);
     }
 
     public static Expr evalf(Expr expr, int digits) {
@@ -377,7 +391,7 @@ public final class Sym {
     }
 
     public static Expr toNnf(Expr expr) {
-        return toNnf(expr, false, null);
+        return toNnf(expr, true, null);
     }
 
     public static Expr toNnf(Expr expr, boolean simplify, String form) {
@@ -456,7 +470,7 @@ public final class Sym {
     }
 
     public static long primorial(long n) {
-        return primorial(n, false);
+        return primorial(n, true);
     }
 
     public static long primorial(long n, boolean nth) {
@@ -515,9 +529,6 @@ public final class Sym {
         }
         if (moduli.length != residues.length) {
             throw new SymError(SymStatus.INVALID_ARGUMENT, "moduli and residues must have the same length");
-        }
-        if (moduli.length == 0) {
-            throw new SymError(SymStatus.INVALID_ARGUMENT, "at least one congruence is required");
         }
         long[] raw = Native.crt(moduli, residues, Core.flag(symmetric), Core.flag(check));
         Core.checkStatus();

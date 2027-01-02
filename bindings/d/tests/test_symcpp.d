@@ -57,11 +57,16 @@ void main() {
           throwsSymError(() { auto bad = rational(1, 0); }));
 
     auto piE = pi();
+    check("evalf pi default", piE.evalf().str() == "3.14159265358979");
     check("evalf pi", piE.evalf(15).str() == "3.14159265358979");
     check("evalf pi 20", evalf(piE, 20).str() ==
           "3.1415926535897932385");
     check("evalf digits check",
           throwsSymError(() { auto bad = evalf(piE, 0); }));
+
+    check("neg", neg(x).str() == "-x");
+    check("sub", sub(x, one).str() == "x - 1");
+    check("divide", divide(x, two).str() == "x/2");
 
     auto parsed = parseExprEx("2x^2", ParseImplicit | ParseConvertXor);
     check("parse flags", parsed.str() == "2*x**2");
@@ -76,6 +81,10 @@ void main() {
     check("assumption unknown", assumption(x, "positive") == TriState.unknown);
     check("assumption unknown fact",
           throwsSymError(() { auto r = assumption(x, "no_such_fact"); }));
+    check("assumption null fact",
+          throwsSymError(() { auto r = assumption(two, null); }));
+    check("assumption empty fact",
+          throwsSymError(() { auto r = assumption(two, ""); }));
 
     check("exp1", exp1().str() == "E");
     auto iPi = mul([imaginaryUnit(), piE]);
@@ -95,11 +104,42 @@ void main() {
     auto simplified = simplifyLogic(formula, null, true, false, null);
     check("simplify_logic", simplified.str() == "x");
 
+    // Empty n-ary inputs resolve to the C++ identities (C ABI accepts NULL/0).
+    check("add empty", add([]).str() == "0");
+    check("mul empty", mul([]).str() == "1");
+    check("and empty", logicalAnd([]).str() == "True");
+    check("or empty", logicalOr([]).str() == "False");
+    check("xor empty", logicalXor([]).str() == "False");
+    check("nand empty", logicalNand([]).str() == "False");
+    check("nor empty", logicalNor([]).str() == "True");
+    check("xnor empty", logicalXnor([]).str() == "True");
+    check("exclusive empty", logicalExclusive([]).str() == "True");
+    check("equivalent empty", equivalent([]).str() == "True");
+
+    // Defaults match C++: is_nnf/to_nnf simplify=true, to_anf deep=true.
+    auto nx = logicalNot(x);
+    auto contradiction = logicalAnd([x, nx]);
+    check("isNNF default simplify=true", !isNNF(contradiction));
+    check("isNNF simplify=false", isNNF(contradiction, false));
+    check("toNNF default simplify=true", toNNF(contradiction).str() == "False");
+    check("toNNF simplify=false",
+          toNNF(contradiction, false, null).str() == "x & ~x");
+
+    auto z = symbol("z");
+    auto orXY = logicalOr([x, y]);
+    auto andZ = logicalAnd([orXY, z]);
+    auto anfDefault = toANF(andZ);
+    auto anfDeep = toANF(andZ, true);
+    auto anfShallow = toANF(andZ, false);
+    check("toANF default deep=true", anfDefault.str() == anfDeep.str());
+    check("toANF deep=false differs", anfShallow.str() != anfDefault.str());
+
     check("prime", prime(10) == 29);
     check("primepi", primePi(100) == 25);
     check("nextprime", nextPrime(7, 1) == 11);
     check("prevprime", prevPrime(11) == 7);
     check("primorial", primorial(5, true) == 2310);
+    check("primorial default", primorial(5) == 2310);
     check("primorial n", primorial(10, false) == 210);
     check("isprime", isPrime(97));
     auto factors360 = factorInt(360);
@@ -114,6 +154,8 @@ void main() {
     }
     check("divisors", eqLongs(divisors(12),
                                [1L, 2L, 3L, 4L, 6L, 12L]));
+    check("factorint(1) empty", factorInt(1).length == 0);
+    check("divisors(1)", eqLongs(divisors(1), [1L]));
     check("totient", totient(12) == 4);
     check("mobius", mobius(30) == -1);
     check("symmetric_residue", symmetricResidue(4, 6) == -2);
@@ -122,6 +164,11 @@ void main() {
           crtResult.modulus == 30);
     auto crtNone = crt([12L, 6L], [3L, 4L], false, true);
     check("crt none", !crtNone.found);
+    auto crtEmpty = crt([], [], false, true);
+    check("crt empty", crtEmpty.found && crtEmpty.residue == 0 && crtEmpty.modulus == 1);
+    auto crtNull = crt(null, null);
+    check("crt null arrays", crtNull.found && crtNull.residue == 0 &&
+          crtNull.modulus == 1);
     check("crt length mismatch",
           throwsSymError(() { auto bad = crt([6L], [4L, 6L]); }));
     check("legendre", legendreSymbol(3, 7) == -1);

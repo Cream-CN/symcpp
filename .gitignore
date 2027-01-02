@@ -109,3 +109,4 @@ sympy-env/
 /bindings/fsharp/**/obj/
 /bindings/vbnet/**/bin/
 /bindings/vbnet/**/obj/
+/bindings/swift/.build/

@@ -46,6 +46,109 @@ internal static class Program
         throw new Exception("expected SymError: " + label);
     }
 
+    private static void ExpectSymStatus(SymStatus status, Action action, string label)
+    {
+        try
+        {
+            action();
+        }
+        catch (SymError ex)
+        {
+            if (ex.Status == status)
+            {
+                ++checks;
+                return;
+            }
+            throw;
+        }
+        throw new Exception("expected SymError " + status + ": " + label);
+    }
+
+    private static string StrOf(Func<Expr> make)
+    {
+        using (Expr e = make())
+        {
+            return e.Str();
+        }
+    }
+
+    private static void RunEdgeCases()
+    {
+        // Empty n-ary calls must reach the C ABI with n=0 / NULL and return
+        // the C++ identity values (no crash, no managed rejection).
+        Eq("0", StrOf(() => Sym.Add()), "empty add identity");
+        Eq("1", StrOf(() => Sym.Mul()), "empty mul identity");
+        Eq("True", StrOf(() => Sym.LogicalAnd()), "empty and identity");
+        Eq("False", StrOf(() => Sym.LogicalOr()), "empty or identity");
+        Eq("False", StrOf(() => Sym.LogicalXor()), "empty xor identity");
+        Eq("False", StrOf(() => Sym.LogicalNand()), "empty nand identity");
+        Eq("True", StrOf(() => Sym.LogicalNor()), "empty nor identity");
+        Eq("True", StrOf(() => Sym.LogicalXnor()), "empty xnor identity");
+        Eq("True", StrOf(() => Sym.LogicalExclusive()), "empty exclusive identity");
+        Eq("True", StrOf(() => Sym.Equivalent()), "empty equivalent identity");
+
+        using (Expr one = Sym.Integer(1))
+        {
+            ExpectSymError(() => Sym.Add(one, null), "add with null element");
+            ExpectSymError(() => Sym.LogicalAnd(one, null), "and with null element");
+        }
+        ExpectSymError(() => Sym.Add(null), "add with null array");
+
+        // UTF-8 round trip for non-ASCII symbols and parsed expressions.
+        Eq("α", StrOf(() => Sym.Symbol("α")), "UTF-8 symbol round trip");
+        Eq("π", StrOf(() => Sym.ParseExpr("π")), "UTF-8 parse round trip");
+
+        // Null text is a C ABI invalid-argument error, not a crash.
+        ExpectSymError(() => Sym.Symbol(null), "symbol(null)");
+        ExpectSymError(() => Sym.ParseExpr(null), "parseExpr(null)");
+
+        // Symmetric CRT flag.
+        CrtResult symCrt = Sym.Crt(new long[] { 5 }, new long[] { 3 }, true, true);
+        Check(symCrt.Found && symCrt.Residue == -2 && symCrt.Modulus == 5, "crt symmetric 3 mod 5 = -2");
+
+        // solve_congruence: residues-first argument order, no check flag.
+        CrtResult sol = Sym.SolveCongruence(new long[] { 4, 6 }, new long[] { 6, 10 });
+        Check(sol.Found && sol.Residue == 16 && sol.Modulus == 30, "solve_congruence 4/6 mod 6/10 = 16 mod 30");
+        CrtResult solNone = Sym.SolveCongruence(new long[] { 3, 4 }, new long[] { 12, 6 });
+        Check(!solNone.Found, "solve_congruence inconsistent returns no solution");
+        CrtResult solSym = Sym.SolveCongruence(new long[] { 3 }, new long[] { 5 }, true);
+        Check(solSym.Found && solSym.Residue == -2 && solSym.Modulus == 5, "solve_congruence symmetric -2 mod 5");
+        ExpectSymStatus(SymStatus.Domain, () => Sym.SolveCongruence(new long[] { }, new long[] { }), "solve_congruence empty is C ABI domain error");
+        ExpectSymError(() => Sym.SolveCongruence(new long[] { 1 }, new long[] { }), "solve_congruence length mismatch");
+        ExpectSymError(() => Sym.SolveCongruence(null, new long[] { 1 }), "solve_congruence null residues");
+
+        // Default simplify=true for ToNNF/IsNNF must collapse contradictions;
+        // simplify=false keeps the structural NNF.
+        using (Expr x = Sym.Symbol("x"))
+        using (Expr notX = Sym.LogicalNot(x))
+        using (Expr contradiction = Sym.LogicalAnd(x, notX))
+        {
+            Eq("False", StrOf(() => Sym.ToNNF(contradiction)), "ToNNF default simplify=true collapses x & ~x");
+            Eq("x & ~x", StrOf(() => Sym.ToNNF(contradiction, false, null)), "ToNNF simplify=false keeps x & ~x");
+            Check(!Sym.IsNNF(contradiction), "IsNNF default simplified rejects contradictory pair");
+            Check(Sym.IsNNF(contradiction, false), "IsNNF simplify=false is structural");
+        }
+
+        // Default deep=true for ToANF fully expands over XOR.
+        using (Expr x = Sym.Symbol("x"))
+        using (Expr y = Sym.Symbol("y"))
+        using (Expr z = Sym.Symbol("z"))
+        using (Expr formula = Sym.LogicalAnd(Sym.LogicalOr(x, y), z))
+        {
+            Eq("(x & z) ^ (y & z) ^ (x & y & z)", StrOf(() => Sym.ToANF(formula)), "ToANF default deep=true");
+            Eq("z & (x | y)", StrOf(() => Sym.ToANF(formula, false)), "ToANF deep=false keeps nested form");
+        }
+
+        // Buffer / edge inputs must not crash and must stay consistent with
+        // the fixed C ABI slice (factorint keeps the sign/zero as a factor).
+        Check(Sym.FactorInt(1).Length == 0, "factorint(1) has no prime factors");
+        Factor[] negFactors = Sym.FactorInt(-1);
+        Check(negFactors.Length == 1 && negFactors[0].Prime == -1 && negFactors[0].Exponent == 1, "factorint(-1) = [(-1,1)]");
+        Check(Sym.Divisors(1).Length == 1 && Sym.Divisors(1)[0] == 1, "divisors(1) = [1]");
+        Check(Sym.Divisors(0).Length == 0, "divisors(0) returns empty (C++ slice semantics)");
+        Check(Sym.Divisors(-1).Length == 1 && Sym.Divisors(-1)[0] == 1, "divisors(-1) returns [1]");
+    }
+
     private static int Main()
     {
         try
@@ -118,6 +221,10 @@ internal static class Program
 
         using (Expr pi = Sym.Pi())
         {
+            using (Expr eDefault = pi.Evalf())
+            {
+                Eq("3.14159265358979", eDefault.Str(), "pi.Evalf() default 15");
+            }
             using (Expr e15 = pi.Evalf(15))
             {
                 Eq("3.14159265358979", e15.Str(), "pi.evalf(15)");
@@ -206,6 +313,7 @@ internal static class Program
         EqLong(11, Sym.NextPrime(7), "nextprime(7)");
         EqLong(7, Sym.PrevPrime(11), "prevprime(11)");
         EqLong(2310, Sym.Primorial(5, true), "primorial(5, nth=true)");
+        EqLong(2310, Sym.Primorial(5), "primorial default nth=true");
         EqLong(210, Sym.Primorial(10, false), "primorial(10, nth=false)");
         Check(Sym.IsPrime(97), "isprime(97)");
         Check(!Sym.IsPrime(98), "isprime(98)");
@@ -236,10 +344,14 @@ internal static class Program
         EqLong(30, crt.Modulus, "crt modulus");
         CrtResult noCrt = Sym.Crt(new long[] { 12, 6 }, new long[] { 3, 4 }, false, true);
         Check(!noCrt.Found, "crt no solution");
+        CrtResult emptyCrt = Sym.Crt(new long[] { }, new long[] { }, false, true);
+        Check(emptyCrt.Found && emptyCrt.Residue == 0 && emptyCrt.Modulus == 1, "crt empty input returns 0 mod 1");
         ExpectSymError(() => Sym.Crt(new long[] { 6 }, new long[] { 1, 2 }, false, true), "crt mismatched lengths");
         EqLong(-1, Sym.LegendreSymbol(3, 7), "legendre_symbol(3,7)");
         EqLong(1, Sym.JacobiSymbol(2, 15), "jacobi_symbol(2,15)");
         ExpectSymError(() => Sym.Prime(0), "prime(0)");
+
+        RunEdgeCases();
 
         Expr lifetime = Sym.Integer(7);
         lifetime.Close();

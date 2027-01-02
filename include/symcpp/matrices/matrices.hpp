@@ -68,9 +68,31 @@ public:
     // matrix dimensions.  Out-of-range raises std::out_of_range with the
     // upstream IndexError wording.
     const ExprPtr& operator()(std::ptrdiff_t i, std::ptrdiff_t j) const;
-    ExprPtr& operator()(std::ptrdiff_t i, std::ptrdiff_t j);
     const ExprPtr& operator[](std::ptrdiff_t index) const;
-    ExprPtr& operator[](std::ptrdiff_t index);
+
+    // Mutable element proxy: writes reject a null ExprPtr so a Matrix can
+    // never be corrupted into holding an unprintable/invalid element.
+    class ElementRef {
+    public:
+        explicit ElementRef(ExprPtr& ref) : ref_(ref) {}
+        ElementRef& operator=(const ExprPtr& value) {
+            if (!value) throw MatrixError("Matrix element cannot be null");
+            ref_ = value;
+            return *this;
+        }
+        ElementRef& operator=(const ElementRef& other) {
+            return *this = other.ref_;
+        }
+        // Read-only access only: exposing ExprPtr& or ExprPtr* would let
+        // callers bypass the null check and corrupt the matrix.
+        operator const ExprPtr&() const { return ref_; }
+        const ExprPtr* operator->() const { return &ref_; }
+        const ExprPtr& get() const { return ref_; }
+    private:
+        ExprPtr& ref_;
+    };
+    ElementRef operator()(std::ptrdiff_t i, std::ptrdiff_t j);
+    ElementRef operator[](std::ptrdiff_t index);
 
     // Matrix.__setitem__ for a single element.
     void set(std::ptrdiff_t i, std::ptrdiff_t j, const ExprPtr& value);

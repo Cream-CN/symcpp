@@ -89,6 +89,30 @@ public final class SymCppTests {
                 eq("x/2", quotient.str(), "divide");
             }
 
+            // Empty n-ary inputs resolve to the C++ identity values: the C ABI
+            // accepts (NULL, 0) and returns them successfully, not an error.
+            try (Expr zero = Sym.add();
+                 Expr mulOne = Sym.mul();
+                 Expr andTrue = Sym.logicalAnd();
+                 Expr orFalse = Sym.logicalOr();
+                 Expr xorFalse = Sym.logicalXor();
+                 Expr nandFalse = Sym.logicalNand();
+                 Expr norTrue = Sym.logicalNor();
+                 Expr xnorTrue = Sym.logicalXnor();
+                 Expr exclusiveTrue = Sym.logicalExclusive();
+                 Expr equivalentTrue = Sym.equivalent()) {
+                eq("0", zero.str(), "add() empty identity");
+                eq("1", mulOne.str(), "mul() empty identity");
+                eq("True", andTrue.str(), "logicalAnd() empty identity");
+                eq("False", orFalse.str(), "logicalOr() empty identity");
+                eq("False", xorFalse.str(), "logicalXor() empty identity");
+                eq("False", nandFalse.str(), "logicalNand() empty identity");
+                eq("True", norTrue.str(), "logicalNor() empty identity");
+                eq("True", xnorTrue.str(), "logicalXnor() empty identity");
+                eq("True", exclusiveTrue.str(), "logicalExclusive() empty identity");
+                eq("True", equivalentTrue.str(), "equivalent() empty identity");
+            }
+
             try (Expr p = Sym.pow(Sym.add(x, one), two)) {
                 eq("(x + 1)**2", p.str(), "pow str");
                 eq("Pow(Add(Integer(1), Symbol('x')), Integer(2))", p.srepr(), "pow srepr");
@@ -120,6 +144,9 @@ public final class SymCppTests {
         }, "rational with zero denominator");
 
         try (Expr pi = Sym.pi()) {
+            try (Expr eDefault = pi.evalf()) {
+                eq("3.14159265358979", eDefault.str(), "pi.evalf() default 15");
+            }
             try (Expr e15 = pi.evalf(15)) {
                 eq("3.14159265358979", e15.str(), "pi.evalf(15)");
             }
@@ -182,6 +209,18 @@ public final class SymCppTests {
                     x.assumption("no_such_fact");
                 }
             }, "unknown assumption fact");
+            expectSymError(new Action() {
+                @Override
+                public void run() {
+                    Sym.assumption(two, null);
+                }
+            }, "null assumption fact");
+            expectSymError(new Action() {
+                @Override
+                public void run() {
+                    Sym.assumption(two, "");
+                }
+            }, "empty assumption fact");
         }
 
         try (Expr e = Sym.exp1();
@@ -264,11 +303,40 @@ public final class SymCppTests {
             }
         }
 
+        // Defaults must match the C++ signature: is_nnf/to_nnf simplify=true
+        // and to_anf deep=true. x & ~x is structurally NNF but contains a
+        // complementary pair, so simplified checks reject it and to_nnf
+        // reduces it to False; (x|y)&z only distributes under deep ANF.
+        try (Expr x = Sym.symbol("x");
+             Expr y = Sym.symbol("y");
+             Expr z = Sym.symbol("z");
+             Expr nx = Sym.logicalNot(x);
+             Expr contradiction = Sym.logicalAnd(x, nx);
+             Expr orXY = Sym.logicalOr(x, y);
+             Expr andZ = Sym.logicalAnd(orXY, z)) {
+            check(!Sym.isNnf(contradiction), "isNnf default simplify=true");
+            check(Sym.isNnf(contradiction, false), "isNnf(simplify=false) structural");
+            try (Expr simplified = Sym.toNnf(contradiction)) {
+                eq("False", simplified.str(), "toNnf default simplify=true");
+            }
+            try (Expr structural = Sym.toNnf(contradiction, false, null)) {
+                eq("x & ~x", structural.str(), "toNnf(simplify=false) unchanged");
+            }
+            try (Expr anfDefault = Sym.toAnf(andZ);
+                 Expr anfDeep = Sym.toAnf(andZ, true);
+                 Expr anfShallow = Sym.toAnf(andZ, false)) {
+                eq(anfDeep.str(), anfDefault.str(), "toAnf default deep=true");
+                check(!anfShallow.str().equals(anfDefault.str()),
+                        "toAnf(deep=false) does not distribute");
+            }
+        }
+
         eq(29L, Sym.prime(10), "prime(10)");
         eq(25L, Sym.primePi(100), "primepi(100)");
         eq(11L, Sym.nextPrime(7), "nextprime(7)");
         eq(7L, Sym.prevPrime(11), "prevprime(11)");
         eq(2310L, Sym.primorial(5, true), "primorial(5, nth=true)");
+        eq(2310L, Sym.primorial(5), "primorial default nth=true");
         eq(210L, Sym.primorial(10, false), "primorial(10, nth=false)");
         check(Sym.isPrime(97), "isprime(97)");
         check(!Sym.isPrime(98), "isprime(98)");
@@ -288,6 +356,11 @@ public final class SymCppTests {
         for (int i = 0; i < expectedDivisors.length; ++i) {
             eq(expectedDivisors[i], divisors[i], "divisors(12)[" + i + "]");
         }
+        Factor[] oneFactors = Sym.factorInt(1);
+        check(oneFactors.length == 0, "factorint(1) has no prime factors");
+        long[] oneDivisors = Sym.divisors(1);
+        eq(1, oneDivisors.length, "divisors(1) count");
+        eq(1L, oneDivisors[0], "divisors(1) = [1]");
         eq(4L, Sym.totient(12), "totient(12)");
         eq(-1L, Sym.mobius(30), "mobius(30)");
         eq(-2L, Sym.symmetricResidue(4, 6), "symmetric_residue(4,6)");
@@ -307,12 +380,21 @@ public final class SymCppTests {
                 Sym.crt(new long[] { 6 }, new long[] { 1, 2 }, false, true);
             }
         }, "crt mismatched lengths");
+        CrtResult emptyCrt = Sym.crt(new long[0], new long[0], false, true);
+        check(emptyCrt.found && emptyCrt.residue == 0L && emptyCrt.modulus == 1L,
+            "crt empty input returns 0 mod 1");
         expectSymError(new Action() {
             @Override
             public void run() {
-                Sym.crt(new long[0], new long[0], false, true);
+                Sym.crt(null, new long[0], false, true);
             }
-        }, "crt empty input");
+        }, "crt null moduli array");
+        expectSymError(new Action() {
+            @Override
+            public void run() {
+                Sym.crt(new long[0], null, false, true);
+            }
+        }, "crt null residues array");
         eq(-1L, Sym.legendreSymbol(3, 7), "legendre_symbol(3,7)");
         eq(1L, Sym.jacobiSymbol(2, 15), "jacobi_symbol(2,15)");
         expectSymError(new Action() {

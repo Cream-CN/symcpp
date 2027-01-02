@@ -22,6 +22,9 @@ std::vector<i64> digits_impl(i64 n, i64 base, bool padded, i64 min_digits) {
     if (base < 2) {
         throw BaseCoreError("ntheory: b must be greater than 1");
     }
+    if (padded && min_digits > 1000000) {
+        throw BaseCoreError("ntheory: min_digits exceeds slice limit of 1000000");
+    }
     u64 divisor = static_cast<u64>(base);
     u64 value = magnitude_u64(n);
     std::vector<i64> out;

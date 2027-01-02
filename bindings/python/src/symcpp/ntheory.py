@@ -145,7 +145,7 @@ def mobius(n: int) -> int:
     return _ll_call("sym_ntheory_mobius", n)
 
 
-def core(n: int, t: int = 1) -> int:
+def core(n: int, t: int = 2) -> int:
     return _ll_call("sym_ntheory_core", n, t)
 
 
@@ -173,11 +173,11 @@ def abundance(n: int) -> int:
     return _ll_call("sym_ntheory_abundance", n)
 
 
-def dra(n: int, b: int) -> int:
+def dra(n: int, b: int = 10) -> int:
     return _ll_call("sym_ntheory_dra", n, b)
 
 
-def drm(n: int, b: int) -> int:
+def drm(n: int, b: int = 10) -> int:
     return _ll_call("sym_ntheory_drm", n, b)
 
 

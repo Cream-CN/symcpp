@@ -27,6 +27,13 @@ let expectSymError (action: unit -> unit) (label: string) =
     with
     | :? SymError -> checks <- checks + 1
 
+let expectSymStatus (status: SymStatus) (action: unit -> unit) (label: string) =
+    try
+        action ()
+        failwith ("expected SymError " + string status + ": " + label)
+    with
+    | :? SymError as ex when ex.Status = status -> checks <- checks + 1
+
 let testExpressions () =
     use x = symbol "x"
     use one = integer 1L
@@ -151,10 +158,84 @@ let testNumberTheory () =
     eqLong 30L crtResult.Modulus "crt modulus"
     let noCrt = crt [| 12L; 6L |] [| 3L; 4L |] false true
     check (not noCrt.Found) "crt no solution"
+    let emptyCrt = crt [| |] [| |] false true
+    check emptyCrt.Found "crt empty found"
+    eqLong 0L emptyCrt.Residue "crt empty residue"
+    eqLong 1L emptyCrt.Modulus "crt empty modulus"
     expectSymError (fun () -> crt [| 6L |] [| 1L; 2L |] false true |> ignore) "crt mismatched lengths"
     eqLong -1L (legendreSymbol 3L 7L) "legendre_symbol(3,7)"
     eqLong 1L (jacobiSymbol 2L 15L) "jacobi_symbol(2,15)"
     expectSymError (fun () -> prime 0L |> ignore) "prime(0)"
+
+let testEdgeCases () =
+    // Empty n-ary calls reach the C ABI with n=0 / NULL and return the C++
+    // identity values (no crash, no managed rejection).
+    eqString "0" ((add []).Str()) "empty add identity"
+    eqString "1" ((mul []).Str()) "empty mul identity"
+    eqString "True" ((logicalAnd []).Str()) "empty and identity"
+    eqString "False" ((logicalOr []).Str()) "empty or identity"
+    eqString "False" ((logicalXor []).Str()) "empty xor identity"
+    eqString "False" ((logicalNand []).Str()) "empty nand identity"
+    eqString "True" ((logicalNor []).Str()) "empty nor identity"
+    eqString "True" ((logicalXnor []).Str()) "empty xnor identity"
+    eqString "True" ((logicalExclusive []).Str()) "empty exclusive identity"
+    eqString "True" ((equivalent []).Str()) "empty equivalent identity"
+
+    use one = integer 1L
+    expectSymError (fun () -> add [ one; null ] |> ignore) "add with null element"
+    expectSymError (fun () -> logicalAnd [ one; null ] |> ignore) "and with null element"
+
+    // UTF-8 round trip for non-ASCII symbols and parsed expressions.
+    eqString "α" ((symbol "α").Str()) "UTF-8 symbol round trip"
+    eqString "π" ((parseExpr "π").Str()) "UTF-8 parse round trip"
+
+    // Null text is a C ABI invalid-argument error, not a crash.
+    expectSymError (fun () -> symbol null |> ignore) "symbol(null)"
+    expectSymError (fun () -> parseExpr null |> ignore) "parseExpr(null)"
+
+    // Symmetric CRT flag.
+    let symCrt = crt [| 5L |] [| 3L |] true true
+    check (symCrt.Found && symCrt.Residue = -2L && symCrt.Modulus = 5L) "crt symmetric 3 mod 5 = -2"
+
+    // solve_congruence: residues-first argument order, no check flag.
+    let sol = solveCongruence [| 4L; 6L |] [| 6L; 10L |] false
+    check (sol.Found && sol.Residue = 16L && sol.Modulus = 30L) "solve_congruence 4/6 mod 6/10 = 16 mod 30"
+    let solNone = solveCongruence [| 3L; 4L |] [| 12L; 6L |] false
+    check (not solNone.Found) "solve_congruence inconsistent returns no solution"
+    let solSym = solveCongruence [| 3L |] [| 5L |] true
+    check (solSym.Found && solSym.Residue = -2L && solSym.Modulus = 5L) "solve_congruence symmetric -2 mod 5"
+    expectSymStatus SymStatus.Domain (fun () -> solveCongruence [||] [||] false |> ignore) "solve_congruence empty is domain error"
+    expectSymError (fun () -> solveCongruence [| 1L |] [||] false |> ignore) "solve_congruence length mismatch"
+    expectSymError (fun () -> solveCongruence null [| 1L |] false |> ignore) "solve_congruence null residues"
+
+    // Default simplify=true for ToNNF/IsNNF collapses contradictions;
+    // simplify=false keeps the structural NNF.
+    use x = symbol "x"
+    use notX = logicalNot x
+    use contradiction = logicalAnd [ x; notX ]
+    eqString "False" ((toNNF true null contradiction).Str()) "ToNNF simplify=true collapses x & ~x"
+    eqString "x & ~x" ((toNNF false null contradiction).Str()) "ToNNF simplify=false keeps x & ~x"
+    check (not (isNNF true contradiction)) "IsNNF simplify=true rejects contradictory pair"
+    check (isNNF false contradiction) "IsNNF simplify=false is structural"
+
+    // Default deep=true for ToANF fully expands over XOR.
+    use y = symbol "y"
+    use z = symbol "z"
+    use orXY = logicalOr [ x; y ]
+    use anfFormula = logicalAnd [ orXY; z ]
+    eqString "(x & z) ^ (y & z) ^ (x & y & z)" ((toANF true anfFormula).Str()) "ToANF deep=true"
+    eqString "z & (x | y)" ((toANF false anfFormula).Str()) "ToANF deep=false keeps nested form"
+
+    // Buffer / edge inputs must not crash and stay consistent with the fixed
+    // C ABI slice (factorint keeps the sign/zero as a factor).
+    check ((factorInt 1L).Length = 0) "factorint(1) has no prime factors"
+    let negFactors = factorInt -1L
+    check (negFactors.Length = 1 && negFactors.[0].Prime = -1L && negFactors.[0].Exponent = 1L) "factorint(-1) = [(-1,1)]"
+    let divOne = divisors 1L
+    check (divOne.Length = 1 && divOne.[0] = 1L) "divisors(1) = [1]"
+    check ((divisors 0L).Length = 0) "divisors(0) returns empty"
+    let divNegOne = divisors -1L
+    check (divNegOne.Length = 1 && divNegOne.[0] = 1L) "divisors(-1) returns [1]"
 
 let testLifetimes () =
     let lifetime = integer 7L
@@ -176,6 +257,7 @@ let runTests () =
     testConstants ()
     testLogic ()
     testNumberTheory ()
+    testEdgeCases ()
     testLifetimes ()
 
 [<EntryPoint>]

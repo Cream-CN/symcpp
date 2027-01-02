@@ -121,7 +121,7 @@ final class Expr {
         }
     }
 
-    Expr evalf(int digits) {
+    Expr evalf(int digits = 15) {
         return evalfImpl(this, digits);
     }
 
@@ -344,15 +344,27 @@ Expr pow(Expr base, Expr exponent) {
 }
 
 Expr neg(Expr expr) {
-    return mul([integer(-1), expr]);
+    // The C ABI does not consume its input handles; release the temporary
+    // integer(-1) deterministically instead of waiting for the GC finalizer.
+    auto minusOne = integer(-1);
+    scope(exit) minusOne.close();
+    return mul([minusOne, expr]);
 }
 
 Expr sub(Expr a, Expr b) {
-    return add([a, mul([integer(-1), b])]);
+    auto minusOne = integer(-1);
+    scope(exit) minusOne.close();
+    auto negB = mul([minusOne, b]);
+    scope(exit) negB.close();
+    return add([a, negB]);
 }
 
 Expr divide(Expr a, Expr b) {
-    return mul([a, pow(b, integer(-1))]);
+    auto minusOne = integer(-1);
+    scope(exit) minusOne.close();
+    auto inv = pow(b, minusOne);
+    scope(exit) inv.close();
+    return mul([a, inv]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -401,7 +413,7 @@ private Expr evalfImpl(Expr expr, int digits) {
     return wrapExpr(cabi.sym_evalf(h, digits));
 }
 
-Expr evalf(Expr expr, int digits) {
+Expr evalf(Expr expr, int digits = 15) {
     return evalfImpl(expr, digits);
 }
 
@@ -610,7 +622,7 @@ bool isLiteral(Expr expr) {
     return boolFromC(cabi.sym_is_literal(rawHandle(expr)));
 }
 
-bool isNNF(Expr expr, bool simplify = false) {
+bool isNNF(Expr expr, bool simplify = true) {
     return boolFromC(cabi.sym_is_nnf(rawHandle(expr), flag(simplify)));
 }
 
@@ -626,7 +638,7 @@ bool isANF(Expr expr) {
     return boolFromC(cabi.sym_is_anf(rawHandle(expr)));
 }
 
-Expr toNNF(Expr expr, bool simplify = false, string form = null) {
+Expr toNNF(Expr expr, bool simplify = true, string form = null) {
     auto h = rawHandle(expr);
     auto cform = form.length ? toStringz(form) : null;
     return wrapExpr(cabi.sym_to_nnf(h, flag(simplify), cform));
@@ -692,7 +704,7 @@ long prevPrime(long n) {
     return numberFromC(cabi.sym_ntheory_prevprime(n));
 }
 
-long primorial(long n, bool nth = false) {
+long primorial(long n, bool nth = true) {
     return numberFromC(cabi.sym_ntheory_primorial(n, flag(nth)));
 }
 
@@ -763,11 +775,7 @@ CrtResult crt(long[] moduli, long[] residues, bool symmetric = false,
               bool check = true) {
     if (moduli.length != residues.length) {
         throw new SymError(SymStatus.invalidArgument,
-                           "crt requires moduli and residues of equal length");
-    }
-    if (moduli.length == 0) {
-        throw new SymError(SymStatus.invalidArgument,
-                           "crt requires at least one congruence");
+                           "moduli and residues must have the same length");
     }
     long residue = 0;
     long modulus = 0;

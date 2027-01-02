@@ -92,19 +92,21 @@ where
 
 import Prelude hiding (exp, log, pi)
 import Control.Monad (when)
-import Data.Bits ((.|.))
+import Data.Bits ((.&.), (.|.), shiftL, shiftR)
+import Data.Char (chr, ord)
 import Data.Int (Int64)
+import Data.Word (Word8)
 import Foreign.C.Types
   ( CInt (..),
     CLLong (..),
     CSize (..),
     CUInt (..),
   )
-import Foreign.C.String (CString, peekCString, withCString)
+import Foreign.C.String (CString)
 import Foreign.ForeignPtr (ForeignPtr, newForeignPtr, withForeignPtr)
 import Foreign.Marshal.Alloc (alloca, allocaBytesAligned)
-import Foreign.Marshal.Array (allocaArray, peekArray, withArray)
-import Foreign.Ptr (FunPtr, Ptr, nullPtr)
+import Foreign.Marshal.Array (allocaArray, peekArray, pokeArray, withArray)
+import Foreign.Ptr (FunPtr, Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke, pokeByteOff, sizeOf)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -117,6 +119,75 @@ data SymError = SymError
     errorMessage :: String
   }
   deriving (Eq, Show)
+
+-- The C ABI exchanges NUL-terminated UTF-8 bytes.  The locale-dependent
+-- Foreign.C.String helpers are deliberately avoided so that non-ASCII symbols
+-- and messages round-trip regardless of the process locale.
+foreign import ccall unsafe "strlen" c_strlen :: CString -> IO CSize
+
+withUtf8CString :: String -> (CString -> IO a) -> IO a
+withUtf8CString s f = do
+  let bytes = encodeUtf8 s ++ [0]
+  allocaArray (length bytes) $ \ptr -> do
+    pokeArray ptr bytes
+    f (castPtr ptr)
+
+peekUtf8CString :: CString -> IO String
+peekUtf8CString ptr
+  | ptr == nullPtr = pure ""
+  | otherwise = do
+      len <- c_strlen ptr
+      bytes <- peekArray (fromIntegral len) (castPtr ptr :: Ptr Word8)
+      pure (decodeUtf8 bytes)
+
+encodeUtf8 :: String -> [Word8]
+encodeUtf8 = concatMap encodeChar
+  where
+    encodeChar c
+      | o < 0x80 = [fromIntegral o]
+      | o < 0x800 =
+          [ 0xC0 .|. fromIntegral (o `shiftR` 6),
+            0x80 .|. fromIntegral (o .&. 0x3F) ]
+      | o < 0x10000 =
+          [ 0xE0 .|. fromIntegral (o `shiftR` 12),
+            0x80 .|. fromIntegral ((o `shiftR` 6) .&. 0x3F),
+            0x80 .|. fromIntegral (o .&. 0x3F) ]
+      | otherwise =
+          [ 0xF0 .|. fromIntegral (o `shiftR` 18),
+            0x80 .|. fromIntegral ((o `shiftR` 12) .&. 0x3F),
+            0x80 .|. fromIntegral ((o `shiftR` 6) .&. 0x3F),
+            0x80 .|. fromIntegral (o .&. 0x3F) ]
+      where
+        o = ord c
+
+decodeUtf8 :: [Word8] -> String
+decodeUtf8 = go
+  where
+    go [] = []
+    go (b : rest)
+      | b < 0x80 = chr (fromIntegral b) : go rest
+      | b .&. 0xE0 == 0xC0 =
+          case takeCont 1 (fromIntegral (b .&. 0x1F)) rest of
+            Just (cp, rest') -> chr cp : go rest'
+            Nothing -> '\xFFFD' : go rest
+      | b .&. 0xF0 == 0xE0 =
+          case takeCont 2 (fromIntegral (b .&. 0x0F)) rest of
+            Just (cp, rest') -> chr cp : go rest'
+            Nothing -> '\xFFFD' : go rest
+      | b .&. 0xF8 == 0xF0 =
+          case takeCont 3 (fromIntegral (b .&. 0x07)) rest of
+            Just (cp, rest') -> chr cp : go rest'
+            Nothing -> '\xFFFD' : go rest
+      | otherwise = '\xFFFD' : go rest
+
+    takeCont :: Int -> Int -> [Word8] -> Maybe (Int, [Word8])
+    takeCont 0 acc bs = Just (acc, bs)
+    takeCont n acc (c : cs)
+      | c .&. 0xC0 == 0x80 =
+          takeCont (n - 1)
+            ((acc `shiftL` 6) .|. fromIntegral (c .&. 0x3F)) cs
+      | otherwise = Nothing
+    takeCont _ _ [] = Nothing
 
 data ParseFlag
   = ParseImplicit
@@ -327,7 +398,7 @@ boolC b = if b then 1 else 0
 rawMessage :: CInt -> IO String
 rawMessage st = do
   p <- c_sym_status_message st
-  if p == nullPtr then pure "unknown error" else peekCString p
+  if p == nullPtr then pure "unknown error" else peekUtf8CString p
 
 statusMessage :: Int -> IO String
 statusMessage = rawMessage . fromIntegral
@@ -374,7 +445,7 @@ binary :: (Ptr SymExpr -> Ptr SymExpr -> IO (Ptr SymExpr)) -> Expr -> Expr -> IO
 binary fn a b = withExpr a $ \pa -> withExpr b $ \pb -> mkExpr (fn pa pb)
 
 symbol :: String -> IO (Either SymError Expr)
-symbol name = withCString name $ \c -> mkExpr (c_sym_symbol c)
+symbol name = withUtf8CString name $ \c -> mkExpr (c_sym_symbol c)
 
 integer :: Int64 -> IO (Either SymError Expr)
 integer v = mkExpr (c_sym_integer (fromIntegral v))
@@ -459,10 +530,10 @@ neg a = do
     Right minusOne -> mul [a, minusOne]
 
 sympify :: String -> IO (Either SymError Expr)
-sympify text = withCString text $ \c -> mkExpr (c_sym_sympify c)
+sympify text = withUtf8CString text $ \c -> mkExpr (c_sym_sympify c)
 
 parseExpr :: String -> IO (Either SymError Expr)
-parseExpr text = withCString text $ \c -> mkExpr (c_sym_parse_expr c)
+parseExpr text = withUtf8CString text $ \c -> mkExpr (c_sym_parse_expr c)
 
 flagsToBits :: [ParseFlag] -> CUInt
 flagsToBits = foldr step 0
@@ -473,7 +544,7 @@ flagsToBits = foldr step 0
 
 parseExprEx :: String -> [ParseFlag] -> IO (Either SymError Expr)
 parseExprEx text flags =
-  withCString text $ \c -> mkExpr (c_sym_parse_expr_ex c (flagsToBits flags))
+  withUtf8CString text $ \c -> mkExpr (c_sym_parse_expr_ex c (flagsToBits flags))
 
 takeString :: IO CString -> IO (Either SymError String)
 takeString act = do
@@ -488,7 +559,7 @@ takeString act = do
       if p == nullPtr
         then pure (Left (SymError 5 "SymC++ returned a null string"))
         else do
-          s <- peekCString p
+          s <- peekUtf8CString p
           c_sym_string_free p
           pure (Right s)
 
@@ -569,7 +640,7 @@ expandFunc e deep = withExpr e $ \p -> mkExpr (c_sym_expand_func p (boolC deep))
 assumption :: Expr -> String -> IO (Either SymError (Maybe Bool))
 assumption e fact =
   withExpr e $ \p ->
-    withCString fact $ \c -> do
+    withUtf8CString fact $ \c -> do
       value <- c_sym_assumption p c
       st <- c_sym_last_status
       if st /= 0
@@ -647,7 +718,7 @@ isANF e = withExpr e $ \p -> predBool (c_sym_is_anf p)
 
 maybeCString :: Maybe String -> (CString -> IO a) -> IO a
 maybeCString Nothing f = f nullPtr
-maybeCString (Just s) f = withCString s f
+maybeCString (Just s) f = withUtf8CString s f
 
 toNNF :: Expr -> Bool -> Maybe String -> IO (Either SymError Expr)
 toNNF e simplify form =
@@ -781,9 +852,7 @@ symmetricResidue a m =
 crt :: [Int64] -> [Int64] -> Bool -> Bool -> IO (Either SymError (Maybe (Int64, Int64)))
 crt moduli residues symmetric check
   | length moduli /= length residues =
-      pure (Left (SymError 1 "moduli and residues must have equal length"))
-  | null moduli =
-      pure (Left (SymError 1 "at least one congruence is required"))
+      pure (Left (SymError 1 "moduli and residues must have the same length"))
   | otherwise =
       withArray (map fromIntegral moduli) $ \mods ->
         withArray (map fromIntegral residues) $ \ress ->

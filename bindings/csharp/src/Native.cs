@@ -236,6 +236,10 @@ namespace SymCpp
         [DllImport(Library, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern int sym_ntheory_crt(IntPtr moduli, IntPtr residues, UIntPtr n, int symmetric, int check, out long outResidue, out long outModulus);
 
+        // NOTE: unlike crt(), the C ABI takes residues before moduli.
+        [DllImport(Library, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern int sym_ntheory_solve_congruence(IntPtr residues, IntPtr moduli, UIntPtr n, int symmetric, out long outResidue, out long outModulus);
+
         [DllImport(Library, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern long sym_ntheory_legendre_symbol(long a, long p);
 

@@ -1,0 +1,5 @@
+module CSymCpp {
+    header "symcpp_swift_shim.h"
+    link "symcpp_c"
+    export *
+}

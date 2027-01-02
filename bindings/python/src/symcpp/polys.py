@@ -26,10 +26,17 @@ def _gens_array(gens):
 class Poly:
     """Opaque polynomial handle (sparse multivariate over ZZ/QQ)."""
 
-    __slots__ = ("_handle",)
+    __slots__ = ("_handle", "_refcount")
 
     def __init__(self, handle):
-        self._handle = handle
+        if isinstance(handle, Poly):
+            # Share the immutable C handle; the last wrapper frees it.
+            self._handle = handle._handle
+            self._refcount = handle._refcount
+            self._refcount[0] += 1
+        else:
+            self._handle = handle
+            self._refcount = [1]
 
     @classmethod
     def _adopt(cls, handle) -> "Poly":
@@ -39,12 +46,17 @@ class Poly:
 
     def __del__(self):
         handle = getattr(self, "_handle", None)
-        if handle:
-            self._handle = None
-            try:
-                get_lib().sym_poly_free(handle)
-            except Exception:
-                pass
+        refcount = getattr(self, "_refcount", None)
+        if not handle or refcount is None:
+            return
+        refcount[0] -= 1
+        if refcount[0] != 0:
+            return
+        self._handle = None
+        try:
+            get_lib().sym_poly_free(handle)
+        except Exception:
+            pass
 
     def _h(self):
         if self._handle is None:
@@ -118,19 +130,25 @@ class Poly:
         return _from_ptr(get_lib().sym_poly_content(self._h()))
 
     def __len__(self):
-        return int(get_lib().sym_poly_length(self._h()))
+        lib = get_lib()
+        result = int(lib.sym_poly_length(self._h()))
+        if lib.sym_last_status() != 0:
+            _ffi.raise_last_error()
+        return result
 
     def degree(self, gen: int = 0) -> int:
         lib = get_lib()
         result = int(lib.sym_poly_degree(self._h(), gen))
-        if result < 0 or lib.sym_last_status() != 0:
+        # The zero polynomial legitimately has degree -1 with SYM_OK; only
+        # the thread-local status signals a real error (e.g. bad generator).
+        if lib.sym_last_status() != 0:
             _ffi.raise_last_error()
         return result
 
     def total_degree(self) -> int:
         lib = get_lib()
         result = int(lib.sym_poly_total_degree(self._h()))
-        if result < 0 or lib.sym_last_status() != 0:
+        if lib.sym_last_status() != 0:
             _ffi.raise_last_error()
         return result
 

@@ -429,6 +429,7 @@ ExprPtr to_anf_cls(const std::vector<ExprPtr>& args, NodeKind cls_kind, bool dee
 
 ExprPtr distribute_generic(const ExprPtr& expr, NodeKind result_kind,
                            NodeKind target_kind) {
+    if (!expr) throw BaseCoreError("distribute: null expression");
     if (expr->kind() == target_kind) {
         ExprPtr conj;
         const std::vector<ExprPtr>& args = expr->args();
@@ -465,6 +466,7 @@ ExprPtr distribute_generic(const ExprPtr& expr, NodeKind result_kind,
 }
 
 bool is_form(const ExprPtr& expr, NodeKind function1, NodeKind function2) {
+    if (!expr) return false;
     std::vector<ExprPtr> vals;
     if (expr->kind() == function1) {
         vals = expr->args();
@@ -1242,6 +1244,9 @@ ExprPtr Xnor::make(const std::vector<ExprPtr>& args) {
     return Not::make(Xor::make(args));
 }
 ExprPtr Exclusive::make(const std::vector<ExprPtr>& args) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (!args[i]) throw BaseCoreError("Exclusive::make: null argument");
+    }
     std::vector<ExprPtr> and_args;
     for (std::size_t i = 0; i < args.size(); ++i) {
         for (std::size_t j = i + 1; j < args.size(); ++j) {
@@ -1269,16 +1274,19 @@ bool is_literal(const ExprPtr& expr) {
 }
 
 std::vector<ExprPtr> conjuncts(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("conjuncts: null expression");
     if (expr->kind() == NodeKind_And) return expr->args();
     return std::vector<ExprPtr>(1, expr);
 }
 
 std::vector<ExprPtr> disjuncts(const ExprPtr& expr) {
+    if (!expr) throw BaseCoreError("disjuncts: null expression");
     if (expr->kind() == NodeKind_Or) return expr->args();
     return std::vector<ExprPtr>(1, expr);
 }
 
 bool is_anf(const ExprPtr& expr) {
+    if (!expr) return false;
     if (is_literal(expr) && expr->kind() != NodeKind_Not) return true;
     if (expr->kind() == NodeKind_And) {
         const std::vector<ExprPtr>& args = expr->args();
@@ -1308,6 +1316,7 @@ bool is_anf(const ExprPtr& expr) {
 }
 
 bool is_nnf(const ExprPtr& expr, bool simplified) {
+    if (!expr) return false;
     if (is_literal(expr)) return true;
     std::vector<ExprPtr> stack(1, expr);
     while (!stack.empty()) {
@@ -1328,8 +1337,14 @@ bool is_nnf(const ExprPtr& expr, bool simplified) {
     return true;
 }
 
-bool is_cnf(const ExprPtr& expr) { return is_form(expr, NodeKind_And, NodeKind_Or); }
-bool is_dnf(const ExprPtr& expr) { return is_form(expr, NodeKind_Or, NodeKind_And); }
+bool is_cnf(const ExprPtr& expr) {
+    if (!expr) return false;
+    return is_form(expr, NodeKind_And, NodeKind_Or);
+}
+bool is_dnf(const ExprPtr& expr) {
+    if (!expr) return false;
+    return is_form(expr, NodeKind_Or, NodeKind_And);
+}
 
 // ---- NNF / CNF / DNF / ANF -------------------------------------------------
 
@@ -1398,15 +1413,19 @@ std::vector<std::set<int> > to_int_repr(const std::vector<ExprPtr>& clauses,
                                         const std::vector<ExprPtr>& symbols) {
     std::vector<ExprPtr> vars;
     for (std::vector<ExprPtr>::const_iterator it = symbols.begin();
-         it != symbols.end(); ++it)
+         it != symbols.end(); ++it) {
+        if (!*it) throw BaseCoreError("to_int_repr: null symbol");
         vars.push_back(*it);
+    }
     std::vector<std::set<int> > out;
     for (std::size_t i = 0; i < clauses.size(); ++i) {
         const ExprPtr& c = clauses[i];
+        if (!c) throw BaseCoreError("to_int_repr: null clause");
         std::vector<ExprPtr> parts =
             c->kind() == NodeKind_Or ? c->args() : std::vector<ExprPtr>(1, c);
         std::set<int> row;
         for (std::size_t j = 0; j < parts.size(); ++j) {
+            if (!parts[j]) throw BaseCoreError("to_int_repr: null literal");
             bool neg = parts[j]->kind() == NodeKind_Not;
             const ExprPtr& target = neg ? parts[j]->args()[0] : parts[j];
             int index = -1;

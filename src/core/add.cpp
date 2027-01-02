@@ -21,6 +21,11 @@ namespace symcpp {
 Add::Add(const std::vector<ExprPtr>& args) : Expr(args) {}
 
 ExprPtr Add::from_canonical_args(const std::vector<ExprPtr>& args) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (!args[i]) {
+            throw BaseCoreError("Add::from_canonical_args: null argument");
+        }
+    }
     return ExprPtr(new Add(args));
 }
 
@@ -154,6 +159,9 @@ ExprPtr add_make_impl(const std::vector<ExprPtr>& args) {
 }  // namespace
 
 ExprPtr Add::make(const std::vector<ExprPtr>& args) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (!args[i]) throw BaseCoreError("Add::make: null argument");
+    }
     return detail::cached_expr(add_cache(), args,
                                [&args]() { return add_make_impl(args); });
 }

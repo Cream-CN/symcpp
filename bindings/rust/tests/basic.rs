@@ -95,7 +95,64 @@ fn ntheory_wrappers() {
     assert_eq!(ntheory::mobius(30).unwrap(), -1);
     assert_eq!(ntheory::crt(&[6, 10], &[4, 6], false, true).unwrap(), Some((16, 30)));
     assert_eq!(ntheory::crt(&[12, 6], &[3, 4], false, true).unwrap(), None);
+    assert_eq!(ntheory::crt(&[], &[], false, true).unwrap(), Some((0, 1)));
+    assert!(ntheory::crt(&[6], &[1, 2], false, true).is_err());
     assert_eq!(ntheory::legendre_symbol(3, 7).unwrap(), -1);
     assert_eq!(ntheory::jacobi_symbol(2, 15).unwrap(), 1);
     assert!(ntheory::prime(0).is_err());
+}
+
+#[test]
+fn edge_semantics_and_error_status() {
+    let x = Expr::symbol("x").unwrap();
+    let y = Expr::symbol("y").unwrap();
+
+    // Empty variadic n-ary calls match the C++ identities.
+    assert_eq!(logic::and(&[]).unwrap().to_str().unwrap(), "True");
+    assert_eq!(logic::or(&[]).unwrap().to_str().unwrap(), "False");
+    assert_eq!(Expr::add_all(&[]).unwrap().to_str().unwrap(), "0");
+    assert_eq!(Expr::mul_all(&[]).unwrap().to_str().unwrap(), "1");
+
+    // Invalid evalf digits are rejected with invalid-argument status.
+    assert_eq!(x.evalf(0).unwrap_err().status, 1);
+    assert_eq!(x.evalf(-1).unwrap_err().status, 1);
+
+    // Array queries for trivial inputs.
+    assert!(ntheory::factorint(1).unwrap().is_empty());
+    assert_eq!(ntheory::divisors(1).unwrap(), vec![1]);
+
+    // Contradictory congruence returns None (status 0, OK), while the empty
+    // CRT stays a successful identity and length mismatch is an error.
+    assert_eq!(
+        ntheory::crt(&[2, 4], &[1, 2], false, true).unwrap(),
+        None
+    );
+    assert_eq!(ntheory::crt(&[], &[], false, true).unwrap(), Some((0, 1)));
+    assert!(ntheory::crt(&[6], &[1, 2], false, true).is_err());
+
+    // Unknown assumption name is an error, not a silent Unknown.
+    assert!(x.assumption("not_a_fact").is_err());
+
+    // Explicit default-equivalent boolean conversions.
+    assert!(logic::is_nnf(&x, true).unwrap());
+    assert!(logic::to_anf(&x, true).is_ok());
+    assert!(logic::to_nnf(&x, true, None).is_ok());
+
+    // A successful call after an error on the same thread must not observe
+    // a stale thread-local status.
+    assert!(ntheory::prime(0).is_err());
+    assert_eq!(ntheory::prime(10).unwrap(), 29);
+
+    // ExpandOptions default keeps the standard hints enabled.
+    let opts = ExpandOptions::default();
+    assert!(opts.deep && opts.mul && opts.log && opts.basic);
+    assert!(!opts.func && !opts.force && opts.modulus.is_none());
+    let expanded = x
+        .mul(&y)
+        .unwrap()
+        .expand_with(&opts)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(expanded.contains("x") && expanded.contains("y"));
 }

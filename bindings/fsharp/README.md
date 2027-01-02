@@ -72,7 +72,7 @@ latex: x^{2} + 2 x + 1
 pi: 3.1415926535897932385
 ```
 
-测试实际输出：`symcpp F# binding tests passed (68 checks)`（`net10.0` 与 `net472` 均通过）。
+测试实际输出：`symcpp F# binding tests passed (105 checks)`（Linux `.NET SDK 10.0.405` `net10.0` 通过；Windows `net10.0` 与 `net472` 历史验证通过）。
 
 ## 使用示例
 
@@ -159,7 +159,7 @@ let demo () =
   与 `11.0.1`；参考程序集 `v4.7.2`、`v4.8.1` 等存在；使用已有 MSYS2 UCRT64
   g++ 16.2.0 构建 `build\windows\symcpp_c.dll`。
 - 绑定测试：`net10.0` 与 `net472` 均输出
-  `symcpp F# binding tests passed (68 checks)`，覆盖构造/算术/打印/解析/展开
+  `symcpp F# binding tests passed (105 checks)`，覆盖构造/算术/打印/解析/展开
   （含模数选项）/假设/逻辑/数论、异常路径、`crt` 无解与长度不匹配、`Close()`/`Dispose()`
   后使用抛错、重复释放与 `null` 表达式等。
 - 示例：`net10.0` 与 `net472` 均编译并运行成功，输出见上文。

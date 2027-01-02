@@ -58,6 +58,22 @@ main = do
   pi15Text <- strOf pi15
   assertEq "evalf pi" pi15Text "3.14159265358979"
 
+  negX <- right =<< S.neg x
+  negXText <- strOf negX
+  assertEq "neg" negXText "-x"
+  subX <- right =<< S.sub x one
+  subXText <- strOf subX
+  assertEq "sub" subXText "x - 1"
+  divX <- right =<< S.divide x two
+  divXText <- strOf divX
+  assertEq "divide" divXText "x/2"
+
+  -- UTF-8 (non-ASCII) symbol names must round-trip byte-for-byte regardless
+  -- of the process locale.
+  piSym <- right =<< S.symbol "π"
+  piSymText <- strOf piSym
+  assertEq "utf8 symbol roundtrip" piSymText "π"
+
   parsed <- right =<< S.parseExprEx "2x^2" [S.ParseImplicit, S.ParseConvertXor]
   parsedText <- strOf parsed
   assertEq "parse flags" parsedText "2*x**2"
@@ -78,6 +94,7 @@ main = do
   posX <- right =<< S.assumption x "positive"
   assertEq "assumption unknown" posX Nothing
   expectLeft =<< S.assumption x "no_such_fact"
+  expectLeft =<< S.assumption two ""
 
   eE <- right =<< S.exp1
   eText <- strOf eE
@@ -110,6 +127,67 @@ main = do
   simplifiedText <- strOf simplified
   assertEq "simplify_logic" simplifiedText "x"
 
+  -- Empty n-ary inputs resolve to the C++ identities (C ABI accepts NULL/0).
+  addEmpty <- right =<< S.add []
+  addEmptyText <- strOf addEmpty
+  assertEq "add empty" addEmptyText "0"
+  mulEmpty <- right =<< S.mul []
+  mulEmptyText <- strOf mulEmpty
+  assertEq "mul empty" mulEmptyText "1"
+  andEmpty <- right =<< S.andE []
+  andEmptyText <- strOf andEmpty
+  assertEq "and empty" andEmptyText "True"
+  orEmpty <- right =<< S.orE []
+  orEmptyText <- strOf orEmpty
+  assertEq "or empty" orEmptyText "False"
+  xorEmpty <- right =<< S.xorE []
+  xorEmptyText <- strOf xorEmpty
+  assertEq "xor empty" xorEmptyText "False"
+  nandEmpty <- right =<< S.nandE []
+  nandEmptyText <- strOf nandEmpty
+  assertEq "nand empty" nandEmptyText "False"
+  norEmpty <- right =<< S.norE []
+  norEmptyText <- strOf norEmpty
+  assertEq "nor empty" norEmptyText "True"
+  xnorEmpty <- right =<< S.xnorE []
+  xnorEmptyText <- strOf xnorEmpty
+  assertEq "xnor empty" xnorEmptyText "True"
+  exclusiveEmpty <- right =<< S.exclusiveE []
+  exclusiveEmptyText <- strOf exclusiveEmpty
+  assertEq "exclusive empty" exclusiveEmptyText "True"
+  equivalentEmpty <- right =<< S.equivalent []
+  equivalentEmptyText <- strOf equivalentEmpty
+  assertEq "equivalent empty" equivalentEmptyText "True"
+
+  -- Defaults in the C++ signature are simplify=true for is_nnf/to_nnf and
+  -- deep=true for to_anf; Haskell requires the flags explicitly, so lock the
+  -- unified values here. x & ~x is structurally NNF but contains a
+  -- complementary pair; (x|y)&z only distributes under deep ANF.
+  nx <- right =<< S.notE x
+  contradiction <- right =<< S.andE [x, nx]
+  isNnfTrue <- right =<< S.isNNF contradiction True
+  assertEq "isNNF simplify=true" isNnfTrue False
+  isNnfFalse <- right =<< S.isNNF contradiction False
+  assertEq "isNNF simplify=false" isNnfFalse True
+  nnfTrue <- right =<< S.toNNF contradiction True Nothing
+  nnfTrueText <- strOf nnfTrue
+  assertEq "toNNF simplify=true" nnfTrueText "False"
+  nnfFalse <- right =<< S.toNNF contradiction False Nothing
+  nnfFalseText <- strOf nnfFalse
+  assertEq "toNNF simplify=false" nnfFalseText "x & ~x"
+
+  z <- right =<< S.symbol "z"
+  orXY <- right =<< S.orE [x, y]
+  andZ <- right =<< S.andE [orXY, z]
+  anfDeep <- right =<< S.toANF andZ True
+  anfDeepText <- strOf anfDeep
+  assertEq "toANF deep=true" anfDeepText
+    "(x & z) ^ (y & z) ^ (x & y & z)"
+  anfShallow <- right =<< S.toANF andZ False
+  anfShallowText <- strOf anfShallow
+  assertEq "toANF deep=false differs"
+    (anfShallowText /= anfDeepText) True
+
   prime10 <- right =<< S.prime 10
   assertEq "prime" prime10 29
   primePi100 <- right =<< S.primePi 100
@@ -128,6 +206,10 @@ main = do
   assertEq "factorint" factors360 [(2, 3), (3, 2), (5, 1)]
   divisors12 <- right =<< S.divisors 12
   assertEq "divisors" divisors12 [1, 2, 3, 4, 6, 12]
+  factors1 <- right =<< S.factorInt 1
+  assertEq "factorint(1) empty" factors1 []
+  divisors1 <- right =<< S.divisors 1
+  assertEq "divisors(1)" divisors1 [1]
   totient12 <- right =<< S.totient 12
   assertEq "totient" totient12 4
   mobius30 <- right =<< S.mobius 30
@@ -138,6 +220,8 @@ main = do
   assertEq "crt" crtResult (Just (16, 30))
   crtNone <- right =<< S.crt [12, 6] [3, 4] False True
   assertEq "crt none" crtNone Nothing
+  crtEmpty <- right =<< S.crt [] [] False True
+  assertEq "crt empty" crtEmpty (Just (0, 1))
   legendre <- right =<< S.legendreSymbol 3 7
   assertEq "legendre" legendre (-1)
   jacobi <- right =<< S.jacobiSymbol 2 15

@@ -54,6 +54,31 @@ std::size_t normalize_flat_index(long long index, std::size_t size) {
     return static_cast<std::size_t>(adjusted);
 }
 
+const std::size_t kMaxMatrixElements = 10000000u;
+const std::size_t kMaxMatrixDimension = 1000000u;
+
+std::size_t checked_flat_size(std::size_t rows, std::size_t cols) {
+    if (rows > kMaxMatrixDimension || cols > kMaxMatrixDimension) {
+        throw std::invalid_argument("Matrix dimension exceeds slice limit");
+    }
+    if (rows != 0 &&
+        cols > std::numeric_limits<std::size_t>::max() / rows) {
+        throw std::invalid_argument("Matrix size is too large");
+    }
+    const std::size_t total = rows * cols;
+    if (total > kMaxMatrixElements) {
+        throw std::invalid_argument("Matrix size exceeds slice element limit");
+    }
+    return total;
+}
+
+void require_nonnull_elements(const std::vector<ExprPtr>& values,
+                              const char* what) {
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (!values[i]) throw MatrixError(what);
+    }
+}
+
 std::string lower_string(std::string value) {
     for (std::size_t i = 0; i < value.size(); ++i) {
         value[i] = static_cast<char>(
@@ -376,18 +401,24 @@ void add_root(std::vector<RootInfo>* roots, const RootInfo& root) {
 }
 
 std::vector<long long> positive_divisors(long long n) {
-    if (n < 0) n = -n;
-    if (n == 0) return std::vector<long long>();
-    if (n > 1000000000000LL) {
+    unsigned long long mag = 0;
+    if (n >= 0) {
+        mag = static_cast<unsigned long long>(n);
+    } else {
+        mag = static_cast<unsigned long long>(-(n + 1)) + 1ULL;
+    }
+    if (mag == 0) return std::vector<long long>();
+    if (mag > 1000000000000ULL) {
         throw MatrixError(
             "eigenvalues: polynomial coefficient too large for rational root "
             "search in this slice");
     }
     std::vector<long long> out;
-    for (long long d = 1; d <= n / d; ++d) {
-        if (n % d == 0) {
+    const long long limit = static_cast<long long>(mag);
+    for (long long d = 1; d <= limit / d; ++d) {
+        if (limit % d == 0) {
             out.push_back(d);
-            if (d != n / d) out.push_back(n / d);
+            if (d != limit / d) out.push_back(limit / d);
         }
     }
     std::sort(out.begin(), out.end());
@@ -458,8 +489,6 @@ std::vector<RootInfo> solve_charpoly_roots(std::vector<PythonRational> poly,
         }
         long long constant = ints.back();
         long long leading = ints.front();
-        if (constant < 0) constant = -constant;
-        if (leading < 0) leading = -leading;
         std::vector<long long> pdiv = positive_divisors(constant);
         std::vector<long long> qdiv = positive_divisors(leading);
         for (std::size_t pi = 0; pi < pdiv.size() && !found; ++pi) {
@@ -824,6 +853,7 @@ ExprPtr unique_lambda_symbol(const Matrix& M, const std::string& requested) {
 Matrix::Matrix() : rows_(0), cols_(0), data_() {}
 
 Matrix::Matrix(const FlatList& flat) : rows_(0), cols_(0), data_(flat) {
+    require_nonnull_elements(data_, "Matrix: null element");
     if (data_.empty()) {
         rows_ = 0;
         cols_ = 0;
@@ -835,35 +865,41 @@ Matrix::Matrix(const FlatList& flat) : rows_(0), cols_(0), data_(flat) {
 
 Matrix::Matrix(std::size_t rows, std::size_t cols, const FlatList& flat)
     : rows_(rows), cols_(cols), data_(flat) {
-    if (rows_ * cols_ != data_.size()) {
+    const std::size_t total = checked_flat_size(rows_, cols_);
+    if (total != data_.size()) {
         throw std::invalid_argument(
             "List length should be equal to rows*columns");
     }
+    require_nonnull_elements(data_, "Matrix: null element");
 }
 
 Matrix::Matrix(const RowList& rows) : rows_(0), cols_(0), data_() {
     if (rows.empty()) return;
     rows_ = rows.size();
     cols_ = rows[0].size();
+    checked_flat_size(rows_, cols_);
     for (std::size_t i = 0; i < rows.size(); ++i) {
         if (rows[i].size() != cols_) {
             throw std::invalid_argument("mismatched dimensions");
         }
+        require_nonnull_elements(rows[i], "Matrix: null element");
         data_.insert(data_.end(), rows[i].begin(), rows[i].end());
     }
 }
 
 Matrix Matrix::zeros(std::size_t rows, std::size_t cols) {
+    const std::size_t total = checked_flat_size(rows, cols);
     FlatList data;
-    data.reserve(rows * cols);
-    for (std::size_t i = 0; i < rows * cols; ++i) data.push_back(zero());
+    data.reserve(total);
+    for (std::size_t i = 0; i < total; ++i) data.push_back(zero());
     return Matrix(rows, cols, data);
 }
 
 Matrix Matrix::ones(std::size_t rows, std::size_t cols) {
+    const std::size_t total = checked_flat_size(rows, cols);
     FlatList data;
-    data.reserve(rows * cols);
-    for (std::size_t i = 0; i < rows * cols; ++i) data.push_back(one());
+    data.reserve(total);
+    for (std::size_t i = 0; i < total; ++i) data.push_back(one());
     return Matrix(rows, cols, data);
 }
 
@@ -879,6 +915,7 @@ Matrix Matrix::eye(std::size_t rows, std::size_t cols) {
 }
 
 Matrix Matrix::diag(const FlatList& diagonal) {
+    require_nonnull_elements(diagonal, "Matrix::diag: null element");
     Matrix result = zeros(diagonal.size(), diagonal.size());
     for (std::size_t i = 0; i < diagonal.size(); ++i) {
         result.data_[i * diagonal.size() + i] = diagonal[i];
@@ -903,10 +940,10 @@ const ExprPtr& Matrix::operator()(std::ptrdiff_t i, std::ptrdiff_t j) const {
     return data_[ri * cols_ + cj];
 }
 
-ExprPtr& Matrix::operator()(std::ptrdiff_t i, std::ptrdiff_t j) {
+Matrix::ElementRef Matrix::operator()(std::ptrdiff_t i, std::ptrdiff_t j) {
     std::size_t ri = normalize_index(static_cast<long long>(i), rows_);
     std::size_t cj = normalize_index(static_cast<long long>(j), cols_);
-    return data_[ri * cols_ + cj];
+    return ElementRef(data_[ri * cols_ + cj]);
 }
 
 const ExprPtr& Matrix::operator[](std::ptrdiff_t index) const {
@@ -914,12 +951,13 @@ const ExprPtr& Matrix::operator[](std::ptrdiff_t index) const {
                                       data_.size())];
 }
 
-ExprPtr& Matrix::operator[](std::ptrdiff_t index) {
-    return data_[normalize_flat_index(static_cast<long long>(index),
-                                      data_.size())];
+Matrix::ElementRef Matrix::operator[](std::ptrdiff_t index) {
+    return ElementRef(data_[normalize_flat_index(static_cast<long long>(index),
+                                                 data_.size())]);
 }
 
 void Matrix::set(std::ptrdiff_t i, std::ptrdiff_t j, const ExprPtr& value) {
+    if (!value) throw MatrixError("Matrix::set: null value");
     (*this)(i, j) = value;
 }
 
@@ -945,8 +983,10 @@ Matrix Matrix::col(std::ptrdiff_t j) const {
 
 Matrix Matrix::extract(const std::vector<std::ptrdiff_t>& rows_list,
                        const std::vector<std::ptrdiff_t>& cols_list) const {
+    const std::size_t total =
+        checked_flat_size(rows_list.size(), cols_list.size());
     FlatList out;
-    out.reserve(rows_list.size() * cols_list.size());
+    out.reserve(total);
     for (std::size_t r = 0; r < rows_list.size(); ++r) {
         std::size_t ri =
             normalize_index(static_cast<long long>(rows_list[r]), rows_);
@@ -960,7 +1000,8 @@ Matrix Matrix::extract(const std::vector<std::ptrdiff_t>& rows_list,
 }
 
 Matrix Matrix::reshape(std::size_t rows, std::size_t cols) const {
-    if (rows * cols != rows_ * cols_) {
+    const std::size_t target = checked_flat_size(rows, cols);
+    if (target != data_.size()) {
         throw std::invalid_argument("Invalid reshape parameters " +
                                     std::to_string(rows) + " " +
                                     std::to_string(cols));
@@ -983,7 +1024,11 @@ Matrix Matrix::applyfunc(
     const std::function<ExprPtr(const ExprPtr&)>& f) const {
     FlatList out;
     out.reserve(data_.size());
-    for (std::size_t i = 0; i < data_.size(); ++i) out.push_back(f(data_[i]));
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+        ExprPtr value = f(data_[i]);
+        if (!value) throw MatrixError("Matrix::applyfunc: null result");
+        out.push_back(value);
+    }
     return Matrix(rows_, cols_, out);
 }
 
@@ -1337,6 +1382,9 @@ Matrix operator*(const Matrix& a, const Matrix& b) {
 }
 
 Matrix operator*(const Matrix& a, const ExprPtr& scalar) {
+    if (!scalar) {
+        throw MatrixError("Matrix scalar multiplication: null scalar");
+    }
     Matrix::FlatList out;
     out.reserve(a.size());
     for (std::size_t i = 0; i < a.size(); ++i) {
@@ -1351,6 +1399,9 @@ Matrix operator*(const ExprPtr& scalar, const Matrix& a) {
 
 Matrix operator/(const Matrix& a, const ExprPtr& scalar) {
     // MatrixBase.__truediv__: self * (self.one / other)
+    if (!scalar) {
+        throw MatrixError("Matrix scalar division: null scalar");
+    }
     return a * div(one(), scalar);
 }
 

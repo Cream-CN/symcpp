@@ -306,6 +306,11 @@ Friend Module Native
     Friend Function sym_ntheory_crt(ByVal moduli As IntPtr, ByVal residues As IntPtr, ByVal n As UIntPtr, ByVal symmetric As Integer, ByVal check As Integer, ByRef outResidue As Long, ByRef outModulus As Long) As Integer
     End Function
 
+    ' NOTE: unlike crt(), the C ABI takes residues before moduli.
+    <DllImport("symcpp_c", CallingConvention:=CallingConvention.Cdecl, ExactSpelling:=True)>
+    Friend Function sym_ntheory_solve_congruence(ByVal residues As IntPtr, ByVal moduli As IntPtr, ByVal n As UIntPtr, ByVal symmetric As Integer, ByRef outResidue As Long, ByRef outModulus As Long) As Integer
+    End Function
+
     <DllImport("symcpp_c", CallingConvention:=CallingConvention.Cdecl, ExactSpelling:=True)>
     Friend Function sym_ntheory_legendre_symbol(ByVal a As Long, ByVal p As Long) As Long
     End Function

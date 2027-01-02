@@ -119,7 +119,8 @@ void main() {
   `factorInt`、`divisors`、`totient`、`mobius`、`symmetricResidue`、`crt`、
   `legendreSymbol`、`jacobiSymbol`。两段式数组接口（`factorInt`、`divisors`）
   内部先查询数量再填充；`crt` 返回 `CrtResult`（`found == false` 表示无解，
-  长度不一致或空输入抛 `SymError`）。
+  长度不一致抛 `SymError`；空数组 `crt([], [])` 按 C ABI 约定成功返回
+  `(residue=0, modulus=1)`，`null` 切片等价于空数组）。
 
 `Expr` 类还提供方法形式：`str`、`srepr`、`latex`、`evalf`、`expand`、
 `expandWithOptions`、`expandMul`、`expandMultinomial`、`expandLog`、
@@ -141,7 +142,9 @@ void main() {
 ## VM 验证记录
 
 - `ldc2 --version`：LDC 1.28.0（DMD v2.098.0，LLVM 11.1.0）。
-- 绑定测试：`symcpp D binding tests passed`，覆盖构造/算术/打印/解析/展开
-  （含模数选项）/假设/逻辑/数论、异常路径、`crt` 无解与长度不匹配、关闭表达式
-  再次使用抛错、重复 `close()` 等。
+- 绑定测试：`symcpp D binding tests passed`，覆盖构造/算术（含 `neg`/`sub`/
+  `divide`）/打印/解析/展开（含模数选项）/假设/逻辑（含空 n-ary 恒等元、
+  `isNNF`/`toNNF` 的 `simplify=true` 与 `toANF` 的 `deep=true` 默认值）/数论
+  （含 `factorInt(1)`、`divisors(1)`）、异常路径、`crt` 无解/长度不匹配/
+  空数组与 `null` 切片、关闭表达式再次使用抛错、重复 `close()` 等。
 - 示例：编译并运行成功，输出见上文。

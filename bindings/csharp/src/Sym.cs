@@ -127,17 +127,27 @@ namespace SymCpp
 
         public static Expr Neg(Expr expr)
         {
-            return Mul(Integer(-1), expr);
+            using (Expr negOne = Integer(-1))
+            {
+                return Mul(negOne, expr);
+            }
         }
 
         public static Expr Sub(Expr a, Expr b)
         {
-            return Add(a, Neg(b));
+            using (Expr negB = Neg(b))
+            {
+                return Add(a, negB);
+            }
         }
 
         public static Expr Divide(Expr a, Expr b)
         {
-            return Mul(a, Pow(b, Integer(-1)));
+            using (Expr negOne = Integer(-1))
+            using (Expr inverse = Pow(b, negOne))
+            {
+                return Mul(a, inverse);
+            }
         }
 
         // ---------- parsing, printing, evaluation ----------
@@ -172,7 +182,7 @@ namespace SymCpp
             return Core.WrapExpr(Native.sym_parse_expr_ex(text, (uint)flags));
         }
 
-        public static Expr Evalf(Expr expr, int digits)
+        public static Expr Evalf(Expr expr, int digits = 15)
         {
             return Core.WrapExpr(Native.sym_evalf(Core.Handle(expr), digits));
         }
@@ -188,7 +198,7 @@ namespace SymCpp
         {
             if (options == null)
             {
-                throw new ArgumentNullException("options");
+                throw new SymError(SymStatus.InvalidArgument, "options is null");
             }
             ExpandOptions copy = options.Clone();
             copy.HasModulus = true;
@@ -387,7 +397,7 @@ namespace SymCpp
             return Core.BoolFromC(Native.sym_is_anf(Core.Handle(expr)));
         }
 
-        public static Expr ToNNF(Expr expr, bool simplify = false, string form = null)
+        public static Expr ToNNF(Expr expr, bool simplify = true, string form = null)
         {
             return Core.WrapExpr(Native.sym_to_nnf(Core.Handle(expr), Core.Flag(simplify), form));
         }
@@ -445,7 +455,7 @@ namespace SymCpp
             return Core.NumberFromC(Native.sym_ntheory_prevprime(n));
         }
 
-        public static long Primorial(long n, bool nth = false)
+        public static long Primorial(long n, bool nth = true)
         {
             return Core.NumberFromC(Native.sym_ntheory_primorial(n, Core.Flag(nth)));
         }
@@ -470,10 +480,12 @@ namespace SymCpp
             int capacity = checked((int)count);
             long[] primes = new long[capacity];
             long[] exponents = new long[capacity];
-            GCHandle pPin = GCHandle.Alloc(primes, GCHandleType.Pinned);
-            GCHandle ePin = GCHandle.Alloc(exponents, GCHandleType.Pinned);
+            GCHandle pPin = default(GCHandle);
+            GCHandle ePin = default(GCHandle);
             try
             {
+                pPin = GCHandle.Alloc(primes, GCHandleType.Pinned);
+                ePin = GCHandle.Alloc(exponents, GCHandleType.Pinned);
                 long written = Native.sym_ntheory_factorint(n, pPin.AddrOfPinnedObject(), ePin.AddrOfPinnedObject(), (UIntPtr)capacity);
                 Core.CheckStatus();
                 if (written < 0)
@@ -490,8 +502,14 @@ namespace SymCpp
             }
             finally
             {
-                pPin.Free();
-                ePin.Free();
+                if (pPin.IsAllocated)
+                {
+                    pPin.Free();
+                }
+                if (ePin.IsAllocated)
+                {
+                    ePin.Free();
+                }
             }
         }
 
@@ -558,19 +576,24 @@ namespace SymCpp
             {
                 throw new SymError(SymStatus.InvalidArgument, "moduli and residues must have the same length");
             }
-            if (moduli.Length == 0)
-            {
-                throw new SymError(SymStatus.InvalidArgument, "at least one congruence is required");
-            }
-            GCHandle mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned);
-            GCHandle rPin = GCHandle.Alloc(residues, GCHandleType.Pinned);
+            IntPtr moduliPtr = IntPtr.Zero;
+            IntPtr residuesPtr = IntPtr.Zero;
+            GCHandle mPin = default(GCHandle);
+            GCHandle rPin = default(GCHandle);
             try
             {
+                if (moduli.Length > 0)
+                {
+                    mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned);
+                    rPin = GCHandle.Alloc(residues, GCHandleType.Pinned);
+                    moduliPtr = mPin.AddrOfPinnedObject();
+                    residuesPtr = rPin.AddrOfPinnedObject();
+                }
                 long residue;
                 long modulus;
                 int found = Native.sym_ntheory_crt(
-                    mPin.AddrOfPinnedObject(),
-                    rPin.AddrOfPinnedObject(),
+                    moduliPtr,
+                    residuesPtr,
                     (UIntPtr)moduli.Length,
                     Core.Flag(symmetric),
                     Core.Flag(check),
@@ -589,8 +612,76 @@ namespace SymCpp
             }
             finally
             {
-                mPin.Free();
-                rPin.Free();
+                if (mPin.IsAllocated)
+                {
+                    mPin.Free();
+                }
+                if (rPin.IsAllocated)
+                {
+                    rPin.Free();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Solve a system of congruences. Unlike <see cref="Crt"/>, the C ABI
+        /// argument order is residues first, then moduli, and there is no
+        /// <c>check</c> flag: inconsistent systems return <c>Found=false</c>,
+        /// while an empty system is a C ABI domain error.
+        /// </summary>
+        public static CrtResult SolveCongruence(long[] residues, long[] moduli, bool symmetric = false)
+        {
+            if (residues == null || moduli == null)
+            {
+                throw new SymError(SymStatus.InvalidArgument, "residues and moduli must not be null");
+            }
+            if (residues.Length != moduli.Length)
+            {
+                throw new SymError(SymStatus.InvalidArgument, "residues and moduli must have the same length");
+            }
+            IntPtr residuesPtr = IntPtr.Zero;
+            IntPtr moduliPtr = IntPtr.Zero;
+            GCHandle rPin = default(GCHandle);
+            GCHandle mPin = default(GCHandle);
+            try
+            {
+                if (residues.Length > 0)
+                {
+                    rPin = GCHandle.Alloc(residues, GCHandleType.Pinned);
+                    mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned);
+                    residuesPtr = rPin.AddrOfPinnedObject();
+                    moduliPtr = mPin.AddrOfPinnedObject();
+                }
+                long residue;
+                long modulus;
+                int found = Native.sym_ntheory_solve_congruence(
+                    residuesPtr,
+                    moduliPtr,
+                    (UIntPtr)residues.Length,
+                    Core.Flag(symmetric),
+                    out residue,
+                    out modulus);
+                Core.CheckStatus();
+                if (found < 0)
+                {
+                    throw new SymError(SymStatus.InvalidArgument, "solve_congruence failed");
+                }
+                CrtResult result = new CrtResult();
+                result.Found = found != 0;
+                result.Residue = found != 0 ? residue : 0;
+                result.Modulus = found != 0 ? modulus : 0;
+                return result;
+            }
+            finally
+            {
+                if (rPin.IsAllocated)
+                {
+                    rPin.Free();
+                }
+                if (mPin.IsAllocated)
+                {
+                    mPin.Free();
+                }
             }
         }
 

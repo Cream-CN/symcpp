@@ -102,15 +102,23 @@ Public Module Sym
     End Function
 
     Public Function Neg(ByVal expr As Expr) As Expr
-        Return Mul(IntegerValue(-1), expr)
+        Using negOne As Expr = IntegerValue(-1)
+            Return Mul(negOne, expr)
+        End Using
     End Function
 
     Public Function Subtract(ByVal a As Expr, ByVal b As Expr) As Expr
-        Return Add(a, Neg(b))
+        Using negB As Expr = Neg(b)
+            Return Add(a, negB)
+        End Using
     End Function
 
     Public Function Divide(ByVal a As Expr, ByVal b As Expr) As Expr
-        Return Mul(a, Pow(b, IntegerValue(-1)))
+        Using negOne As Expr = IntegerValue(-1)
+            Using inverse As Expr = Pow(b, negOne)
+                Return Mul(a, inverse)
+            End Using
+        End Using
     End Function
 
     ' ---------- parsing, printing, evaluation ----------
@@ -139,7 +147,7 @@ Public Module Sym
         Return Core.WrapExpr(Native.sym_parse_expr_ex(text, CUInt(flags)))
     End Function
 
-    Public Function Evalf(ByVal expr As Expr, ByVal digits As Integer) As Expr
+    Public Function Evalf(ByVal expr As Expr, Optional ByVal digits As Integer = 15) As Expr
         Return Core.WrapExpr(Native.sym_evalf(Core.Handle(expr), digits))
     End Function
 
@@ -151,7 +159,7 @@ Public Module Sym
 
     Public Function WithModulus(ByVal options As ExpandOptions, ByVal modulus As Long) As ExpandOptions
         If options Is Nothing Then
-            Throw New ArgumentNullException("options")
+            Throw New SymError(SymStatus.InvalidArgument, "options is null")
         End If
         Dim copy As ExpandOptions = options.Clone()
         copy.HasModulus = True
@@ -313,7 +321,7 @@ Public Module Sym
         Return Core.BoolFromC(Native.sym_is_anf(Core.Handle(expr)))
     End Function
 
-    Public Function ToNNF(ByVal expr As Expr, Optional ByVal simplify As Boolean = False, Optional ByVal form As String = Nothing) As Expr
+    Public Function ToNNF(ByVal expr As Expr, Optional ByVal simplify As Boolean = True, Optional ByVal form As String = Nothing) As Expr
         Return Core.WrapExpr(Native.sym_to_nnf(Core.Handle(expr), Core.Flag(simplify), form))
     End Function
 
@@ -363,7 +371,7 @@ Public Module Sym
         Return Core.NumberFromC(Native.sym_ntheory_prevprime(n))
     End Function
 
-    Public Function Primorial(ByVal n As Long, Optional ByVal nth As Boolean = False) As Long
+    Public Function Primorial(ByVal n As Long, Optional ByVal nth As Boolean = True) As Long
         Return Core.NumberFromC(Native.sym_ntheory_primorial(n, Core.Flag(nth)))
     End Function
 
@@ -386,9 +394,11 @@ Public Module Sym
         Dim capacity As Integer = CInt(count)
         Dim primes(capacity - 1) As Long
         Dim exponents(capacity - 1) As Long
-        Dim pPin As GCHandle = GCHandle.Alloc(primes, GCHandleType.Pinned)
-        Dim ePin As GCHandle = GCHandle.Alloc(exponents, GCHandleType.Pinned)
+        Dim pPin As GCHandle = Nothing
+        Dim ePin As GCHandle = Nothing
         Try
+            pPin = GCHandle.Alloc(primes, GCHandleType.Pinned)
+            ePin = GCHandle.Alloc(exponents, GCHandleType.Pinned)
             Dim written As Long = Native.sym_ntheory_factorint(n, pPin.AddrOfPinnedObject(), ePin.AddrOfPinnedObject(), ToSize(capacity))
             Core.CheckStatus()
             If written < 0L Then
@@ -404,8 +414,8 @@ Public Module Sym
             Next
             Return result
         Finally
-            pPin.Free()
-            ePin.Free()
+            If pPin.IsAllocated Then pPin.Free()
+            If ePin.IsAllocated Then ePin.Free()
         End Try
     End Function
 
@@ -423,8 +433,9 @@ Public Module Sym
         End If
         Dim capacity As Integer = CInt(count)
         Dim values(capacity - 1) As Long
-        Dim pin As GCHandle = GCHandle.Alloc(values, GCHandleType.Pinned)
+        Dim pin As GCHandle = Nothing
         Try
+            pin = GCHandle.Alloc(values, GCHandleType.Pinned)
             Dim written As Long = Native.sym_ntheory_divisors(n, pin.AddrOfPinnedObject(), ToSize(capacity))
             Core.CheckStatus()
             If written < 0L Then
@@ -441,7 +452,7 @@ Public Module Sym
             Array.Copy(values, result, length)
             Return result
         Finally
-            pin.Free()
+            If pin.IsAllocated Then pin.Free()
         End Try
     End Function
 
@@ -464,37 +475,105 @@ Public Module Sym
         If moduli.Length <> residues.Length Then
             Throw New SymError(SymStatus.InvalidArgument, "moduli and residues must have the same length")
         End If
+        Dim residue As Long = 0L
+        Dim modulus As Long = 0L
+        Dim found As Integer
         If moduli.Length = 0 Then
-            Throw New SymError(SymStatus.InvalidArgument, "at least one congruence is required")
-        End If
-        Dim mPin As GCHandle = GCHandle.Alloc(moduli, GCHandleType.Pinned)
-        Dim rPin As GCHandle = GCHandle.Alloc(residues, GCHandleType.Pinned)
-        Try
-            Dim residue As Long = 0L
-            Dim modulus As Long = 0L
-            Dim found As Integer = Native.sym_ntheory_crt(
-                mPin.AddrOfPinnedObject(),
-                rPin.AddrOfPinnedObject(),
-                ToSize(moduli.Length),
+            found = Native.sym_ntheory_crt(
+                IntPtr.Zero,
+                IntPtr.Zero,
+                UIntPtr.Zero,
                 Core.Flag(symmetric),
                 Core.Flag(check),
                 residue,
                 modulus)
             Core.CheckStatus()
-            If found < 0 Then
-                Throw New SymError(SymStatus.InvalidArgument, "crt failed")
-            End If
-            Dim result As New CrtResult()
-            result.Found = found <> 0
-            If result.Found Then
-                result.Residue = residue
-                result.Modulus = modulus
-            End If
-            Return result
-        Finally
-            mPin.Free()
-            rPin.Free()
-        End Try
+        Else
+            Dim mPin As GCHandle = Nothing
+            Dim rPin As GCHandle = Nothing
+            Try
+                mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned)
+                rPin = GCHandle.Alloc(residues, GCHandleType.Pinned)
+                found = Native.sym_ntheory_crt(
+                    mPin.AddrOfPinnedObject(),
+                    rPin.AddrOfPinnedObject(),
+                    ToSize(moduli.Length),
+                    Core.Flag(symmetric),
+                    Core.Flag(check),
+                    residue,
+                    modulus)
+                Core.CheckStatus()
+            Finally
+                If mPin.IsAllocated Then mPin.Free()
+                If rPin.IsAllocated Then rPin.Free()
+            End Try
+        End If
+        If found < 0 Then
+            Throw New SymError(SymStatus.InvalidArgument, "crt failed")
+        End If
+        Dim result As New CrtResult()
+        result.Found = found <> 0
+        If result.Found Then
+            result.Residue = residue
+            result.Modulus = modulus
+        End If
+        Return result
+    End Function
+
+    ''' <summary>
+    ''' Solve a system of congruences. Unlike <see cref="Crt"/>, the C ABI
+    ''' argument order is residues first, then moduli, and there is no check
+    ''' flag: inconsistent systems return Found=False, while an empty system is
+    ''' a C ABI domain error (SymError with Status=Domain).
+    ''' </summary>
+    Public Function SolveCongruence(ByVal residues As Long(), ByVal moduli As Long(), Optional ByVal symmetric As Boolean = False) As CrtResult
+        If residues Is Nothing OrElse moduli Is Nothing Then
+            Throw New SymError(SymStatus.InvalidArgument, "residues and moduli must not be null")
+        End If
+        If residues.Length <> moduli.Length Then
+            Throw New SymError(SymStatus.InvalidArgument, "residues and moduli must have the same length")
+        End If
+        Dim residue As Long = 0L
+        Dim modulus As Long = 0L
+        Dim found As Integer
+        If residues.Length = 0 Then
+            found = Native.sym_ntheory_solve_congruence(
+                IntPtr.Zero,
+                IntPtr.Zero,
+                UIntPtr.Zero,
+                Core.Flag(symmetric),
+                residue,
+                modulus)
+            Core.CheckStatus()
+        Else
+            Dim rPin As GCHandle = Nothing
+            Dim mPin As GCHandle = Nothing
+            Try
+                rPin = GCHandle.Alloc(residues, GCHandleType.Pinned)
+                mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned)
+                found = Native.sym_ntheory_solve_congruence(
+                    rPin.AddrOfPinnedObject(),
+                    mPin.AddrOfPinnedObject(),
+                    ToSize(residues.Length),
+                    Core.Flag(symmetric),
+                    residue,
+                    modulus)
+                Core.CheckStatus()
+            Finally
+                If rPin.IsAllocated Then rPin.Free()
+                If mPin.IsAllocated Then mPin.Free()
+            End Try
+        End If
+        If found < 0 Then
+            Throw New SymError(SymStatus.InvalidArgument, "solve_congruence failed")
+        End If
+        Dim result As New CrtResult()
+        result.Found = found <> 0
+        If result.Found Then
+            result.Residue = residue
+            result.Modulus = modulus
+        End If
+        Return result
     End Function
 
     Public Function LegendreSymbol(ByVal a As Long, ByVal p As Long) As Long

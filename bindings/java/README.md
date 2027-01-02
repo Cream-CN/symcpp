@@ -21,7 +21,7 @@
   返回的 C 字符串复制到 Java 数组后立即 `sym_string_free`；表达式句柄用 `long`
   传递；`factorInt`/`divisors`/`crt` 在原生层完成查询与数组填充。
 - [`tests/symcpp/tests/SymCppTests.java`](tests/symcpp/tests/SymCppTests.java)：
-  无第三方测试框架的控制台断言测试，当前 **95 项检查**。
+  无第三方测试框架的控制台断言测试，当前 **120 项检查**。
 - [`examples/symcpp/examples/Basic.java`](examples/symcpp/examples/Basic.java)：基础示例。
 - [`Makefile`](Makefile)：构建 JNI 库、Java 类与 `symcpp-java.jar`，并运行测试与示例。
 
@@ -84,7 +84,7 @@ latex: x^{2} + 2 x + 1
 pi: 3.1415926535897932385
 ```
 
-测试实际输出：`symcpp Java binding tests passed (95 checks)`。
+测试实际输出：`symcpp Java binding tests passed (120 checks)`。
 
 ## 使用示例
 
@@ -136,7 +136,7 @@ public class Demo {
 - **打印、解析与求值**：`Expr.str`/`srepr`/`latex` 与 `Sym.str`/`srepr`/`latex`、
   `Expr.toString()`（已关闭时返回 `<error>`）、`Sym.sympify`、`parseExpr`、
   `parseExprEx`（`ParseFlags.NONE`/`IMPLICIT`/`CONVERT_XOR`/`RATIONAL`）、
-  `evalf`（`digits >= 1`，否则抛 `SymError`）。
+  `evalf`（默认 15 位；显式传入时要求 `digits >= 1`，否则抛 `SymError`）。
 - **展开**：`expand`、`expandWithOptions`、`expandMul`、`expandMultinomial`、
   `expandLog`、`expandPowerBase`、`expandPowerExp`、`expandFunc`；`ExpandOptions`
   对应 `sym_expand_options_t`（15 个布尔标志 + `hasModulus`/`modulus`），
@@ -152,8 +152,9 @@ public class Demo {
   `eliminateImplications`、`simplifyLogic`、`gateInputCount`。
 - **数论**：`prime`、`primePi`、`nextPrime`、`prevPrime`、`primorial`、`isPrime`、
   `factorInt`（返回 `Factor[]`）、`divisors`（返回 `long[]`）、`totient`、`mobius`、
-  `symmetricResidue`、`crt`（返回 `CrtResult`，`found == false` 表示无解，长度不一致
-  或空输入抛 `SymError`）、`legendreSymbol`、`jacobiSymbol`。
+  `symmetricResidue`、`crt`（返回 `CrtResult`，`found == false` 表示无解；长度不一致
+  或 `null` 数组抛 `SymError`，空数组 `crt([], [])` 按 C ABI 约定成功返回 `(0, 1)`）、
+  `legendreSymbol`、`jacobiSymbol`。
 
 ## 内存、错误与线程约定
 
@@ -172,7 +173,7 @@ public class Demo {
 ## VM（Linux）验证记录
 
 - 环境：Linux 云主机，OpenJDK 17.0.13（Temurin JDK，`--release 8`）用于构建，
-  系统 OpenJDK 11.0.33 运行时额外验证测试（95 项）与示例通过；使用仓库已有
+  系统 OpenJDK 11.0.33 运行时额外验证测试（120 项）与示例通过；使用仓库已有
   `build/libsymcpp_c.so`（CMake Release）。
 - `native/symcpp_java.c` 用 `gcc -O2 -std=c99 -Wall -Wextra -fPIC -shared` 编译通过
   （0 警告 0 错误）；`nm -D` 核对 77 个 `Native.java` 原生方法均有同名
@@ -185,7 +186,10 @@ public class Demo {
     flags，并保留 `Implicit | ConvertXor` 的 `2x^2 -> 2*x**2` 用例。
 - 测试覆盖：构造/算术/打印/解析/展开（含模数选项及 `ExpandOptions` 默认值/副本）/
   假设/逻辑/数论、额外组合函数与布尔常量/`expandPowerBase`/`expandPowerExp`、
-  `crt` 默认参数/无解/长度不匹配/空输入、关闭与重复关闭、关闭后使用、`null`
-  表达式与 `null` 参数数组等；输出 `symcpp Java binding tests passed (95 checks)`。
+  `crt` 默认参数/无解/长度不匹配/`null` 数组/空数组 `(0,1)`、空 n-ary 恒等元、
+  `isNnf`/`toNnf` 的 `simplify=true` 与 `toAnf` 的 `deep=true` 默认值、
+  `factorInt(1)`/`divisors(1)`、`assumption` 的 `null`/空谓词、关闭与重复关闭、
+  关闭后使用、`null` 表达式与 `null` 参数数组等；输出
+  `symcpp Java binding tests passed (120 checks)`。
 - 示例输出与上文一致；`make all` 生成 `build/libsymcpp_java.so` 与
   `build/symcpp-java.jar`（约 20 KB）。

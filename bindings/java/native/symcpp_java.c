@@ -268,6 +268,11 @@ JNIEXPORT jlong JNICALL Java_symcpp_Native_expandWithOptions(
     JNIEnv* env, jclass cls, jlong expr, jintArray flags, jlong modulus) {
     (void)cls;
     if (flags == NULL || (*env)->GetArrayLength(env, flags) < 15) {
+        jclass iae = (*env)->FindClass(env, "java/lang/IllegalArgumentException");
+        if (iae != NULL) {
+            (*env)->ThrowNew(env, iae,
+                "expand options flags array must contain at least 15 entries");
+        }
         return 0;
     }
     jint values[15];
@@ -637,33 +642,37 @@ JNIEXPORT jlongArray JNICALL Java_symcpp_Native_crt(
         return NULL;
     }
     jsize n = (*env)->GetArrayLength(env, moduli);
-    if (n <= 0 || (*env)->GetArrayLength(env, residues) != n) {
+    if ((*env)->GetArrayLength(env, residues) != n) {
         return NULL;
     }
-    jlong* raw_moduli = (*env)->GetLongArrayElements(env, moduli, NULL);
-    if (raw_moduli == NULL) {
-        return NULL;
-    }
-    jlong* raw_residues = (*env)->GetLongArrayElements(env, residues, NULL);
-    if (raw_residues == NULL) {
-        (*env)->ReleaseLongArrayElements(env, moduli, raw_moduli, JNI_ABORT);
-        return NULL;
-    }
-    long long* c_moduli = (long long*)malloc((size_t)n * sizeof(long long));
-    long long* c_residues = (long long*)malloc((size_t)n * sizeof(long long));
-    if (c_moduli == NULL || c_residues == NULL) {
-        free(c_moduli);
-        free(c_residues);
+    long long* c_moduli = NULL;
+    long long* c_residues = NULL;
+    if (n > 0) {
+        jlong* raw_moduli = (*env)->GetLongArrayElements(env, moduli, NULL);
+        if (raw_moduli == NULL) {
+            return NULL;
+        }
+        jlong* raw_residues = (*env)->GetLongArrayElements(env, residues, NULL);
+        if (raw_residues == NULL) {
+            (*env)->ReleaseLongArrayElements(env, moduli, raw_moduli, JNI_ABORT);
+            return NULL;
+        }
+        c_moduli = (long long*)malloc((size_t)n * sizeof(long long));
+        c_residues = (long long*)malloc((size_t)n * sizeof(long long));
+        if (c_moduli == NULL || c_residues == NULL) {
+            free(c_moduli);
+            free(c_residues);
+            (*env)->ReleaseLongArrayElements(env, moduli, raw_moduli, JNI_ABORT);
+            (*env)->ReleaseLongArrayElements(env, residues, raw_residues, JNI_ABORT);
+            return NULL;
+        }
+        for (jsize i = 0; i < n; ++i) {
+            c_moduli[i] = (long long)raw_moduli[i];
+            c_residues[i] = (long long)raw_residues[i];
+        }
         (*env)->ReleaseLongArrayElements(env, moduli, raw_moduli, JNI_ABORT);
         (*env)->ReleaseLongArrayElements(env, residues, raw_residues, JNI_ABORT);
-        return NULL;
     }
-    for (jsize i = 0; i < n; ++i) {
-        c_moduli[i] = (long long)raw_moduli[i];
-        c_residues[i] = (long long)raw_residues[i];
-    }
-    (*env)->ReleaseLongArrayElements(env, moduli, raw_moduli, JNI_ABORT);
-    (*env)->ReleaseLongArrayElements(env, residues, raw_residues, JNI_ABORT);
     long long out_residue = 0;
     long long out_modulus = 0;
     int found = sym_ntheory_crt(

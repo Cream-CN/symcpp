@@ -22,6 +22,11 @@ namespace symcpp {
 Mul::Mul(const std::vector<ExprPtr>& args) : Expr(args) {}
 
 ExprPtr Mul::from_canonical_args(const std::vector<ExprPtr>& args) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (!args[i]) {
+            throw BaseCoreError("Mul::from_canonical_args: null argument");
+        }
+    }
     return ExprPtr(new Mul(args));
 }
 
@@ -718,6 +723,9 @@ MulCache& mul_cache() {
 }
 
 ExprPtr Mul::make(const std::vector<ExprPtr>& args) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (!args[i]) throw BaseCoreError("Mul::make: null argument");
+    }
     return detail::cached_expr(mul_cache(), args,
                                [&args]() { return mul_impl(args); });
 }

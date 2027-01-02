@@ -77,6 +77,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0.3'
+
       - name: Configure and build shared library
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=OFF -DSYMCPP_BUILD_SHARED=ON
@@ -130,6 +134,10 @@ jobs:
       - name: Java binding tests
         run: |
           make -C bindings/java JAVA_HOME="$JAVA_HOME" SYMCPP_LIB_DIR="$PWD/build" test example
+
+      - name: Swift binding tests
+        run: |
+          make -C bindings/swift SYMCPP_LIB_DIR="$PWD/build" test example
 
       - uses: actions/setup-dotnet@v4
         with:

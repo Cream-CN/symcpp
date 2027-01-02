@@ -197,13 +197,17 @@ def _configure(lib):
 
     ll_fns = (
         "sym_ntheory_prime", "sym_ntheory_primepi", "sym_ntheory_prevprime",
-        "sym_ntheory_composite", "sym_ntheory_compositepi", "sym_ntheory_divisor_sigma",
+        "sym_ntheory_composite", "sym_ntheory_compositepi",
         "sym_ntheory_totient", "sym_ntheory_reduced_totient", "sym_ntheory_primenu",
         "sym_ntheory_primeomega", "sym_ntheory_mobius", "sym_ntheory_abundance",
-        "sym_ntheory_n_order",
     )
     for name in ll_fns:
         proto(name, ll, [ll])
+    # Both take two long long arguments; declaring only the first makes
+    # ctypes marshal the second as a default 32-bit int (truncating large k/n)
+    # and leaves the ABI signature incomplete.
+    proto("sym_ntheory_divisor_sigma", ll, [ll, ll])
+    proto("sym_ntheory_n_order", ll, [ll, ll])
     for name in (
         "sym_ntheory_isprime", "sym_ntheory_is_square", "sym_ntheory_is_mersenne_prime",
         "sym_ntheory_is_perfect", "sym_ntheory_is_abundant", "sym_ntheory_is_deficient",
@@ -322,9 +326,13 @@ def expr_array(values):
 def char_p_array(values):
     if not values:
         return None
-    arr = (ctypes.c_char_p * len(values))()
-    for idx, value in enumerate(values):
-        arr[idx] = value.encode("utf-8")
+    # ctypes stores only the raw pointer when assigning a bytes object to a
+    # c_char_p array slot; the temporary bytes would otherwise be released
+    # right after the assignment, leaving every slot dangling. Keep the
+    # encoded bytes alive on the array wrapper until the C call returns.
+    encoded = [value.encode("utf-8") for value in values]
+    arr = (ctypes.c_char_p * len(encoded))(*encoded)
+    arr._keepalive = encoded
     return arr
 
 

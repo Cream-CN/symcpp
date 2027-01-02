@@ -3,7 +3,7 @@ package symcpp
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../include
-#cgo LDFLAGS: -L${SRCDIR}/../../build -lsymcpp_c
+#cgo LDFLAGS: -L${SRCDIR}/../../build -Wl,-rpath,${SRCDIR}/../../build -lsymcpp_c
 #include <stdlib.h>
 #include "symcpp/symcpp.h"
 
@@ -175,14 +175,6 @@ func Exp1() (*Expr, error)          { return wrapExpr(C.sym_exp1()) }
 func Pi() (*Expr, error)            { return wrapExpr(C.sym_pi()) }
 func Zoo() (*Expr, error)           { return wrapExpr(C.sym_zoo()) }
 
-func (e *Expr) unary(fn func() *C.sym_expr_t) (*Expr, error) {
-	if _, err := e.raw(); err != nil {
-		return nil, err
-	}
-	runtime.KeepAlive(e)
-	return wrapExpr(fn())
-}
-
 func (e *Expr) binary(other *Expr, fn func(a, b *C.sym_expr_t) *C.sym_expr_t) (*Expr, error) {
 	a, err := e.raw()
 	if err != nil {
@@ -203,7 +195,7 @@ func (e *Expr) Exp() (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return wrapExpr(C.sym_exp(p))
 }
 
@@ -212,7 +204,7 @@ func (e *Expr) Log() (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return wrapExpr(C.sym_log(p))
 }
 
@@ -221,7 +213,7 @@ func (e *Expr) Factorial() (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return wrapExpr(C.sym_factorial(p))
 }
 
@@ -230,7 +222,7 @@ func (e *Expr) Subfactorial() (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return wrapExpr(C.sym_subfactorial(p))
 }
 
@@ -239,7 +231,7 @@ func (e *Expr) Factorial2() (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return wrapExpr(C.sym_factorial2(p))
 }
 
@@ -475,13 +467,15 @@ func (e *Expr) Assumption(fact string) (TriState, error) {
 	if err != nil {
 		return TriUnknown, err
 	}
+	// Keep e (and its finalizer) alive across the C call on every return
+	// path, including the error branch below.
+	defer runtime.KeepAlive(e)
 	c := C.CString(fact)
 	defer C.free(unsafe.Pointer(c))
 	v := int(C.sym_assumption(p, c))
 	if !statusOK() {
 		return TriUnknown, lastError()
 	}
-	runtime.KeepAlive(e)
 	return TriState(v), nil
 }
 
@@ -585,7 +579,7 @@ func IsLiteral(e *Expr) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return pred(C.sym_is_literal(p))
 }
 func IsCNF(e *Expr) (bool, error) {
@@ -593,7 +587,7 @@ func IsCNF(e *Expr) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return pred(C.sym_is_cnf(p))
 }
 func IsDNF(e *Expr) (bool, error) {
@@ -601,7 +595,7 @@ func IsDNF(e *Expr) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return pred(C.sym_is_dnf(p))
 }
 func IsANF(e *Expr) (bool, error) {
@@ -609,7 +603,7 @@ func IsANF(e *Expr) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	runtime.KeepAlive(e)
+	defer runtime.KeepAlive(e)
 	return pred(C.sym_is_anf(p))
 }
 
@@ -621,13 +615,6 @@ func (e *Expr) IsNNF(simplify bool) (bool, error) {
 	r := C.sym_is_nnf(p, boolInt(simplify))
 	runtime.KeepAlive(e)
 	return pred(r)
-}
-
-func cstringOrNil(s string) (*C.char, bool) {
-	if s == "" {
-		return nil, true
-	}
-	return C.CString(s), true
 }
 
 func ToNNF(e *Expr, simplify bool, form string) (*Expr, error) {
@@ -695,11 +682,11 @@ func GateInputCount(e *Expr) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	defer runtime.KeepAlive(e)
 	r := int64(C.sym_gateinputcount(p))
 	if r < 0 || !statusOK() {
 		return 0, lastError()
 	}
-	runtime.KeepAlive(e)
 	return r, nil
 }
 
@@ -800,17 +787,23 @@ func Divisors(n int64) ([]int64, error) {
 
 func CRT(moduli, residues []int64, symmetric, check bool) (int64, int64, bool, error) {
 	if len(moduli) != len(residues) {
-		return 0, 0, false, errors.New("moduli and residues must have equal length")
+		return 0, 0, false, errors.New("moduli and residues must have the same length")
 	}
-	mods := make([]C.longlong, len(moduli))
-	ress := make([]C.longlong, len(residues))
-	for i := range moduli {
+	n := len(moduli)
+	mods := make([]C.longlong, n)
+	ress := make([]C.longlong, n)
+	for i := 0; i < n; i++ {
 		mods[i] = C.longlong(moduli[i])
 		ress[i] = C.longlong(residues[i])
 	}
+	var modsPtr, ressPtr *C.longlong
+	if n > 0 {
+		modsPtr = &mods[0]
+		ressPtr = &ress[0]
+	}
 	var outR, outM C.longlong
 	status := C.sym_ntheory_crt(
-		&mods[0], &ress[0], C.size_t(len(moduli)),
+		modsPtr, ressPtr, C.size_t(n),
 		boolInt(symmetric), boolInt(check), &outR, &outM)
 	if status == -1 || !statusOK() {
 		return 0, 0, false, lastError()

@@ -78,7 +78,7 @@ namespace SymCpp
             }
         }
 
-        public Expr Evalf(int digits)
+        public Expr Evalf(int digits = 15)
         {
             return Sym.Evalf(this, digits);
         }

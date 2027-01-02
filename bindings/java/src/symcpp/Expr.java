@@ -68,6 +68,10 @@ public final class Expr implements AutoCloseable {
         }
     }
 
+    public Expr evalf() {
+        return evalf(15);
+    }
+
     public Expr evalf(int digits) {
         return Sym.evalf(this, digits);
     }

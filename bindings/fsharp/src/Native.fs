@@ -232,6 +232,10 @@ module internal Native =
     [<DllImport("symcpp_c", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)>]
     extern int sym_ntheory_crt(IntPtr moduli, IntPtr residues, UIntPtr n, int symmetric, int check, IntPtr outResidue, IntPtr outModulus)
 
+    // NOTE: unlike crt(), the C ABI takes residues before moduli.
+    [<DllImport("symcpp_c", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)>]
+    extern int sym_ntheory_solve_congruence(IntPtr residues, IntPtr moduli, UIntPtr n, int symmetric, IntPtr outResidue, IntPtr outModulus)
+
     [<DllImport("symcpp_c", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)>]
     extern int64 sym_ntheory_legendre_symbol(int64 a, int64 p)
 

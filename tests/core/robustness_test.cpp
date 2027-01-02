@@ -5,11 +5,13 @@
 #include <cstdlib>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "symcpp/symcpp.h"
 #include "symcpp/core/assumptions.hpp"
 #include "symcpp/core/coreerrors.hpp"
+#include "symcpp/core/expr.hpp"
 #include "symcpp/core/evalf.hpp"
 #include "symcpp/core/numbers.hpp"
 #include "symcpp/core/power.hpp"
@@ -26,6 +28,7 @@
 #include "symcpp/logic/boolalg.hpp"
 #include "symcpp/ntheory/factor.hpp"
 #include "symcpp/ntheory/generate.hpp"
+#include "symcpp/ntheory/digits.hpp"
 #include "symcpp/ntheory/primetest.hpp"
 #include "symcpp/printing/latex.hpp"
 #include "symcpp/printing/repr.hpp"
@@ -65,6 +68,269 @@ bool throws_base(F f) {
     } catch (...) {
     }
     return false;
+}
+
+template <typename E, typename F>
+bool throws_as(F f) {
+    try {
+        f();
+    } catch (const E&) {
+        return true;
+    } catch (...) {
+    }
+    return false;
+}
+
+void test_batch10_boundary_hardening() {
+    const ExprPtr x = Symbol::make("x");
+
+    // 1. Core constructors and ordered helpers reject null elements.
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Add::make(std::vector<ExprPtr>{a});
+          }),
+          "batch10: Add::make null element rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Mul::make(std::vector<ExprPtr>{a});
+          }),
+          "batch10: Mul::make null element rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Pow::make(a, Integer::make(1));
+          }),
+          "batch10: Pow::make null base rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Pow::make(Integer::make(2), a);
+          }),
+          "batch10: Pow::make null exponent rejected");
+    check(throws_base([] { (void)as_ordered_factors(ExprPtr()); }),
+          "batch10: as_ordered_factors null rejected");
+    check(throws_base([] { (void)as_ordered_terms(ExprPtr()); }),
+          "batch10: as_ordered_terms null rejected");
+    check(printing::sstr(add(std::vector<ExprPtr>())) == "0",
+          "batch10: add empty vector identity");
+    check(printing::sstr(mul(std::vector<ExprPtr>())) == "1",
+          "batch10: mul empty vector identity");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Add::from_canonical_args(std::vector<ExprPtr>{a});
+          }),
+          "batch10: Add::from_canonical_args null rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Mul::from_canonical_args(std::vector<ExprPtr>{a});
+          }),
+          "batch10: Mul::from_canonical_args null rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Pow::from_canonical_args(a, Integer::make(1));
+          }),
+          "batch10: Pow::from_canonical_args null rejected");
+
+    // 2. Boolean logic empty inputs and null elements.
+    check(throws_base([] { (void)conjuncts(ExprPtr()); }),
+          "batch10: conjuncts null rejected");
+    check(throws_base([] { (void)disjuncts(ExprPtr()); }),
+          "batch10: disjuncts null rejected");
+    check(throws_base([] { (void)distribute_and_over_or(ExprPtr()); }),
+          "batch10: distribute_and_over_or null rejected");
+    check(throws_base([] { (void)distribute_or_over_and(ExprPtr()); }),
+          "batch10: distribute_or_over_and null rejected");
+    check(throws_base([] { (void)distribute_xor_over_and(ExprPtr()); }),
+          "batch10: distribute_xor_over_and null rejected");
+    check(!is_literal(ExprPtr()), "batch10: is_literal null false");
+    check(!is_anf(ExprPtr()), "batch10: is_anf null false");
+    check(!is_nnf(ExprPtr(), true), "batch10: is_nnf null false");
+    check(!is_cnf(ExprPtr()), "batch10: is_cnf null false");
+    check(!is_dnf(ExprPtr()), "batch10: is_dnf null false");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              (void)Exclusive::make(std::vector<ExprPtr>{a});
+          }),
+          "batch10: Exclusive single null rejected");
+    check(throws_base([] {
+              ExprPtr a = ExprPtr();
+              ExprPtr sx = Symbol::make("s");
+              (void)Exclusive::make(std::vector<ExprPtr>{sx, a});
+          }),
+          "batch10: Exclusive pairwise null rejected");
+    check(throws_base([] {
+              ExprPtr sx = Symbol::make("s");
+              std::vector<ExprPtr> clauses(1, ExprPtr());
+              (void)to_int_repr(clauses, std::vector<ExprPtr>{sx});
+          }),
+          "batch10: to_int_repr null clause rejected");
+    check(throws_base([] {
+              std::vector<ExprPtr> clauses(1, Symbol::make("s"));
+              std::vector<ExprPtr> symbols(1, ExprPtr());
+              (void)to_int_repr(clauses, symbols);
+          }),
+          "batch10: to_int_repr null symbol rejected");
+
+    // 3. Matrix null entries, scalar operators, and size overflow.
+    check(throws_as<MatrixError>([] {
+              Matrix::FlatList flat(1, ExprPtr());
+              (void)Matrix(flat);
+          }),
+          "batch10: Matrix flat null element rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix::RowList rows(1, Matrix::FlatList(1, ExprPtr()));
+              (void)Matrix(rows);
+          }),
+          "batch10: Matrix rows null element rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix::FlatList flat(1, ExprPtr());
+              (void)Matrix(1, 1, flat);
+          }),
+          "batch10: Matrix 3-arg null element rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix::FlatList diag(1, ExprPtr());
+              (void)Matrix::diag(diag);
+          }),
+          "batch10: Matrix::diag null element rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              m.set(0, 0, ExprPtr());
+          }),
+          "batch10: Matrix::set null value rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              m(0, 0) = ExprPtr();
+          }),
+          "batch10: Matrix element assignment rejects null");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              m[0] = ExprPtr();
+          }),
+          "batch10: Matrix flat indexing assignment rejects null");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              (void)m.applyfunc([](const ExprPtr&) { return ExprPtr(); });
+          }),
+          "batch10: Matrix::applyfunc null result rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              (void)(m * ExprPtr());
+          }),
+          "batch10: Matrix * null scalar rejected");
+    check(throws_as<MatrixError>([] {
+              Matrix m = Matrix::eye(2);
+              (void)(m / ExprPtr());
+          }),
+          "batch10: Matrix / null scalar rejected");
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix(2147483648u, 8589934592u, Matrix::FlatList());
+          }),
+          "batch10: Matrix rows*cols overflow rejected");
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix::zeros(4294967296u, 4294967296u);
+          }),
+          "batch10: Matrix::zeros overflow rejected");
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix::ones(10000001u, 1u);
+          }),
+          "batch10: Matrix::ones exceeds element budget rejected");
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix::zeros(0u, 10000001u);
+          }),
+          "batch10: Matrix zero-row oversized dimension rejected");
+    check(throws_as<std::invalid_argument>([] {
+              Matrix m = Matrix::eye(2);
+              (void)m.reshape(4294967296u, 4294967296u);
+          }),
+          "batch10: Matrix::reshape overflow rejected");
+    // 4. Series, digits padding, and solver container entries.
+    check(throws_as<std::invalid_argument>([] {
+              ExprPtr sym = Symbol::make("x");
+              (void)Series(ExprPtr(), sym, 0);
+          }),
+          "batch10: Series null expression rejected");
+    check(throws_base([] { (void)digits(0, 10, 1000001LL); }),
+          "batch10: digits min_digits budget rejected");
+    check(throws_as<std::invalid_argument>([] {
+              ExprPtr sx = Symbol::make("x");
+              (void)solve(std::vector<ExprPtr>{ExprPtr()},
+                          std::vector<ExprPtr>{sx});
+          }),
+          "batch10: solve system null equation rejected");
+    check(throws_as<std::invalid_argument>([] {
+              ExprPtr sx = Symbol::make("x");
+              std::vector<std::pair<ExprPtr, RelationalOp> > inequalities;
+              inequalities.push_back(std::make_pair(ExprPtr(), RelationalOp::Less));
+              (void)reduce_inequalities(inequalities, sx);
+          }),
+          "batch10: reduce_inequalities null expression rejected");
+
+    // 5. C ABI null elements in pointer arrays / required output buffers.
+    {
+        const sym_expr_t* null_args[1] = {NULL};
+        check(sym_add(null_args, 1) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch10: C ABI sym_add null element rejected");
+        check(sym_mul(null_args, 1) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch10: C ABI sym_mul null element rejected");
+        std::size_t count = 0;
+        check(sym_conjuncts(NULL, &count) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch10: C ABI sym_conjuncts null expression rejected");
+        check(sym_ntheory_factorint(60, NULL, NULL, 5) == -1 &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch10: C ABI factorint null outputs rejected");
+    }
+}
+
+void test_batch11_boundary_audit() {
+    // 1. Matrix::ElementRef must not expose a mutable ExprPtr escape hatch.
+    check(!std::is_convertible<Matrix::ElementRef, ExprPtr&>::value,
+          "batch11: ElementRef is not convertible to mutable ExprPtr&");
+    check(std::is_convertible<Matrix::ElementRef, const ExprPtr&>::value,
+          "batch11: ElementRef converts to const ExprPtr&");
+    {
+        Matrix m = Matrix::eye(2);
+        const ExprPtr& view = m(0, 0);
+        check(printing::sstr(view) == "1", "batch11: ElementRef read via const ref");
+        m(0, 0) = Integer::make(2);
+        check(printing::sstr(static_cast<const ExprPtr&>(m(0, 0))) == "2",
+              "batch11: ElementRef assignment still works");
+        m[1] = Integer::make(3);
+        check(printing::sstr(static_cast<const ExprPtr&>(m[1])) == "3",
+              "batch11: flat ElementRef assignment still works");
+    }
+
+    // 2. Matrix dimension cap bounds zero-element shape amplification.
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix::zeros(0u, 1000001u);
+          }),
+          "batch11: Matrix zero-row dimension cap");
+    check(throws_as<std::invalid_argument>([] {
+              (void)Matrix::zeros(2000000u, 1u);
+          }),
+          "batch11: Matrix single-column dimension cap");
+    {
+        Matrix empty = Matrix::zeros(0u, 1000000u);
+        check(empty.rows() == 0 && empty.cols() == 1000000 && empty.size() == 0,
+              "batch11: Matrix zero-row at dimension cap is empty");
+    }
+
+    // 3. C ABI domain/polynomial null-pointer audit (previously probe-only).
+    {
+        check(sym_domain_rep(NULL) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch11: C ABI sym_domain_rep null");
+        sym_poly_qq_t q = {1, 2};
+        check(sym_domain_qq_add(&q, &q, NULL) == -1 &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch11: C ABI sym_domain_qq_add null output");
+        check(sym_poly_from_expr(NULL, NULL, 0, NULL) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch11: C ABI sym_poly_from_expr null expression");
+        check(sym_poly_str(NULL) == NULL &&
+                  sym_last_status() == SYM_ERR_INVALID_ARGUMENT,
+              "batch11: C ABI sym_poly_str null polynomial");
+    }
 }
 
 void test_unicode_super_sub() {
@@ -889,6 +1155,8 @@ int main() {
     test_boolalg_and_cabi_root_cause_regressions();
     test_perfect_power_root_cause_regressions();
     test_batch7_factorint_and_integrate_regressions();
+    test_batch10_boundary_hardening();
+    test_batch11_boundary_audit();
     if (failures != 0) {
         std::fprintf(stderr, "%d robustness checks failed\n", failures);
         return 1;

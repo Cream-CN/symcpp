@@ -297,13 +297,17 @@ let pow (baseExpr: Expr) (expExpr: Expr) : Expr =
     makeExpr (Native.sym_pow(handle baseExpr, handle expExpr))
 
 let neg (expr: Expr) : Expr =
-    mul [ integer -1L; expr ]
+    use minusOne = integer -1L
+    mul [ minusOne; expr ]
 
 let sub (a: Expr) (b: Expr) : Expr =
-    add [ a; neg b ]
+    use negB = neg b
+    add [ a; negB ]
 
 let divide (a: Expr) (b: Expr) : Expr =
-    mul [ a; pow b (integer -1L) ]
+    use minusOne = integer -1L
+    use inverse = pow b minusOne
+    mul [ a; inverse ]
 
 // ---------- parsing, printing, evaluation ----------
 
@@ -336,7 +340,7 @@ let defaultExpandOptions () : ExpandOptions =
 
 let withModulus (options: ExpandOptions) (modulus: int64) : ExpandOptions =
     if obj.ReferenceEquals(options, null) then
-        raise (ArgumentNullException("options"))
+        raise (SymError(SymStatus.InvalidArgument, "options is null"))
     let copy = options.Clone()
     copy.HasModulus <- true
     copy.Modulus <- modulus
@@ -499,12 +503,16 @@ let factorInt (n: int64) : Factor[] =
     if count = 0L then
         [||]
     else
+        if count > int64 Int32.MaxValue then
+            raise (SymError(SymStatus.Internal, "result is too large for a managed array"))
         let capacity = int count
         let primes = Array.zeroCreate<int64> capacity
         let exponents = Array.zeroCreate<int64> capacity
-        let pPin = GCHandle.Alloc(primes, GCHandleType.Pinned)
-        let ePin = GCHandle.Alloc(exponents, GCHandleType.Pinned)
+        let mutable pPin = Unchecked.defaultof<GCHandle>
+        let mutable ePin = Unchecked.defaultof<GCHandle>
         try
+            pPin <- GCHandle.Alloc(primes, GCHandleType.Pinned)
+            ePin <- GCHandle.Alloc(exponents, GCHandleType.Pinned)
             let written = Native.sym_ntheory_factorint(n, pPin.AddrOfPinnedObject(), ePin.AddrOfPinnedObject(), UIntPtr(uint64 capacity))
             Core.checkStatus ()
             if written < 0L then
@@ -512,8 +520,8 @@ let factorInt (n: int64) : Factor[] =
             let length = int written
             Array.init length (fun i -> { Prime = primes.[i]; Exponent = exponents.[i] })
         finally
-            pPin.Free()
-            ePin.Free()
+            if pPin.IsAllocated then pPin.Free()
+            if ePin.IsAllocated then ePin.Free()
 
 let divisors (n: int64) : int64[] =
     let count = Native.sym_ntheory_divisors(n, IntPtr.Zero, UIntPtr.Zero)
@@ -523,6 +531,8 @@ let divisors (n: int64) : int64[] =
     if count = 0L then
         [||]
     else
+        if count > int64 Int32.MaxValue then
+            raise (SymError(SymStatus.Internal, "result is too large for a managed array"))
         let capacity = int count
         let values = Array.zeroCreate<int64> capacity
         let pin = GCHandle.Alloc(values, GCHandleType.Pinned)
@@ -553,35 +563,89 @@ let crt (moduli: int64[]) (residues: int64[]) (symmetric: bool) (check: bool) : 
         raise (SymError(SymStatus.InvalidArgument, "moduli and residues must not be null"))
     if moduli.Length <> residues.Length then
         raise (SymError(SymStatus.InvalidArgument, "moduli and residues must have the same length"))
+    let callNative (moduliPtr: IntPtr) (residuesPtr: IntPtr) (count: UIntPtr) : CrtResult =
+        let outResidue = Marshal.AllocHGlobal(8)
+        let outModulus = Marshal.AllocHGlobal(8)
+        try
+            Marshal.WriteInt64(outResidue, 0L)
+            Marshal.WriteInt64(outModulus, 0L)
+            let found = Native.sym_ntheory_crt(
+                            moduliPtr,
+                            residuesPtr,
+                            count,
+                            Core.flag symmetric,
+                            Core.flag check,
+                            outResidue,
+                            outModulus)
+            Core.checkStatus ()
+            if found < 0 then
+                raise (SymError(SymStatus.InvalidArgument, "crt failed"))
+            if found <> 0 then
+                { Found = true; Residue = Marshal.ReadInt64(outResidue); Modulus = Marshal.ReadInt64(outModulus) }
+            else
+                { Found = false; Residue = 0L; Modulus = 0L }
+        finally
+            Marshal.FreeHGlobal(outResidue)
+            Marshal.FreeHGlobal(outModulus)
     if moduli.Length = 0 then
-        raise (SymError(SymStatus.InvalidArgument, "at least one congruence is required"))
-    let mPin = GCHandle.Alloc(moduli, GCHandleType.Pinned)
-    let rPin = GCHandle.Alloc(residues, GCHandleType.Pinned)
-    let outResidue = Marshal.AllocHGlobal(8)
-    let outModulus = Marshal.AllocHGlobal(8)
-    try
-        Marshal.WriteInt64(outResidue, 0L)
-        Marshal.WriteInt64(outModulus, 0L)
-        let found = Native.sym_ntheory_crt(
-                        mPin.AddrOfPinnedObject(),
-                        rPin.AddrOfPinnedObject(),
-                        UIntPtr(uint64 moduli.Length),
-                        Core.flag symmetric,
-                        Core.flag check,
-                        outResidue,
-                        outModulus)
-        Core.checkStatus ()
-        if found < 0 then
-            raise (SymError(SymStatus.InvalidArgument, "crt failed"))
-        if found <> 0 then
-            { Found = true; Residue = Marshal.ReadInt64(outResidue); Modulus = Marshal.ReadInt64(outModulus) }
-        else
-            { Found = false; Residue = 0L; Modulus = 0L }
-    finally
-        Marshal.FreeHGlobal(outResidue)
-        Marshal.FreeHGlobal(outModulus)
-        mPin.Free()
-        rPin.Free()
+        callNative IntPtr.Zero IntPtr.Zero UIntPtr.Zero
+    else
+        let mutable mPin = Unchecked.defaultof<GCHandle>
+        let mutable rPin = Unchecked.defaultof<GCHandle>
+        try
+            mPin <- GCHandle.Alloc(moduli, GCHandleType.Pinned)
+            rPin <- GCHandle.Alloc(residues, GCHandleType.Pinned)
+            callNative (mPin.AddrOfPinnedObject()) (rPin.AddrOfPinnedObject()) (UIntPtr(uint64 moduli.Length))
+        finally
+            if mPin.IsAllocated then mPin.Free()
+            if rPin.IsAllocated then rPin.Free()
+
+/// <summary>
+/// Solve a system of congruences. Unlike <see cref="crt"/>, the C ABI
+/// argument order is residues first, then moduli, and there is no check
+/// flag: inconsistent systems return Found=false, while an empty system is
+/// a C ABI domain error (SymError with Status=Domain).
+/// </summary>
+let solveCongruence (residues: int64[]) (moduli: int64[]) (symmetric: bool) : CrtResult =
+    if isNull residues || isNull moduli then
+        raise (SymError(SymStatus.InvalidArgument, "residues and moduli must not be null"))
+    if residues.Length <> moduli.Length then
+        raise (SymError(SymStatus.InvalidArgument, "residues and moduli must have the same length"))
+    let callNative (residuesPtr: IntPtr) (moduliPtr: IntPtr) (count: UIntPtr) : CrtResult =
+        let outResidue = Marshal.AllocHGlobal(8)
+        let outModulus = Marshal.AllocHGlobal(8)
+        try
+            Marshal.WriteInt64(outResidue, 0L)
+            Marshal.WriteInt64(outModulus, 0L)
+            let found = Native.sym_ntheory_solve_congruence(
+                            residuesPtr,
+                            moduliPtr,
+                            count,
+                            Core.flag symmetric,
+                            outResidue,
+                            outModulus)
+            Core.checkStatus ()
+            if found < 0 then
+                raise (SymError(SymStatus.InvalidArgument, "solve_congruence failed"))
+            if found <> 0 then
+                { Found = true; Residue = Marshal.ReadInt64(outResidue); Modulus = Marshal.ReadInt64(outModulus) }
+            else
+                { Found = false; Residue = 0L; Modulus = 0L }
+        finally
+            Marshal.FreeHGlobal(outResidue)
+            Marshal.FreeHGlobal(outModulus)
+    if residues.Length = 0 then
+        callNative IntPtr.Zero IntPtr.Zero UIntPtr.Zero
+    else
+        let mutable rPin = Unchecked.defaultof<GCHandle>
+        let mutable mPin = Unchecked.defaultof<GCHandle>
+        try
+            rPin <- GCHandle.Alloc(residues, GCHandleType.Pinned)
+            mPin <- GCHandle.Alloc(moduli, GCHandleType.Pinned)
+            callNative (rPin.AddrOfPinnedObject()) (mPin.AddrOfPinnedObject()) (UIntPtr(uint64 residues.Length))
+        finally
+            if rPin.IsAllocated then rPin.Free()
+            if mPin.IsAllocated then mPin.Free()
 
 let legendreSymbol (a: int64) (p: int64) : int64 =
     Core.numberFromC (Native.sym_ntheory_legendre_symbol(a, p))

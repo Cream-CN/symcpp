@@ -794,7 +794,7 @@ pub mod ntheory {
         check: bool,
     ) -> Result<Option<(i64, i64)>, SymError> {
         if moduli.len() != residues.len() {
-            return Err(invalid_argument("moduli and residues must have equal length"));
+            return Err(invalid_argument("moduli and residues must have the same length"));
         }
         let n = moduli.len();
         let mods: Vec<c_longlong> = moduli.iter().map(|v| *v as c_longlong).collect();

@@ -1494,24 +1494,72 @@
 | 简化/根式接口空指针加固（`src/simplify/simplify.cpp`、`src/simplify/powsimp.cpp`、`src/simplify/radsimp.cpp`、`src/integrals/integrals.cpp`） | 原 `ExprPtr` 空句柄直接解引用：经 `fork` 崩溃探针确认 `simplify`、`logcombine`、`inversecombine`、`signsimp`、`powsimp`、`powdenest`、`radsimp`、`clear_coefficients`、`fraction`、`numer`、`denom`、`collect_sqrt`、`collect_sqrt_unevaluated`、`split_surds`、`rad_rationalize`、`collect*`/`rcollect*` 系列及 `integrate_rational` 共 18 类入口在空输入下 SIGSEGV。修复：所有入口最先做空值检查，按既有异常契约抛 `BaseCoreError`（简化/根式）或 `IntegralError`（有理积分）；`collect`/`rcollect`/`collect_dict`/`collect_const` 同时拒绝空符号指针及向量中的空元素。`gcd_terms`/`factor_terms` 保持既有空值透传返回 null，`count_ops(null)` 返回 0 | `cache_boundary_test` 覆盖 40 余条空输入断言（含异常类型、消息路径、空符号向量、`clear_coefficients(expr, null)`、`integrate_definite` 端点为空等），并验证失败调用不写入缓存、`Rational(1,0)` 与 `exp(null)` 构造失败不污染统计 |
 | 缓存框架边界测试（`tests/core/cache_boundary_test.cpp`，CMake 新增 5 个变体） | 新增 `cache_boundary`（默认 1000）、`cache_boundary_size_one`（容量 1）、`cache_boundary_unbounded`（`None` 无界）、`cache_boundary_env_case`（`YES`/`+2` 大小写与前导加号解析）、`cache_boundary_bad_negative`（`-1` 必须非零退出）。覆盖：映射表在缓存懒注册前可用；局部缓存注销；有界/无界 LRU 插入、淘汰、更新刷新 recency 与 `cache_clear` 计数；异常不缓存且失败尝试按 `lru_cache` 语义计 miss；指针身份键边界（`clear_cache` 后同名重建 Symbol 产生新键）；以及所有可选参数键隔离（`expand` 17 组合、`powsimp` 12、`simplify` 16、`factor_terms` 16、`gcd_terms` 8、`evalf` 16，另有 `powdenest`/`radsimp`/`series`/`limit`/`integrate_definite` 变体） | 全量 CTest **86/86** 通过（原 81 项 + 5 个边界变体）；边界测试在容量 1/2 时同时校验 LRU 淘汰不越界、窗口内重复调用命中，在默认/无界容量时逐项断言每个选项组合占用独立缓存键且逆序回放结果一致；`SYMCPP_CACHE_SIZE=-1` 按非法配置拒绝 |
 
+### 第 10 批：空指针、元素空值与矩阵尺寸溢出加固
+
+| 范围 | 根因与修复 | 验证与边界 |
+|---|---|---|
+| 核心构造与排序入口（`src/core/add.cpp`、`mul.cpp`、`power.cpp`、`expr.cpp`） | 崩溃探针确认 `add({null})`、`mul({null})`、`as_ordered_factors(null)`、`as_ordered_terms(null)` 直接解引用空 `ExprPtr` 触发访问冲突；`Pow::make(null, ...)` 生成含空子节点的坏表达式；`Add/Mul/Pow::from_canonical_args` 同样接受空元素或空指针并构造坏节点。修复：`Add::make` / `Mul::make` 在进入缓存前扫描并拒绝空元素，`Pow::make` 拒绝空底数/指数，`as_ordered_terms` / `as_ordered_factors` 对空输入抛 `BaseCoreError`；三个 `from_canonical_args` 入口同样在构造前拒绝空参数；`add({})` / `mul({})` 的空向量恒等行为保持不变 | 第 10 批断言覆盖全部入口及恒等边界；失败调用不进入缓存键 |
+| 布尔逻辑空输入与元素校验（`src/logic/boolalg.cpp`） | 崩溃探针确认 `conjuncts(null)`、`disjuncts(null)`、`distribute_* (null)`、`is_cnf(null)` 等谓词直接解引用空表达式；`Exclusive::make({null})` 单参数路径绕过成对比较静默返回 `True`；`to_int_repr` 子句/符号含空指针时崩溃。修复：`is_anf` / `is_nnf` / `is_cnf` / `is_dnf` 对空输入返回 `false`（与已有 `is_literal(null)` 一致）；`conjuncts` / `disjuncts` / `distribute_*` 抛 `BaseCoreError`；`Exclusive::make` 入口逐项拒绝空参数；`to_int_repr` 拒绝空子句、空符号和空文字；`Not`/`And`/`Or`/`Xor`/`Nand`/`Nor`/`Xnor`/`Implies`/`Equivalent`/`ITE` 的既有空值异常经探针确认全部为干净异常 | 第 10 批回归断言覆盖 14 个逻辑边界；既有 `boolalg_api` 126/126 通过 |
+| 矩阵尺寸溢出、空元素与可变元素代理（`include/symcpp/matrices/matrices.hpp`、`src/matrices/matrices.cpp`） | 探针确认 `Matrix(2^31, 2^33, {})`、`Matrix::zeros(2^32, 2^32)` 的 `rows*cols` 在 `size_t` 中回绕为 0，构造出尺寸巨大但无数据的损坏矩阵；构造器/`diag`/`set`/`applyfunc` 接受空 `ExprPtr`；`Matrix * null` 标量崩溃；通过非 const `operator()` / `operator[]` 直接写入空 `ExprPtr` 后打印或 `charpoly_expr()` 解引用空元素崩溃。修复：统一 `checked_flat_size` 校验单维与总元素预算（10,000,000 上限）并阻止乘法溢出，`extract`/`reshape` 复用同一边界；构造器、`diag`、`set`、`applyfunc` 返回空元素及空标量运算抛 `MatrixError`；非 const 元素访问改为 `Matrix::ElementRef` 代理，赋值 `null` 时抛 `MatrixError`，从根上阻止损坏矩阵；`positive_divisors` 改用无符号幅值安全处理 `LLONG_MIN` 系数并移除调用处有符号取反 | 第 10 批断言覆盖 15 个矩阵边界；既有 `matrices_basic_api` 69/69、`matrices_eigen_api` 49/49 通过 |
+| 级数、数论与求解器边界（`src/series/series.cpp`、`src/ntheory/digits.cpp`、`src/solvers/solvers.cpp`） | 直接构造 `Series(null, x, 0)` 原先绕过系数提取并返回零级数，现先拒绝空表达式；`digits(n, base, min_digits)` 原先对 `min_digits=10^9` 实际分配 10 亿项（约 8 GB），现限制补零位数上限 1,000,000；`solve(equations, symbols)` 和 `reduce_inequalities` 的容器内空表达式原先在 `as_rational_fraction` 解引用崩溃，现分别以 `std::invalid_argument` 拒绝 | 第 10 批新增 4 条断言；`series_api` 41/41、`ntheory_api` 106 项通过；全量 CTest **86/86** 通过 |
+| C ABI 空指针探针（`src/capi/symcpp_c.cpp`） | 对 `sym_add/mul/and/or/xor/...` 数组内含 `NULL`、`sym_ntheory_*` 缓冲区为空但 capacity>0、`sym_integer_to_term(..., NULL)`、`sym_expand_with_options(expr, NULL)`、`sym_conjuncts` 空表达式/空计数指针、空 `crt` 系统等 25 个 C ABI 边界逐一 fork 探针确认：失败路径返回 `NULL`/`-1` 并设置非 OK 状态，不崩溃；`crt([], [])` 按 C++ 语义返回 `(0, 1)` | 探针 25 例全部无信号崩溃；`robustness_test.cpp` 第 10 批另锁定 4 条 C ABI 空元素/空输出缓冲断言（`sym_add`/`sym_mul`/`sym_conjuncts`/`sym_ntheory_factorint`） |
+
+第 10 批共新增 48 条断言：核心 11、逻辑 14、矩阵 15、级数/数论/求解器 4、C ABI 4；全量 CTest **86/86** 通过。
+
+### 第 11 批：边界审计与二次加固
+
+| 范围 | 根因与修复 | 验证与边界 |
+|---|---|---|
+| 矩阵可变元素代理逃逸（`include/symcpp/matrices/matrices.hpp`） | 第 10 批的 `Matrix::ElementRef` 仍提供 `operator ExprPtr&()` 与 `ExprPtr* operator->()`：`ExprPtr& ref = m(0,0); ref = ExprPtr();` 可绕过代理校验并写空句柄，随后 `sstr(m)` 复现 SIGSEGV（退出码 139）。修复：代理只暴露 `operator const ExprPtr&()` 与 `const ExprPtr* operator->()`，彻底关闭可变引用逃逸；转换后 `ExprPtr& ref = m(0,0)` 编译失败。 | `robustness_test.cpp` 第 11 批用 `std::is_convertible` 静态属性锁定不可转 `ExprPtr&`、可转 `const ExprPtr&`，并验证通过代理读取、`m(0,0)=` 与 `m[1]=` 赋值；全部矩阵 API 测试通过 |
+| 零元素矩阵维度放大（`src/matrices/matrices.cpp`） | 原先仅限制 `rows*cols` 总量（10,000,000），`Matrix::zeros(10,000,000, 0)` 可通过，`tolist()` 会按 `rows_` 分配 1000 万个空行容器造成内存/CPU 放大。修复：新增单维预算 `kMaxMatrixDimension = 1,000,000`，与总元素预算 10,000,000 同时生效；`0 x 1,000,000` 合法，`0 x 1,000,001` 与 `2,000,000 x 1` 均抛 `invalid_argument` | 第 11 批新增 3 条矩阵维度/空形状断言 |
+| C ABI 域/多项式与逻辑/解析/打印/代码生成审计 | 对 `sym_domain_*`、`sym_poly_*` 的 30 个空指针/空数组/非法 domain/除零/负指数/超大指数探针逐一验证：全部返回 `NULL` 或 `-1` 并设置非 OK 状态，无信号崩溃；另复核解析器深嵌套（20,000 层括号/100,000 个一元负号）抛 `maximum recursion depth exceeded`，打印器深 50,000 层表达式抛 `printing: maximum recursion depth exceeded`，逻辑空变量/真值表 16 变量上限、`Poly::from_expr(null)`、`ccode(null)`/`pycode(null)` 均为干净错误 | 第 11 批在 `robustness_test.cpp` 固化 4 条 C ABI 域/多项式空指针断言（`sym_domain_rep`、`sym_domain_qq_add`、`sym_poly_from_expr`、`sym_poly_str`）；探针 30 例无崩溃 |
+| Swift 边界补齐（`bindings/swift`） | 审计补齐此前未覆盖的 11 个数论包装测试：`composite`、`compositePi`、`primeFactors`、`divisorCount`、`multiplicity`、`multiplicityInFactorial`、`core`、`dra`、`drm`、`solveCongruence`、`nOrder`，以及 `Sym.srepr`/`Sym.latex` 直接调用。发现并修复 `divisorCount` 默认 `modulus` 错误为 0（C++ 默认 1，传 0 表示只统计 0 mod 0 类）导致 `divisorCount(12)` 返回 0；修正后与 golden `divisor_count(12)=6` 一致。另补测 `solveCongruence` 对称解 `-52 mod 105`、无解、长度不匹配和空输入 | Swift 检查由 145 增至 **170 项**，全部通过；示例运行成功；`robustness_test.cpp` 第 11 批共 12 条断言 |
+
+### 第 12 批：跨语言接口语义统一
+
+| 范围 | 统一规则与修复 | 验证 |
+|---|---|---|
+| 空 `crt` 与 `solve_congruence` 语义 | 以 C++/C ABI 为准：`crt([], [])` 返回成功 `(residue=0, modulus=1)`，各绑定移除空输入拒绝并补齐空数组原生处理（Java JNI 允许 `n=0`、C#/F#/VB.NET 使用空指针不 pin、Go 修复空切片 `&mods[0]` panic）；`solve_congruence([], [])` 统一由 C ABI 返回 domain 错误（Swift 不再提前转成 `InvalidArgument`）；长度不匹配错误消息统一 | Python/Rust/Go/Java/Swift/D/C#/F#/VB.NET 全部通过；Haskell 已同步源码与断言（环境缺 `libtinfo5` 未本地重编） |
+| 默认参数统一 | `primorial(n)` 默认 `nth = true`（Python 原本已正确；Java/C#/VB.NET/D/Swift 修正错误默认 `false`）；Python `core` 默认 `t = 2`；Python/Swift `dra`/`drm` 默认 `b = 10`；支持可选 `evalf` 的绑定统一默认 15 位；`is_nnf`/`to_nnf` 默认 `simplify = true`、`to_anf` 默认 `deep = true`（修正 Python/D/Java/C#/VB.NET/Swift 中与 C++ 不一致的旧默认） | 各绑定新增/更新默认参数断言；C++ CTest 仍 **86/86** 通过 |
+| 回归结果 | .NET SDK 10.0.405 Linux 上 `net10.0` 构建通过，C# 77、F# 71、VB.NET 78 项检查；OpenJDK 17 Java 97 项；Swift 6.0.3 Swift 174 项；LDC 1.40 D 全部断言；Python 20 项、Rust 5 项、Go 4 项 | 所有已运行套件 0 失败；示例输出保持一致 |
+
+### 第 13 批：并行绑定深层审计与 FFI/内存修复
+
+| 范围 | 修复与审计结果 | 验证 |
+|---|---|---|
+| Python 绑定内存与静默错误 | `Expr`/`Poly` 拷贝共享裸句柄导致 `__del__` 双重释放（复现 SIGSEGV 139），改为共享引用计数所有权；零多项式 `degree()==-1` 不再误抛；`truth_table` 保留非布尔表达式值而非塌缩为 `False`；修复 `divisor_sigma`/`n_order` FFI 缺参导致 `long long` 截断为 `c_int`；补 `simplify_logic` 的 `dontcare` 参数；加固 `bytes` 临时对象保活和 term 编码输入校验 | Python `unittest` 20 → **30/30** 通过 |
+| .NET 三绑定 | 补齐缺失的 `sym_ntheory_solve_congruence` 包装（residues 在前、moduli 在后，空输入 Domain 错误）；`Neg/Sub/Divide` 临时 `Expr` 确定性释放；`factorInt/divisors/crt` 的双 `GCHandle` 改为 `try/finally`；`WithModulus(null)` 统一 `SymError(InvalidArgument)`；F# 补 `Int32.MaxValue` 溢出守卫；新增 34–35 条边界/UTF-8/空 n-ary 断言 | Linux `.NET SDK 10.0.405`：C# **112**、F# **105**、VB.NET **113** 项检查通过（此前 Windows `net10.0`/`net472` 历史验证） |
+| Java / D / Haskell / Fortran 绑定 | Java JNI `expandWithOptions` 非法 flags 改为 `IllegalArgumentException`；Java/D `neg/sub/divide` 临时句柄确定性释放；Haskell 全部 9 处 `withCString/peekCString` 改为 locale 无关 UTF-8（`LC_ALL=C` 下 2/3/4 字节字符往返正确）；Fortran 修复 `sym_div`/`sym_neg`/`sym_evalf` 泄漏并补错误路径释放、`evalf` 默认 15 位 | Java **120** 项检查与示例通过；D LDC 1.40 `-w` 无警告、全部断言与示例通过；Haskell `-Wall` 零警告、全部断言与示例通过；Fortran 在 Windows PC 使用 Intel `ifx` 2026.1.1（CMake + Ninja，MSVC 链接）重新编译，`ctest` 1/1 与示例通过（`ifort` 不保证可用） |
+| Go / Rust 绑定 | Go 将 `Exp/Log/Factorial/Subfactorial/Factorial2` 与 `IsLiteral/IsCNF/IsDNF/IsANF` 的 `runtime.KeepAlive(e)` 改为 `defer`，消除 C 调用期间 GC+finalizer 释放的 UAF 风险；修复空切片 `CRT` 的 `&mods[0]` panic；补 `-Wl,-rpath`；删除有缺陷死代码。Rust 补空 n-ary、CRT 边界、错误状态不残留、`ExpandOptions::default()` 断言 | Go `go test`、`go vet`、`go test -race` 全通过；Rust **6/6** 通过 |
+| Swift 绑定 | 逐条审计全部公开入口的默认值/错误状态/所有权；新增 98 条断言（`Expr` 便捷方法、默认分支、空 n-ary 恒等、关闭后使用 22 个入口、term 编码、可选返回值、对称/不检查 CRT） | Swift **272** 项检查通过，ASan+LeakSanitizer 全绿，示例通过 |
+| C ABI/C++ 差分与观察项复核 | 对 `ntheory`、`ZZ/QQ` 域、`Poly`、逻辑、解析、`expand_*` 及非法输入做只读差分测试，C ABI 与 C++ **0 不一致**；复核观察项：`quadratic_residues(-5)==[]`、`factorint(0)=={0:1}`、`factorint(-1)=={-1:1}`、`divisors(-1)==[1]`、`divisors(0)==[]`、`digits(-123,10)=[-10,1,2,3]` 均与冻结 SymPy golden/头文件注释一致，保留既有切片语义 | C++ CTest **86/86** 通过 |
+
+### 第 14 批：Fortran 绑定 Intel ifx（Windows）验证
+
+| 范围 | 修复与适配 | 验证 |
+|---|---|---|
+| Fortran 构建脚本 | `bindings/fortran/CMakeLists.txt` 识别 `IntelLLVM`（`ifx`）：Windows 使用 `/warn:all /stand:f08`，其他平台使用 `-warn all -stand f08`，GNU Fortran 保持 `-Wall -Wextra -std=f2008`；Windows 下 `find_file` 同时识别 `symcpp_c.lib` 与 `libsymcpp_c.dll.a`；CTest 在 CMake ≥ 3.22 使用 `ENVIRONMENT_MODIFICATION` 前置 `PATH`，修复 Windows 分号路径被当作列表分隔符导致的运行环境问题 | Windows PC：Intel Fortran `ifx` 2026.1.1（IntelLLVM）、MSVC 14.44 `link.exe`、Windows SDK 10.0.26100.0、CMake 4.3 + Ninja；使用最新源码重建 `build/windows/symcpp_c.dll` 后，`ctest` 1/1 通过、`symcpp_fortran_example` 输出正常 |
+| Fortran 编译器支持说明 | 文档明确：Windows 上已验证 `ifx`；经典 `ifort` 未验证且不保证可以使用 | `bindings/fortran/README.md`、`bindings/README.md`、`README.md`、`docs/symcpp-mapping.md` 同步说明 |
+
 ## 语言绑定
 
-`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供十种语言接口，均不要求调用方嵌入 Python 解释器：
+`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供十一种语言接口，均不要求调用方嵌入 Python 解释器：
 
 | 语言 | 目录 | C ABI 覆盖概要 | 验证结果 |
 |---|---|---|---|
-| Python | `bindings/python` | 核心 `Expr`（运算符/解析/打印/求值/展开/假设）、`logic` 全套、`ntheory` 全套、`polys`（`Poly` ZZ/QQ） | Linux：`unittest` 20/20 通过 |
-| Rust | `bindings/rust` | RAII `Expr`、核心算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`cargo test` 5/5 通过 |
-| Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`go test` 4/4 通过 |
-| Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | Linux：`ctest` 1/1 通过 |
-| Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：GHC 直接编译并运行全部断言通过 |
-| D | `bindings/d` | 模块 `symcpp`（底层 `symcpp.cabi`）：安全 `Expr` 类（析构 + `close()`）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：LDC 1.28.0 编译并运行全部断言通过（`symcpp D binding tests passed`） |
-| C# | `bindings/csharp` | 命名空间 `SymCpp`：静态类 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 74 项检查；示例在两个目标上运行成功 |
-| F# | `bindings/fsharp` | 顶层模块 `SymCpp`：小驼峰函数 + `Expr`（`IDisposable` + 终结器）、记录 `Factor`/`CrtResult`、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 68 项检查；示例在两个目标上运行成功 |
-| VB.NET | `bindings/vbnet` | 命名空间 `SymCpp`：模块 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 75 项检查；示例在两个目标上运行成功 |
-| Java | `bindings/java` | JNI 绑定（包 `symcpp`）：静态类 `Sym` + `Expr`（`AutoCloseable` + 终结器）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等；附 `Makefile` 与 jar | Linux：OpenJDK 17（`--release 8`）构建，95 项检查通过；系统 OpenJDK 11 运行时亦验证通过 |
+| Python | `bindings/python` | 核心 `Expr`（运算符/解析/打印/求值/展开/假设）、`logic` 全套、`ntheory` 全套、`polys`（`Poly` ZZ/QQ） | Linux：`unittest` 30/30 通过 |
+| Rust | `bindings/rust` | RAII `Expr`、核心算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`cargo test` 6/6 通过 |
+| Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`go test` 6/6 通过，`go vet`、`go test -race` 通过 |
+| Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | Windows Intel `ifx` 2026.1.1：`ctest` 1/1 与示例通过；历史 Linux `gfortran` `ctest` 1/1；`ifort` 不保证可用 |
+| Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：GHC `-Wall` 零警告，全部断言通过；`LC_ALL=C` UTF-8 通过 |
+| D | `bindings/d` | 模块 `symcpp`（底层 `symcpp.cabi`）：安全 `Expr` 类（析构 + `close()`）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：LDC 1.40 `-w` 无警告，全部断言与示例通过 |
+| C# | `bindings/csharp` | 命名空间 `SymCpp`：静态类 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory`（含 `solve_congruence`）；`ExpandOptions`/`ParseFlags` 等 | Linux `.NET SDK 10.0.405` `net10.0`：112 项检查通过；Windows `net10.0` 与 `net472` 历史验证通过 |
+| F# | `bindings/fsharp` | 顶层模块 `SymCpp`：小驼峰函数 + `Expr`（`IDisposable` + 终结器）、记录 `Factor`/`CrtResult`、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory`（含 `solve_congruence`）；`ExpandOptions`/`ParseFlags` 等 | Linux `.NET SDK 10.0.405` `net10.0`：105 项检查通过；Windows `net10.0` 与 `net472` 历史验证通过 |
+| VB.NET | `bindings/vbnet` | 命名空间 `SymCpp`：模块 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory`（含 `solve_congruence`）；`ExpandOptions`/`ParseFlags` 等 | Linux `.NET SDK 10.0.405` `net10.0`：113 项检查通过；Windows `net10.0` 与 `net472` 历史验证通过 |
+| Java | `bindings/java` | JNI 绑定（包 `symcpp`）：静态类 `Sym` + `Expr`（`AutoCloseable` + 终结器）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等；附 `Makefile` 与 jar | Linux：OpenJDK 17（`--release 8`）构建，120 项检查与示例通过 |
+| Swift | `bindings/swift` | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块重导出 C ABI）：`Expr`（`close()` + `deinit`）、静态命名空间 `Sym`、`ExpandOptions`/`ParseFlags`/`Factor`/`CrtResult`/`TriState`、`SymError`；核心构造/算术/解析/打印/求值/展开/假设、逻辑连接词/谓词/NNF/CNF/DNF/ANF/化简/项编码、数论完整 C ABI 切片；附 `Makefile` 与示例 | Linux：Swift 6.0.3（Ubuntu 22.04）编译，272 项检查通过、ASan/LSan 全绿；示例运行成功 |
 
-共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种早期绑定（Python/Rust/Go/Fortran/Haskell/D）已在云主机 Linux Release 构建上实际编译并通过测试；C#/F#/VB.NET 三种 .NET 绑定在 Windows PC 上使用 .NET SDK 11.0.101（.NET 10 运行时）与 .NET Framework 参考程序集，同时验证了 `net10.0` 与 `net472` 两个目标，示例均运行成功；Java 绑定在 Linux 云主机上使用 Temurin JDK 17.0.13（`--release 8` 字节码）构建 JNI 库与类并通过 95 项测试和示例，另用系统 OpenJDK 11.0.33 运行时验证通过。SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁；.NET 与 Java 终结器可能在线程池/GC 线程运行，长期运行程序建议显式 `Close()`/`Dispose()`/`use` 或 `close()`。
+共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种早期绑定（Python/Rust/Go/Fortran/Haskell/D）已在云主机 Linux Release 构建上实际编译并通过测试；C#/F#/VB.NET 三种 .NET 绑定在 Windows PC 上使用 .NET SDK 11.0.101（.NET 10 运行时）与 .NET Framework 参考程序集，同时验证了 `net10.0` 与 `net472` 两个目标，示例均运行成功；Java 绑定在 Linux 云主机上使用 Temurin JDK 17.0.13（`--release 8` 字节码）构建 JNI 库与类并通过 120 项测试和示例；Swift 绑定在 Linux 云主机上使用官方 Swift 6.0.3（Ubuntu 22.04）工具链构建，272 项检查、ASan/LSan 与示例通过；C#/F#/VB.NET 本轮在 Linux `.NET SDK 10.0.405` 上通过 112/105/113 项检查，此前 Windows `net10.0`/`net472` 历史验证通过；Python 30、Rust 6、Go 6、D 与 Haskell 全部断言通过，Fortran 补丁已在 Windows 上使用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例（`ifort` 不保证可用）。SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁；.NET 与 Java 终结器可能在线程池/GC 线程运行，长期运行程序建议显式 `Close()`/`Dispose()`/`use` 或 `close()`。
 
 ## 构建与测试
 

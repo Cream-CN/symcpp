@@ -37,6 +37,7 @@ class ExprTests(unittest.TestCase):
 
     def test_evalf(self):
         self.assertEqual(str(symcpp.Integer(2).evalf(15)), "2.00000000000000")
+        self.assertEqual(str(symcpp.pi().evalf()), "3.14159265358979")
         self.assertEqual(str(symcpp.pi().evalf(15)), "3.14159265358979")
         self.assertEqual(str(symcpp.Symbol("x").evalf(15)), "x")
 
@@ -79,6 +80,10 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(str(L.Or(x, L.Not(y))), "x | ~y")
         self.assertEqual(str(L.Xor(x, y)), "x ^ y")
         self.assertTrue(L.is_cnf(L.And(x, y)))
+        self.assertTrue(L.is_nnf(L.And(x, y)))
+        self.assertEqual(str(L.to_nnf(L.Implies(x, y))), "y | ~x")
+        self.assertEqual(str(L.to_nnf(L.Implies(x, y), simplify=False)), "y | ~x")
+        self.assertTrue(L.is_anf(L.to_anf(L.And(x, y))))
         self.assertTrue(L.is_dnf(L.Or(x, y)))
         self.assertTrue(L.is_anf(L.Xor(x, y)))
         self.assertEqual(str(L.to_cnf(L.Implies(x, y))), "y | ~x")
@@ -122,13 +127,23 @@ class NumberTheoryTests(unittest.TestCase):
         self.assertEqual(nt.totient(12), 4)
         self.assertEqual(nt.mobius(30), -1)
         self.assertEqual(nt.multiplicity(2, 360), 3)
+        self.assertEqual(nt.core(12), 3)
+        self.assertEqual(nt.core(12, 3), 12)
+        self.assertEqual(nt.dra(123), 6)
+        self.assertEqual(nt.drm(123), 6)
 
     def test_congruences_and_residues(self):
         nt = symcpp.ntheory
         self.assertEqual(nt.symmetric_residue(4, 6), -2)
         self.assertEqual(nt.crt([6, 10], [4, 6]), (16, 30))
         self.assertIsNone(nt.crt([12, 6], [3, 4]))
+        self.assertEqual(nt.crt([], []), (0, 1))
         self.assertEqual(nt.solve_congruence([2, 3, 2], [3, 5, 7]), (23, 105))
+        with self.assertRaises(ValueError):
+            nt.crt([6], [1, 2])
+        with self.assertRaises(symcpp.SymCppError) as ctx:
+            nt.solve_congruence([], [])
+        self.assertEqual(ctx.exception.status, 2)
         self.assertEqual(nt.primitive_root(7), 3)
         self.assertIsNone(nt.primitive_root(8))
         self.assertEqual(nt.legendre_symbol(3, 7), -1)
@@ -201,6 +216,112 @@ class PolyTests(unittest.TestCase):
         self.assertEqual(str(p), "Poly(2*x + 3, x, domain='ZZ')")
         with self.assertRaises(symcpp.SymCppError):
             symcpp.Poly.from_expr(symcpp.parse_expr("x/2"), ["x"], "ZZ")
+
+
+class AuditFixTests(unittest.TestCase):
+    """Regression tests for semantic/lifetime issues found in the audit."""
+
+    def test_expr_copy_shares_handle_and_frees_once(self):
+        import gc
+        x = symcpp.Symbol("copy_life")
+        y = symcpp.Expr(x)
+        self.assertIs(x._handle, y._handle)
+        self.assertEqual(str(y), "copy_life")
+        del x, y
+        gc.collect()  # must not double-free / segfault
+
+    def test_poly_copy_shares_handle_and_frees_once(self):
+        import gc
+        x = symcpp.Symbol("x")
+        p = symcpp.Poly.from_expr(x, ["x"])
+        q = symcpp.Poly(p)
+        self.assertIs(p._handle, q._handle)
+        self.assertEqual(str(q), str(p))
+        del p, q
+        gc.collect()
+
+    def test_zero_polynomial_degree_is_minus_one(self):
+        # C++ returns -1 with SYM_OK for the zero polynomial; the binding
+        # must not turn that legitimate sentinel into an error.
+        z = symcpp.Poly.zero(["x"])
+        self.assertEqual(z.degree(), -1)
+        self.assertEqual(z.total_degree(), 0)
+        self.assertEqual(len(z), 0)
+
+    def test_truth_table_preserves_non_boolean_values(self):
+        L = symcpp.logic
+        x = symcpp.Symbol("x")
+        y = symcpp.Symbol("y")
+        rows = L.truth_table(x + y, [x, y])
+        self.assertEqual([str(value) for _, value in rows], ["0", "1", "1", "2"])
+        self.assertTrue(all(isinstance(value, symcpp.Expr) for _, value in rows))
+
+        bool_rows = L.truth_table(L.And(x, y), [x, y])
+        self.assertEqual([value for _, value in bool_rows],
+                         [False, False, False, True])
+        self.assertTrue(all(isinstance(value, bool) for _, value in bool_rows))
+
+        # Omitting variables leaves the expression symbolic; it must not be
+        # silently collapsed to False just because its print is not "True".
+        omitted = L.truth_table(L.Or(x, y), [])
+        self.assertEqual(len(omitted), 1)
+        self.assertFalse(isinstance(omitted[0][1], bool))
+        self.assertEqual(str(omitted[0][1]), "x | y")
+
+        self.assertIsNone(
+            L.truth_table(x, [x], with_inputs=False)[0][0]
+        )
+
+    def test_ntheory_two_arg_ffi_signatures(self):
+        from symcpp import _ffi
+        lib = _ffi.get_lib()
+        # divisor_sigma(n, k) and n_order(a, n) take two long long args;
+        # a one-arg argtypes declaration truncated the second argument.
+        self.assertEqual(len(lib.sym_ntheory_divisor_sigma.argtypes), 2)
+        self.assertEqual(len(lib.sym_ntheory_n_order.argtypes), 2)
+        nt = symcpp.ntheory
+        self.assertEqual(nt.divisor_sigma(12, 2), 210)
+        self.assertEqual(nt.divisor_sigma(12, 0), 6)
+        self.assertEqual(nt.n_order(3, 7), 6)
+
+    def test_integer_to_term_validation(self):
+        L = symcpp.logic
+        with self.assertRaises(ValueError):
+            L.integer_to_term(5, -1)
+        with self.assertRaises(TypeError):
+            L.term_to_integer(101)  # type: ignore[arg-type]
+        self.assertEqual(L.integer_to_term(0, 0), [0])
+
+    def test_simplify_logic_dontcare_passthrough(self):
+        L = symcpp.logic
+        x = symcpp.Symbol("x")
+        y = symcpp.Symbol("y")
+        # dontcare=x marks the x=1 minterms as irrelevant; x|y then reduces
+        # to y.  The parameter must reach the C ABI instead of being hard-NULL.
+        self.assertEqual(str(L.simplify_logic(L.Or(x, y), dontcare=x)), "y")
+
+    def test_solve_congruence_inconsistent_returns_none(self):
+        nt = symcpp.ntheory
+        # x ≡ 1 (mod 2) and x ≡ 2 (mod 4) are contradictory.
+        self.assertIsNone(nt.solve_congruence([1, 2], [2, 4]))
+        self.assertEqual(nt.solve_congruence([2, 3], [3, 4]), (11, 12))
+
+    def test_gens_array_bytes_kept_alive(self):
+        import gc
+        x = symcpp.Symbol("x")
+        for _ in range(2000):
+            p = symcpp.Poly.from_expr(symcpp.parse_expr("x**2 + 2*x + 1"), ["x"])
+            self.assertEqual(p.degree(), 2)
+        gc.collect()
+
+    def test_conjuncts_disjuncts_roundtrip(self):
+        L = symcpp.logic
+        x = symcpp.Symbol("x")
+        y = symcpp.Symbol("y")
+        self.assertEqual([str(e) for e in L.conjuncts(L.And(x, L.Not(y)))],
+                         ["x", "~y"])
+        self.assertEqual([str(e) for e in L.disjuncts(L.Or(x, L.Not(y)))],
+                         ["x", "~y"])
 
 
 if __name__ == "__main__":
