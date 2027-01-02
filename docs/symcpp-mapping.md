@@ -1496,7 +1496,7 @@
 
 ## 语言绑定
 
-`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供五种语言接口，均不要求调用方嵌入 Python 解释器：
+`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供六种语言接口，均不要求调用方嵌入 Python 解释器：
 
 | 语言 | 目录 | C ABI 覆盖概要 | Linux 验证结果 |
 |---|---|---|---|
@@ -1505,8 +1505,9 @@
 | Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | `go test` 4/4 通过 |
 | Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | `ctest` 1/1 通过 |
 | Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | GHC 直接编译并运行全部断言通过 |
+| D | `bindings/d` | 模块 `symcpp`（底层 `symcpp.cabi`）：安全 `Expr` 类（析构 + `close()`）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | LDC 1.28.0 编译并运行全部断言通过（`symcpp D binding tests passed`） |
 
-共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。五种绑定均已在云主机 Linux Release 构建上实际编译并通过测试；SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁。
+共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种绑定均已在云主机 Linux Release 构建上实际编译并通过测试；SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁。
 
 ## 构建与测试
 

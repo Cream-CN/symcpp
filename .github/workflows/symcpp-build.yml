@@ -62,10 +62,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install C/Fortran/Haskell dependencies
+      - name: Install C/Fortran/Haskell/D dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libboost-dev ninja-build gfortran libgmp-dev
+          sudo apt-get install -y --no-install-recommends libboost-dev ninja-build gfortran libgmp-dev ldc
 
       - uses: haskell-actions/setup@v2
         with:
@@ -111,6 +111,16 @@ jobs:
             bindings/haskell/tests/Main.hs -L"$PWD/build" -lsymcpp_c \
             -o bindings/haskell/build/symcpp-test
           LD_LIBRARY_PATH="$PWD/build" ./bindings/haskell/build/symcpp-test
+
+      - name: D binding tests
+        run: |
+          mkdir -p bindings/d/build
+          ldc2 -i -O2 -Ibindings/d/src -of=bindings/d/build/symcpp-test \
+            bindings/d/tests/test_symcpp.d -L-Lbuild -L-lsymcpp_c
+          LD_LIBRARY_PATH="$PWD/build" ./bindings/d/build/symcpp-test
+          ldc2 -i -O2 -Ibindings/d/src -of=bindings/d/build/basic \
+            bindings/d/examples/basic.d -L-Lbuild -L-lsymcpp_c
+          LD_LIBRARY_PATH="$PWD/build" ./bindings/d/build/basic
 
   prerelease:
     name: Pre-Release (tag Build)

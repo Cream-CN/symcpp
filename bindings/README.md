@@ -23,9 +23,10 @@ MinGW/MSYS2 生成 `build/libsymcpp_c.dll`（MSVC 为 `build/symcpp_c.dll`）。
 | Go | [`go`](go) | cgo `Expr`、核心算术/解析/展开/假设/逻辑/数论子集 | `cd bindings/go && CGO_ENABLED=1 LD_LIBRARY_PATH="$PWD/../../build" go test -v ./...` |
 | Fortran | [`fortran`](fortran) | Fortran 2008 模块 `symcpp`，核心构造/算术/打印/求值/展开/假设 | `cmake -S bindings/fortran -B bindings/fortran/build -G Ninja -DSYMCPP_LIB_DIR="$PWD/build" && cmake --build bindings/fortran/build && ctest --test-dir bindings/fortran/build --output-on-failure` |
 | Haskell | [`haskell`](haskell) | `SymCpp` 模块，安全 `Expr`、核心/解析/展开/逻辑/数论子集；附 `symcpp.cabal` | 见 [`haskell/README.md`](haskell/README.md) 的 GHC 命令 |
+| D | [`d`](d) | 模块 `symcpp`，安全 `Expr` 类（析构/`close`）、核心/解析/展开/假设、`logic`、`ntheory` 常用集合；附原始 `symcpp.cabi` | 见 [`d/README.md`](d/README.md) 的 LDC 命令 |
 
-Rust、Haskell、Fortran 编译器与工具链只需在运行对应绑定时安装；C++ 主库本身仍然
-只依赖 C++14 编译器、CMake 与 Boost 头文件。
+Rust、Go、Fortran、Haskell、D 编译器与工具链只需在运行对应绑定时安装；C++ 主库
+本身仍然只依赖 C++14 编译器、CMake 与 Boost 头文件。
 
 ## 在 VM（Linux）上的验证结果
 
@@ -57,14 +58,25 @@ Rust、Haskell、Fortran 编译器与工具链只需在运行对应绑定时安�
     `FunPtr` finalizer（`&sym_expr_free`）、Prelude 隐藏 `exp`/`log`/`pi`，
     以及 VM 上缺少 `libgmp-dev` 导致链接失败（已在 VM 安装 `libgmp-dev`）；
     示例改为显式 do-block 以消除 `pure` 的 `IO (Either e Char)` 类型推断错误。
+- D：LDC 1.28.0（DMD v2.098.0）编译 `bindings/d/tests/test_symcpp.d` 并运行，
+  全部断言通过（输出 `symcpp D binding tests passed`）；`examples/basic.d` 编译并
+  运行成功（输出 `(x + 1)**2`、`srepr`、LaTeX、展开结果、`pi(20)`、假设结果与
+  `factorint(360)`）。
+  - 修复了 `symcpp.cabi` 中 `sym_ntheory_divisors` 使用 D 关键字 `out` 作形参名
+    导致的语法错误（形参改为 `out_values`）；编译时使用 `ldc2 -i` 一并编译被
+    导入的 `symcpp`/`symcpp.cabi` 模块。
+  - `static assert` 校验 `sym_expand_options_t` 原始布局为 72 字节且 `modulus`
+    偏移 64；测试覆盖核心构造/算术/打印/解析/展开（含模数选项）/假设/逻辑/数论、
+    异常路径、`crt` 无解与长度不匹配、关闭表达式再次使用及重复 `close()`。
 
 ## 统一错误与线程约定
 
 - 每个绑定的调用在 C ABI 返回 `NULL`/`-1`/`0` 且 `sym_last_status() != SYM_OK`
   时转换为对应语言的错误对象（Python `SymCppError`、Rust `SymError`、Go `*Error`、
-  Fortran `sym_status()`/`sym_error_message()`、Haskell `SymError`）。
+  Fortran `sym_status()`/`sym_error_message()`、Haskell `SymError`、D `SymError`）。
 - SymC++ 内部缓存与表达式单例不保证线程安全；所有绑定默认要求调用方单线程，
-  或在外部加锁。Go 的 cgo 调用和 Haskell 的 `foreign import` 不会自动加锁。
-- 各绑定当前覆盖的接口范围见各子目录 README；核心表达式接口五种语言一致，
-  Python 绑定额外完整覆盖多项式 `Poly` 与逻辑真值表，Haskell/Fortran/Go/Rust
-  覆盖核心 + 逻辑 + 数论常用子集。
+  或在外部加锁。Go 的 cgo 调用、Haskell 的 `foreign import` 和 D 的 `extern(C)`
+  调用不会自动加锁。
+- 各绑定当前覆盖的接口范围见各子目录 README；核心表达式接口六种语言一致，
+  Python 绑定额外完整覆盖多项式 `Poly` 与逻辑真值表，Haskell/Go/Rust/D 覆盖
+  核心 + 解析 + 展开 + 逻辑 + 数论常用子集，Fortran 覆盖核心与假设。

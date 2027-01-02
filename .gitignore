@@ -101,3 +101,4 @@ sympy-env/
 /bindings/rust/Cargo.lock
 /bindings/fortran/build/
 /bindings/haskell/build/
+/bindings/d/build/
