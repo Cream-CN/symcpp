@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <map>
 #include <utility>
 #include <vector>
@@ -544,6 +545,14 @@ ExprPtr expand_multinomial_node(const ExprPtr& e, const ExpandOptions& opts,
 // Log expansion: perfect_power / factor helpers
 // ---------------------------------------------------------------------------
 
+// log2 of a positive cpp_int: the top 64 bits are converted to double and the
+// binary exponent is added, giving roughly one ulp of the double result.
+double log2_cpp_int(const cpp_int& v, unsigned top) {
+    if (top < 64) return std::log2(v.convert_to<double>());
+    const cpp_int hi = v >> (top - 63);
+    return std::log2(hi.convert_to<double>()) + static_cast<double>(top - 63);
+}
+
 bool perfect_power_integer(const cpp_int& n, cpp_int& base, cpp_int& exp) {
     if (n == 0 || n == 1 || n == -1) return false;
     if (n < 0) {
@@ -581,18 +590,151 @@ bool perfect_power_integer(const cpp_int& n, cpp_int& base, cpp_int& exp) {
         exp = g;
         return true;
     }
-    // Large integers: search the maximal exact root exponent.
-    const unsigned bitlen = boost::multiprecision::msb(n) + 1;
-    if (bitlen <= 2) return false;
-    for (unsigned e = bitlen - 1; e >= 2; --e) {
-        cpp_int root;
-        if (detail::exact_nth_root(n, e, root)) {
-            base = root;
-            exp = e;
-            return true;
+    // Large integers: port of upstream ntheory.factor_._perfect_power.
+    //   1. Trial division by primes up to tf_max = bitlen/27 + 24.  The
+    //      exponent of a perfect power divides the multiplicity of every
+    //      prime factor, so any multiplicity gcd of 1 rules it out at once;
+    //      this rejects the vast majority of inputs with a few divisions.
+    //   2. If none of those primes divides n, the base is >= tf_max, so the
+    //      exponent is bounded by log_{tf_max}(n) = bitlen / log2(tf_max).
+    //      For p <= bitlen/40 the Newton root exact_nth_root is used; larger
+    //      p leave a base < 2^40, so the rounded double estimate
+    //      2^(log2(n)/p) is the only possible base and is verified exactly
+    //      (upstream's `threshold = logn/40` branch, with a wider margin).
+    // Trying every prime exponent with a fresh Newton root instead costs a
+    // big-integer exponentiation per candidate: minutes at 65536 bits and
+    // effectively a hang for million-bit inputs such as 2**1000000 + 1.
+    using boost::multiprecision::msb;
+    const unsigned long bitlen = static_cast<unsigned long>(msb(n)) + 1;
+    const unsigned long tf_max = bitlen / 27 + 24;
+    std::vector<bool> composite(static_cast<std::size_t>(tf_max) + 1, false);
+    std::vector<std::pair<unsigned long, unsigned long> > small_factors;
+    cpp_int rem = n;
+    cpp_int g = 0;  // gcd of the multiplicities of the small factors found
+    for (unsigned long q = 2; q <= tf_max; ++q) {
+        if (composite[static_cast<std::size_t>(q)]) continue;
+        for (unsigned long long m = static_cast<unsigned long long>(q) * q;
+             m <= tf_max; m += q) {
+            composite[static_cast<std::size_t>(m)] = true;
+        }
+        if (rem % q != 0) continue;
+        unsigned long t = 0;
+        do {
+            rem /= q;
+            ++t;
+        } while (rem % q == 0);
+        small_factors.push_back(std::make_pair(q, t));
+        g = g == 0 ? cpp_int(t) : detail::gcd_int(g, cpp_int(t));
+        if (g == 1) return false;
+        if (rem == 1) break;
+    }
+
+    auto rebuild_base = [&](const cpp_int& root_rem, const cpp_int& e,
+                            cpp_int& out_base) {
+        cpp_int b = root_rem;
+        for (std::size_t i = 0; i < small_factors.size(); ++i) {
+            const cpp_int t = small_factors[i].second;
+            if (t % e != 0) return false;
+            b *= detail::pow_int(cpp_int(small_factors[i].first), t / e);
+        }
+        out_base = b;
+        return true;
+    };
+
+    if (rem == 1) {
+        // n has only small prime factors; the exponent is their gcd.
+        if (g <= 1) return false;
+        cpp_int b;
+        if (!rebuild_base(cpp_int(1), g, b)) return false;
+        base = b;
+        exp = g;
+        return true;
+    }
+
+    cpp_int total = 1;
+    if (g > 1) {
+        // An exponent > 1 must divide g, so only its prime divisors matter.
+        std::vector<unsigned long> primes;
+        cpp_int tmp = g;
+        for (unsigned long p = 2; cpp_int(p) * p <= tmp; ++p) {
+            if (tmp % p != 0) continue;
+            primes.push_back(p);
+            while (tmp % p == 0) tmp /= p;
+        }
+        if (tmp > 1) primes.push_back(tmp.convert_to<unsigned long>());
+        for (std::size_t i = 0; i < primes.size(); ++i) {
+            const unsigned long p = primes[i];
+            while (g % p == 0) {
+                cpp_int r;
+                if (!detail::exact_nth_root(rem, p, r) || r < 2) break;
+                rem = r;
+                g /= p;
+                total *= p;
+            }
+        }
+    } else {
+        // g == 0: no prime factor below tf_max.  Every prime factor of a
+        // candidate base is >= tf_max, bounding the exponent from above.
+        const double log2_tf = std::log2(static_cast<double>(tf_max));
+        double log2n = log2_cpp_int(rem, msb(rem));
+        const unsigned long max_exp =
+            static_cast<unsigned long>(log2n / log2_tf) + 1;
+        if (max_exp >= 2) {
+            std::vector<bool> comp(static_cast<std::size_t>(max_exp) + 1,
+                                   false);
+            for (unsigned long p = 2; p <= max_exp; ++p) {
+                if (comp[static_cast<std::size_t>(p)]) continue;
+                for (unsigned long long m =
+                         static_cast<unsigned long long>(p) * p;
+                     m <= max_exp; m += p) {
+                    comp[static_cast<std::size_t>(m)] = true;
+                }
+                if (p * 40 <= bitlen) {
+                    for (;;) {
+                        cpp_int r;
+                        if (!detail::exact_nth_root(rem, p, r) || r < 2) {
+                            break;
+                        }
+                        rem = r;
+                        total *= p;
+                    }
+                } else {
+                    // p > bitlen/40 leaves a base < 2^40: estimate it in
+                    // double and verify exactly before extracting.
+                    for (;;) {
+                        log2n = log2_cpp_int(rem, msb(rem));
+                        const double bd = std::exp2(log2n /
+                                                    static_cast<double>(p));
+                        const long long rb = std::llround(bd);
+                        if (rb < 2) break;
+                        if (std::fabs(bd - static_cast<double>(rb)) >= 0.05) {
+                            break;
+                        }
+                        const cpp_int cand = rb;
+                        const unsigned long long est_bits =
+                            static_cast<unsigned long long>(msb(cand) + 1) * p;
+                        if (est_bits > 20000000ULL) break;  // pow_int budget
+                        if (detail::pow_int(cand, cpp_int(p)) != rem) break;
+                        rem = cand;
+                        total *= p;
+                    }
+                }
+                // Same early exit as upstream: once the remaining value is
+                // below tf_max^(p+2), no larger prime exponent can fit (the
+                // next prime after p >= 3 is at least p+2).
+                if (p >= 3 && static_cast<double>(msb(rem) + 1) <
+                                  static_cast<double>(p + 2) * log2_tf) {
+                    break;
+                }
+            }
         }
     }
-    return false;
+    if (total == 1) return false;
+    cpp_int b;
+    if (!rebuild_base(rem, total, b)) return false;
+    base = b;
+    exp = total;
+    return true;
 }
 
 bool factorint_to_cpp(const cpp_int& value, std::vector<

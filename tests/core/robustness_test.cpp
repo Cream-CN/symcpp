@@ -29,6 +29,8 @@
 #include "symcpp/printing/repr.hpp"
 #include "symcpp/printing/str.hpp"
 #include "symcpp/solvers/solvers.hpp"
+#include "symcpp/core/expand.hpp"
+#include "symcpp/simplify/powsimp.hpp"
 #include "symcpp/core/mul.hpp"
 #include "symcpp/matrices/exceptions.hpp"
 #include "symcpp/matrices/matrices.hpp"
@@ -747,6 +749,71 @@ void test_boolalg_and_cabi_root_cause_regressions() {
     }
 }
 
+// 6th batch: perfect-power detection on huge integer bases.
+void test_perfect_power_root_cause_regressions() {
+    // 1. powdenest: perfect_power_decomposition used to trial-divide n up to
+    //    sqrt(n), so a prime base near 2^63 (9223372036854775783) cost ~3e9
+    //    modulo steps (~28 s Debug) even though the result is unchanged.
+    //    Prime-exponent extraction with exact_nth_root returns at once.
+    check(printing::sstr(powdenest(parsing::parse_expr("9223372036854775783**x"))) ==
+              "9223372036854775783**x",
+          "powdenest near-2^63 prime base stays unchanged without trial division");
+    check(printing::sstr(powdenest(parsing::parse_expr("9223372036854775807**x"))) ==
+              "9223372036854775807**x",
+          "powdenest 2^63-1 base stays unchanged");
+    check(printing::sstr(powdenest(parsing::parse_expr("64**x"))) == "2**(6*x)",
+          "powdenest 64**x == 2**(6*x)");
+    check(printing::sstr(powdenest(parsing::parse_expr("36**x"))) == "6**(2*x)",
+          "powdenest 36**x == 6**(2*x)");
+    check(printing::sstr(powdenest(parsing::parse_expr("72**x"))) == "72**x",
+          "powdenest 72**x unchanged");
+    check(printing::sstr(powdenest(parsing::parse_expr("2**x*4**x"))) == "2**(3*x)",
+          "powdenest 2**x*4**x == 2**(3*x)");
+    check(printing::sstr(powdenest(parsing::parse_expr("64**(1/3)"))) == "4",
+          "powdenest 64**(1/3) == 4");
+
+    // 2. expand_log on integers above LLONG_MAX: perfect_power_integer used to
+    //    try exact_nth_root for every exponent 2..bitlen (composites included);
+    //    it now ports SymPy's _perfect_power (small-prime trial division to
+    //    bitlen/27 + 24, then Newton roots for p <= bitlen/40 and a rounded
+    //    double candidate for larger p), so log(2**2048+1) drops from 496 ms
+    //    to a few ms and 65536-bit inputs no longer take minutes.
+    ExprPtr n2048 = parsing::parse_expr("2**2048 + 1");
+    check(printing::sstr(expand_log(log::make(n2048))) ==
+              "log(" + printing::sstr(n2048) + ")",
+          "expand_log(log(2**2048+1)) stays unchanged");
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr("2**2048")))) ==
+              "2048*log(2)",
+          "expand_log(log(2**2048)) == 2048*log(2)");
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr("3**500")))) ==
+              "500*log(3)",
+          "expand_log(log(3**500)) == 500*log(3)");
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr("(2**100+1)**3")))) ==
+              "3*log(1267650600228229401496703205377)",
+          "expand_log(log((2**100+1)**3)) splits cube");
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr("(2**100+1)**12")))) ==
+              "12*log(1267650600228229401496703205377)",
+          "expand_log(log((2**100+1)**12)) extracts maximum exponent 12");
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr("(2**64+1)**6")))) ==
+              "6*log(18446744073709551617)",
+          "expand_log(log((2**64+1)**6)) == 6*log(2**64+1)");
+
+    // 3. exact_nth_root's initial guess used to be 2**(msb/n + 1), up to ~4x
+    //    the root; Newton then converged only linearly at rate (n-1)/n and
+    //    ran past the 200-iteration cap whenever n was in the hundreds, so an
+    //    exact power like (2**65+1)**997 (prime exponent, 64805-bit value)
+    //    was reported as a non-power after ~minutes of wasted pow_int calls.
+    //    The log2-based initial bound converges quadratically instead.
+    const char* kBig997 = "36893488147419103363**997";
+    check(printing::sstr(expand_log(log::make(parsing::parse_expr(kBig997)))) ==
+              "997*log(36893488147419103363)",
+          "expand_log(log(b**997)) with 65-bit prime base finds exponent 997");
+    check(printing::sstr(parsing::parse_expr(
+              "(36893488147419103363**997)**(1/997)")) ==
+              "36893488147419103363",
+          "rational power evaluation extracts exact 997th root of 65-bit base");
+}
+
 }  // namespace
 
 int main() {
@@ -761,6 +828,7 @@ int main() {
     test_exprtools_and_batch2_regressions();
     test_batch3_root_cause_regressions();
     test_boolalg_and_cabi_root_cause_regressions();
+    test_perfect_power_root_cause_regressions();
     if (failures != 0) {
         std::fprintf(stderr, "%d robustness checks failed\n", failures);
         return 1;

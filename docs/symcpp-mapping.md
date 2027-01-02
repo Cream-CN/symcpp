@@ -1412,7 +1412,7 @@
 - `capi_smoke`（输出 `capi smoke: ok`）与 `robustness`（输出 `robustness: ok`，
   内含敌意/边界根源回归断言集）为独立专项测试目标，通过但不在上述 `N/M` 求和内。
 
-## 深度加固与资源预算汇总（第 3–5 批根源修复）
+## 深度加固与资源预算汇总（第 3–6 批根源修复）
 
 本节汇总在边界攻击/敌意 fuzz 与通读源码过程中定位并根源修复的问题，以及为
 防止无 Swap 小内存机器出现 OOM-kill（SIGKILL 无法被 `try/catch` 捕获）和长任务
@@ -1430,6 +1430,14 @@
 | 布尔代数 `boolalg` 越界与移位 UB | `convert_to_vars_sop/pos/anf` 按位列表长度循环直接 `variables[n]`，上游 Python 此处抛 `IndexError` 而 C++ 越界读；实测 `SOPform({}, {0})`、`bool_minterm({1,0,1}, {x})` 等 4 入口在 Release 下 3 个 SIGSEGV、1 个野指针 SIGABRT。已根源修复为超 `variables.size()` 抛 `BaseCoreError("tuple index out of range")`；`check_pair`/`rem_redundancy` 补行宽相等判断；`ANFform` 与 `simplify_logic` 的 `1 << n` 移位在移位前判上限杜绝 `size_t` 移位 UB | 真值表/组合枚举 16 变量上限、显式位列表 `SOPform` 位宽 65,536、输入项列表 4,096、Quine-McCluskey 项数 16,384、支配矩阵 16M 格、`ANFform` 16 变量、`integer_to_term` `bits <= 1,000,000` |
 | 求和分组比较器 `Add::make` | 原用 `std::map<ExprPtr, NumVal, SortKeyLess>` 做同类项分组，`SortKeyLess` 走无缓存的 `default_sort_key` 全键比较：每次 map 查找/插入都重建 KeyInfo，内部还对 Add 调 `as_ordered_terms`（再建多个 `SortKeyLess` map 并排序）、对数字调 `number_str` 转十进制串；expand 构造千项 Add 时放大成千万次比较。上游 SymPy `Add.flatten` 只用哈希 dict 分组、最后按 `Basic.compare` 排序；C++ 的 `Basic::compare` 已是覆盖全部 35 个 `NodeKind` 的结构全序（无平局）。改为 `std::map<ExprPtr, NumVal, BasicCompareLess>` 分组后最终排序比较器不变，语义一致 | 敌意 `limit(e, x, 2)` 复现中 `sort_key_cmp` 调用 10,870,558 → 3,481 次；`simplify(sub)` 1029 → 298 ms，`limit` 2063 → 397 ms（Release），ASan+UBSan 实测 6.95 s（fuzz 驱动器 AST 模式 run alarm 相应上调至 15 s） |
 | 数论 `nextprime` 扫描预算 | 原 `nextprime(n, ith)` 对 `ith` 无上限，`ith=10^12` 会执行万亿次素性测试挂死（`ith <= 0` 与 64 位溢出原已拦截）；补 `ith` 扫描预算。另实测 `n < 2` 时 `ith=1..6` 矩阵与冻结 SymPy `[2,3,5,7,11,13]` 完全一致 | `nextprime` `1 <= ith <= 100,000`（`composite` 上限 5,000,000、`kSieveLimit = 20,000,000` 维持不变） |
+
+### 第 6 批：整数底完全幂检测的根因修复
+
+| 范围 | 根因与修复 | 验证与边界 |
+|---|---|---|
+| `powsimp` 完全幂分解 `perfect_power_decomposition`（`src/simplify/powsimp.cpp`） | 原用 `for (p = 2; p <= tmp/p; ++p)` 试除分解整数底的最大完全幂指数：对接近 \(2^{63}\) 的素数底（如 9223372036854775783）需约 \(3\times10^9\) 次取模，`powdenest(9223372036854775783**x)` 在 Debug 下耗 28.5 s 且结果不变（算法级 DoS 面）。改为遍历小素数指数表 `{2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61}`，对每个指数反复调用 `detail::exact_nth_root` 提取（`p > msb(n)` 提前终止），未提取到的剩余底保持原样 | 同一调用 28.5 s → 0.8 ms；与冻结 SymPy 对照 11 个定点 + 65 个随机完全幂（含 64**x → 2**(6*x)、36**x → 6**(2*x)、72**x 不变、2**x\*4**x → 2**(3*x)、64\*\*(1/3) → 4）65/65 一致；`tests/core/robustness_test.cpp` 第 6 批回归断言锁定 |
+| `expand` 大整数完全幂检测 `perfect_power_integer`（`src/core/expand.cpp`，`n > LLONG_MAX` 分支） | 原对 `e = bitlen-1 … 2` 的每个指数（合数也算）各做一次 `exact_nth_root` Newton 开方；先改为素数指数反复提取仍有每素数一次大整数牛顿的开销（65536 位耗 205 s）。最终移植冻结 SymPy `_perfect_power`：① 用筛出的小素数试除到 `tf_max = bitlen/27 + 24`，得到各素因子重数并取 `gcd`，`gcd == 1` 立即否定，`gcd > 1` 时只试 `g` 的素因子；② 无小因子（`g == 0`）时底数 \(\ge tf\_max\)，指数上界为 `bitlen / log2(tf_max)`；`p <= bitlen/40` 走 `exact_nth_root`，更大的 `p` 由 `2^(log2(n)/p)` 的 double 取整给出唯一候选底（容差 0.05，比上游 0.01 更宽，仅增加验证次数不会漏判）再做 `pow_int` 精确验证；含上游 `rem < tf_max^(p+2)` 提前退出 | `expand_log(log(2**b+1))` Debug：2048 位 2.3 ms、4096 位 11.1 ms、8192 位 60.3 ms、16384 位 327.5 ms、32768 位 1757 ms、65536 位 9.6 s（本轮起点为 496 ms / 597 ms / 4.1 s，65536 位原需数分钟；冻结 SymPy 同规模 1.7 / 2.5 / 8.7 / 58.7 / 218 / 1141 ms，差距来自 Debug 构建与 `cpp_int` 乘法常数）；40 例随机/完全幂 + 60 例对抗样例（小因子重数 gcd、大素数底、大素数指数 41/101/997、`b^64`、非完全幂边界、随机 512–2048 位）与冻结 SymPy 逐字符 100/100 一致 |
+| 精确开方 `exact_nth_root` 初值与收敛（`src/core/numbers.cpp`） | 原初值 `2**(msb(v)/n + 1)` 最多可达真根 ~4 倍；n 次根 Newton 步在远点以 `(n-1)/n` 线性收敛，需 \(\sim n\ln(x_0/r)\) 步，超过 200 步上限后返回 `false`（假阴性）且每次白算 200 次大整数 `pow_int`：实测 `(nextprime(2**65))**997`（64805 位底幂）被 `expand_log` 与有理幂求值漏判。改为用顶 64 位求 `log2(v)/n`，取 2^-28 相对余量构造严格上界初值，Newton 二次收敛（约 log2(bitlen) 步），去掉 `diff<2` 提前退出改为 `next >= x` 的整数不动点终止 | 该 997 次幂用例与冻结 SymPy 一致（`997*log(36893488147419103363)`），`**(1/997)` 精确求根得到 65 位素数底；全量 CTest 74/74 通过（本地 Windows Debug，9.97 s）；`tests/core/robustness_test.cpp` 第 6 批断言锁定 `powdenest`、`expand_log` 与有理幂求值三处 |
 
 ## 构建与测试
 

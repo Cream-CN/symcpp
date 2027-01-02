@@ -4,6 +4,8 @@
 #include <sstream>
 #include <functional>
 #include <cctype>
+#include <cmath>
+#include <cstdint>
 
 #include "symcpp/core/coreerrors.hpp"
 #include "symcpp/core/singleton.hpp"
@@ -108,19 +110,42 @@ bool exact_nth_root(const cpp_int& v, unsigned long n, cpp_int& root) {
         root = 1;
         return false;
     }
-    // Initial strict upper bound g0 = 2**(msb(v)/n + 1): (g0)**n > 2**msb(v) >= v?
-    // More strongly 2**(n*(msb(v)/n + 1)) > 2**msb(v) is only >= v's bit; since
-    // k = msb(v)/n + 1 > msb(v)/n, we have k*n > msb(v) hence g0**n >= 2**(msb+1) > v.
-    // Newton iteration from an upper bound decreases monotonically, and every
-    // intermediate x stays <= g0 so x**(n-1) has < bitlen(v) + n bits.
-    cpp_int x = cpp_int(1) << (top_bit / n + 1);
+    // Initial upper bound close to v**(1/n): log2(v) from the top 64 bits is
+    // scaled by 1/n and a 2^-28 relative slack absorbs the double rounding,
+    // keeping x above the true root so Newton decreases monotonically and
+    // quadratically (about log2(bitlen) iterations).
+    //
+    // The old coarse bound g0 = 2**(msb(v)/n + 1) could be up to ~4x the
+    // root, where Newton's step is ((n-1)*x + v/x**(n-1))/n and convergence
+    // is linear at rate (n-1)/n, needing ~n*ln(x0/root) iterations.  For
+    // n = 997 and a 65-bit base that exceeded the 200-iteration cap: exact
+    // roots such as (2**65+1)**997 were reported as non-powers, and every
+    // call wasted 200 big-integer exponentiations before giving up.
+    double l2;
+    if (top_bit < 64) {
+        l2 = std::log2(v.convert_to<double>());
+    } else {
+        const cpp_int hi = v >> (top_bit - 63);
+        l2 = std::log2(hi.convert_to<double>()) +
+             static_cast<double>(top_bit - 63);
+    }
+    const double r = l2 / static_cast<double>(n);
+    const double e = std::floor(r);
+    double m = std::exp2(r - e) * (1.0 + 3.7252902984619140625e-9);  // 2^-28
+    const unsigned long long mant =
+        static_cast<unsigned long long>(m * 4503599627370496.0);  // 2^52
+    cpp_int x;
+    if (e >= 52.0) {
+        x = cpp_int(mant + 1) << static_cast<unsigned>(e - 52.0);
+    } else {
+        x = cpp_int(mant >> static_cast<unsigned>(52.0 - e)) + 2;
+    }
     for (int iter = 0; iter < 200; ++iter) {
+        if (x <= 1) break;
         cpp_int t = pow_int(x, cpp_int(n - 1));
         cpp_int next = ((cpp_int(n) - 1) * x + v / t) / cpp_int(n);
-        cpp_int diff = next - x;
-        if (diff < 0) diff = -diff;
+        if (next >= x) break;
         x = next;
-        if (diff < 2) break;
     }
     // Compensate to floor(v**(1/n)), mirroring iroot's correction loops.
     cpp_int t = pow_int(x, cpp_int(n));

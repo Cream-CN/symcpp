@@ -155,41 +155,33 @@ int multiplicity_int_base(const ExprPtr& base, const ExprPtr& coeff) {
 // Integer-base denesting from _denest_pow:
 //   b.is_Integer, log(b) = c*log(base) => b**e -> base**(c*e).
 // For positive integers this is the maximal perfect-power decomposition.
+// The decomposition is found by repeatedly extracting exact roots of prime
+// order (detail::exact_nth_root, Newton iteration); a trial-division
+// factorization up to sqrt(value) is quadratic in the bit length and stalls
+// on large prime bases such as 9223372036854775783.
 bool perfect_power_decomposition(const cpp_int& value, cpp_int& root,
                                  cpp_int& power) {
     if (value <= 1) return false;
     const cpp_int limit = std::numeric_limits<long long>::max();
     if (value > limit) return false;
-    long long n = value.convert_to<long long>();
-    long long tmp = n;
-    std::vector<std::pair<long long, int> > factors;
-    for (long long p = 2; p <= tmp / p; ++p) {
-        if (tmp % p == 0) {
-            int cnt = 0;
-            while (tmp % p == 0) {
-                tmp /= p;
-                ++cnt;
-            }
-            factors.push_back(std::make_pair(p, cnt));
+    static const int kPrimeExponents[] = {2,  3,  5,  7,  11, 13, 17, 19, 23,
+                                          29, 31, 37, 41, 43, 47, 53, 59, 61};
+    cpp_int n = value;
+    cpp_int total = 1;
+    for (std::size_t i = 0;
+         i < sizeof(kPrimeExponents) / sizeof(kPrimeExponents[0]); ++i) {
+        const unsigned long p = static_cast<unsigned long>(kPrimeExponents[i]);
+        if (p > boost::multiprecision::msb(n)) break;
+        for (;;) {
+            cpp_int r;
+            if (!detail::exact_nth_root(n, p, r) || r < 2) break;
+            n = r;
+            total *= p;
         }
     }
-    if (tmp > 1) factors.push_back(std::make_pair(tmp, 1));
-    if (factors.size() < 1) return false;
-    int g = factors[0].second;
-    for (std::size_t i = 1; i < factors.size(); ++i) {
-        g = static_cast<int>(detail::gcd_int(cpp_int(g),
-                                             cpp_int(factors[i].second))
-                                 .convert_to<int>());
-    }
-    if (g < 2) return false;
-    cpp_int k = 1;
-    for (std::size_t i = 0; i < factors.size(); ++i) {
-        for (int j = 0; j < factors[i].second / g; ++j) {
-            k *= factors[i].first;
-        }
-    }
-    root = k;
-    power = cpp_int(g);
+    if (total == 1) return false;
+    root = n;
+    power = total;
     return true;
 }
 
