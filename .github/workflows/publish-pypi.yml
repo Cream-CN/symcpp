@@ -1,0 +1,131 @@
+# Publish the symcpp Python binding to PyPI via PyPI Trusted Publishing (OIDC).
+#
+# Security model (must stay in sync with docs/pypi-release.md):
+#   - No PyPI API token is stored in GitHub secrets or environment variables.
+#   - The publish job alone gets `id-token: write` and runs in the protected
+#     GitHub Environment `pypi`. That environment must have required reviewers
+#     set to the repository owner (Cream-CN) only, and deployment restricted to
+#     `v*` tags. Approving that deployment is the only way to mint the OIDC
+#     token that PyPI accepts for the Trusted Publisher configured on PyPI.
+#   - The workflow runs only for a non-prerelease GitHub Release created by
+#     Cream-CN, whose tag is `v<version>` matching
+#     bindings/python/pyproject.toml. The rolling `Build` pre-release created by
+#     symcpp-build.yml is a prerelease and is ignored. Requiring the release
+#     actor as well as the protected environment means a future maintainer with
+#     write access cannot even start a publish deployment without editing the
+#     workflow, and the environment approval still gates any edited workflow.
+#   - Maintainers with repository write access cannot edit Environment
+#     protection rules (that needs repository admin) and are not PyPI project
+#     collaborators; they cannot publish without approval by the sole reviewer.
+name: Publish PyPI
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pypi-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build sdist and wheel
+    if: >-
+      github.repository == 'Cream-CN/symcpp' &&
+      github.actor == 'Cream-CN' &&
+      github.event.release.prerelease == false &&
+      startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify release tag matches package version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+          import tomllib
+          with open("bindings/python/pyproject.toml", "rb") as fh:
+              version = tomllib.load(fh)["project"]["version"]
+          tag = os.environ["RELEASE_TAG"]
+          if tag != "v" + version:
+              sys.exit(f"release tag {tag!r} does not match bindings/python version {version!r} (expected 'v{version}')")
+          print(f"release tag {tag} matches symcpp {version}")
+          PY
+
+      - name: Install build tooling
+        run: python3 -m pip install --upgrade build twine
+
+      - name: Build distributions
+        working-directory: bindings/python
+        run: python3 -m build --outdir "$GITHUB_WORKSPACE/dist"
+
+      - name: Validate distributions
+        run: |
+          python3 -m twine check --strict dist/*
+          python3 - <<'PY'
+          import glob
+          import sys
+          import zipfile
+          wheels = glob.glob("dist/symcpp-*.whl")
+          if len(wheels) != 1:
+              sys.exit(f"expected exactly one wheel, got {wheels}")
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+          required = {"symcpp/__init__.py", "symcpp/_ffi.py", "symcpp/expr.py"}
+          missing = required - set(names)
+          if missing:
+              sys.exit(f"wheel is missing {sorted(missing)}")
+          print("wheel contents:", len(names), "files")
+          PY
+
+      - name: Upload distributions for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    name: Publish to PyPI (Trusted Publishing)
+    needs: [build]
+    if: >-
+      github.repository == 'Cream-CN/symcpp' &&
+      github.actor == 'Cream-CN' &&
+      github.event.release.prerelease == false &&
+      startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/symcpp
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

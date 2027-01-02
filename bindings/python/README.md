@@ -13,11 +13,27 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=OFF
 cmake --build build --target symcpp_c_shared
 ```
 
+## Install
+
+From PyPI (the wheel contains the pure-Python binding; the native shared
+library is still required at runtime and can be built from this repository or
+taken from a SymC++ release):
+
+```bash
+pip install symcpp
+```
+
+From a checkout:
+
+```bash
+pip install ./bindings/python
+```
+
 ## Use
 
 Point the loader at the shared library through `SYMCPP_LIBRARY` (exact file)
 or `SYMCPP_LIB_DIR` (directory), and add `bindings/python/src` to
-`PYTHONPATH` (or install the package with `pip install ./bindings/python`):
+`PYTHONPATH` (or use the installed package):
 
 ```bash
 SYMCPP_LIB_DIR=build PYTHONPATH=bindings/python/src python bindings/python/examples/basic.py
@@ -59,3 +75,10 @@ object is garbage-collected (or when its `__del__` runs). Errors are raised as
 ```bash
 SYMCPP_LIB_DIR=build PYTHONPATH=bindings/python/src python -m unittest discover -s bindings/python/tests -v
 ```
+
+## Release
+
+PyPI releases are published only by the repository owner through PyPI Trusted
+Publishing (no API tokens). See [`docs/pypi-release.md`](../../docs/pypi-release.md)
+for the one-time GitHub Environment and PyPI pending-publisher settings,
+permission model, and release steps.

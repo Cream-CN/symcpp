@@ -134,6 +134,8 @@ int main(void) {
 | `sympy/` | 当前同步基准的上游 SymPy 参考源码（用于生成与核对基准，随同步更新） |
 | `tools/` | 辅助生成脚本 |
 | `.github/workflows/symcpp-build.yml` | master PR 与 master push 构建、测试与 `Build` 预发布工作流 |
+| `.github/workflows/publish-pypi.yml` | PyPI Trusted Publishing 发布工作流（仅 `v*` 正式 Release；发布 job 受 `pypi` 环境保护，仅仓库所有者可审批） |
+| `docs/pypi-release.md` | PyPI 发布配置、权限模型与一次性 GitHub Environment / PyPI Trusted Publisher 设置说明 |
 
 ## 已知边界
 

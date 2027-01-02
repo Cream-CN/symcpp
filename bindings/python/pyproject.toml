@@ -1,13 +1,39 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "symcpp"
 version = "0.1.0"
-description = "Native Python bindings for the SymC++ symbolic computation library"
+description = "Native Python bindings for the SymC++ symbolic computation library (ctypes over the C ABI)"
+readme = "README.md"
 requires-python = ">=3.8"
-license = {text = "BSD-3-Clause"}
+license = "BSD-3-Clause"
+authors = [{ name = "SymC++ contributors" }]
+keywords = ["CAS", "symbolic mathematics", "SymPy", "C++", "ctypes"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.urls]
+Homepage = "https://github.com/Cream-CN/symcpp"
+Repository = "https://github.com/Cream-CN/symcpp"
+Issues = "https://github.com/Cream-CN/symcpp/issues"
+
+[tool.setuptools]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]

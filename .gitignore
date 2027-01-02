@@ -110,3 +110,9 @@ sympy-env/
 /bindings/vbnet/**/bin/
 /bindings/vbnet/**/obj/
 /bindings/swift/.build/
+
+# Python binding packaging artifacts
+/bindings/python/dist/
+/bindings/python/build/
+/bindings/python/*.egg-info/
+/bindings/python/src/*.egg-info/
