@@ -28,7 +28,7 @@ MinGW/MSYS2 生成 `build/libsymcpp_c.dll`（MSVC 为 `build/symcpp_c.dll`）。
 | F# | [`fsharp`](fsharp) | 顶层模块 `SymCpp`（小驼峰函数、`Expr`、记录 `Factor`/`CrtResult` 等），核心/解析/展开/假设/逻辑/数论；`net10.0;net472` 多目标（Windows） | `dotnet build bindings/fsharp/tests/Tests.fsproj -c Release && LD_LIBRARY_PATH="$PWD/build" dotnet bindings/fsharp/tests/bin/Release/net10.0/SymCppTests.dll` |
 | VB.NET | [`vbnet`](vbnet) | 命名空间 `SymCpp`（模块 `Sym`、`Expr`、`ExpandOptions` 等），核心/解析/展开/假设/逻辑/数论；`net10.0;net472` 多目标（Windows） | `dotnet build bindings/vbnet/tests/SymCppTests.vbproj -c Release && LD_LIBRARY_PATH="$PWD/build" dotnet bindings/vbnet/tests/bin/Release/net10.0/SymCppTests.dll` |
 | Java | [`java`](java) | JNI 绑定（包 `symcpp`：`Sym`、`Expr`、`ExpandOptions` 等），核心/解析/展开/假设/逻辑/数论；附 `Makefile` 与 jar，`--release 8` 字节码 | `JAVA_HOME=/path/to/jdk make -C bindings/java SYMCPP_LIB_DIR="$PWD/build" test example` |
-| Swift | [`swift`](swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + `SymCpp` Swift 库），`Expr`/`Sym`/`ExpandOptions`/`ParseFlags`/`Factor`/`CrtResult`/`TriState`/`SymError`，核心/解析/展开/假设/逻辑/数论完整 C ABI 切片；附 `Makefile` 与示例 | `make -C bindings/swift SYMCPP_LIB_DIR="$PWD/build" test example` |
+| Swift | [`swift`](swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + `SymCpp` Swift 库），`Expr`/`Sym`/`ExpandOptions`/`ParseFlags`/`Factor`/`CrtResult`/`TriState`/`SymError`，核心/解析/展开/假设/逻辑/数论完整 C ABI 切片；附 `Makefile` 与示例；仓库根 `Package.swift` 提供远程 SwiftPM 入口（tag `v0.1.0`） | `make -C bindings/swift SYMCPP_LIB_DIR="$PWD/build" test example`；根 manifest：`swift build --package-path . -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build"` |
 
 Rust、Go、Fortran、Haskell、D、Java、Swift 编译器与工具链只需在运行对应绑定时安装；
 C#/F#/VB.NET 需要 .NET SDK（构建 `net472` 另需 Windows 的 .NET Framework 参考程序集）；

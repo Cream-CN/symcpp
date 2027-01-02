@@ -107,7 +107,7 @@ int main(void) {
 | F# | [`bindings/fsharp`](bindings/fsharp) | 顶层模块 `SymCpp` 函数式封装，`net10.0;net472` 多目标 |
 | VB.NET | [`bindings/vbnet`](bindings/vbnet) | 命名空间 `SymCpp`（模块 `Sym` + `Expr`），`net10.0;net472` 多目标 |
 | Java | [`bindings/java`](bindings/java) | JNI 绑定（包 `symcpp`，`Sym` + `Expr`），支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与 jar |
-| Swift | [`bindings/swift`](bindings/swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + Swift 封装），`Expr`/`Sym`，支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与示例 |
+| Swift | [`bindings/swift`](bindings/swift) | SwiftPM 包 `SymCpp`（`CSymCpp` C 模块 + Swift 封装），`Expr`/`Sym`，支持构造/算术/解析/展开/假设/逻辑/数论，附 `Makefile` 与示例；仓库根 `Package.swift` 支持远程 SwiftPM 依赖（tag `v0.1.0`） |
 
 十一种绑定均已具备编译/测试记录（Python 30 项、Rust 6 项、Go 6 项、Haskell 全部断言、D 全部断言；C# 112 项、F# 105 项、VB.NET 113 项；Java 120 项；Swift 272 项；Fortran 已在 Windows PC 使用 Intel `ifx` 2026.1.1 重新编译并通过 CTest 1/1 与示例，`ifort` 不保证可以使用）。其中 C#/F#/VB.NET 本轮在 Linux `.NET SDK 10.0.405` `net10.0` 上通过，本轮同时在 Windows PC（.NET SDK 11.0.101、.NET 10 运行时与 .NET Framework 4.7.2 参考程序集）上通过 `net10.0` 与 `net472` 各 112/105/113 项检查；Java 在 Linux 云主机使用 OpenJDK 17（`--release 8`）构建并通过测试；Swift 在 Linux 云主机使用官方 Swift 6.0.3（Ubuntu 22.04）构建并通过 272 项检查、ASan/LeakSanitizer 与示例；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
 

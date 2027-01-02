@@ -48,6 +48,7 @@ jobs:
           cp -R include/symcpp "$STAGE/include/"
           cp build/libsymcpp.a build/libsymcpp_c.a build/libsymcpp_c.so "$STAGE/lib/"
           cp -R bindings "$STAGE/bindings"
+          cp Package.swift LICENSE "$STAGE/"
           cp docs/symcpp-mapping.md "$STAGE/"
           tar -czf "dist/symcpp-${VERSION}-linux-x86_64.tar.gz" "$STAGE"
           rm -rf "$STAGE"
@@ -182,9 +183,34 @@ jobs:
           dotnet build bindings/vbnet/examples/Basic.vbproj -c Release --nologo
           dotnet bindings/vbnet/examples/bin/Release/net10.0/Basic.dll
 
+  swift-package:
+    name: SwiftPM Package (macOS)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native build dependencies
+        run: brew install boost ninja
+
+      - name: Build native shared library
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=OFF -DSYMCPP_BUILD_SHARED=ON
+          cmake --build build --target symcpp_c_shared -j"$(sysctl -n hw.ncpu)"
+
+      - name: Validate root Package.swift and run Swift tests
+        run: |
+          swift --version
+          swift package --package-path . dump-package >/dev/null
+          swift build --package-path . -c release \
+            -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build"
+          swift run --package-path . -c release \
+            -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build" SymCppTests
+          swift run --package-path . -c release \
+            -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build" Basic
+
   prerelease:
     name: Pre-Release (tag Build)
-    needs: [test, bindings]
+    needs: [test, bindings, swift-package]
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:

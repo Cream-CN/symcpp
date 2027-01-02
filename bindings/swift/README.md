@@ -35,6 +35,69 @@ swift build --package-path bindings/swift -c release \
   -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build"
 ```
 
+## 作为 SwiftPM 依赖使用（仓库根 `Package.swift`）
+
+SwiftPM 远程依赖只读取仓库根目录的 `Package.swift`，因此当前仓库根目录也维护了
+一份把 target 路径指向 `bindings/swift/...` 的 manifest；`bindings/swift/Package.swift`
+继续用于本地嵌套构建。两者 target/product 列表保持一致，CI 在 macOS 上验证根 manifest。
+
+使用者添加依赖：
+
+```swift
+// Package.swift
+dependencies: [
+    .package(url: "https://github.com/Cream-CN/symcpp.git", from: "0.1.0"),
+],
+targets: [
+    .target(
+        name: "YourApp",
+        dependencies: [
+            .product(name: "SymCpp", package: "symcpp"),
+        ]
+    ),
+]
+```
+
+包版本使用**仓库根 tag**（SemVer），例如 `v0.1.0`；不是 `bindings/swift/v0.1.0`。
+Go 的 `bindings/go/v0.1.0` 与现有的 `Build` tag 不是 SwiftPM 识别的版本 tag。
+
+使用者仍需自行提供原生库 `libsymcpp_c`（或平台对应的共享库），`Package.swift`
+不会编译 C++ 库。命令行构建时传入链接路径与 rpath：
+
+```bash
+swift build \
+  -Xlinker -L/path/to/symcpp/build \
+  -Xlinker -rpath -Xlinker /path/to/symcpp/build
+```
+
+Linux 运行时如未使用 rpath，可设置 `LD_LIBRARY_PATH=/path/to/symcpp/build`；
+macOS 可设置 `DYLD_LIBRARY_PATH` 或依赖 rpath。Xcode 中设置
+`LIBRARY_SEARCH_PATHS`、`OTHER_LDFLAGS`（如需要 `-lsymcpp_c`）与
+`LD_RUNPATH_SEARCH_PATHS` / `DYLD_LIBRARY_PATH`，或改用静态库 `libsymcpp_c.a`。
+
+发布版本（在仓库所有者配置好 `v*` tag 保护后）：
+
+```bash
+git tag -a v0.1.0 -m "SymCpp Swift package v0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+根仓库 URL 随后可直接被 SwiftPM 解析，也可以提交到 Swift Package Index：
+`https://swiftpackageindex.com/add-a-package`。仓库的 tag 保护规则应限制只有所有者
+可以创建 `v*` tag，避免有写权限的维护者绕过所有权发布 Swift 源包版本。
+
+根 manifest 的本地验证：
+
+```bash
+swift package --package-path . dump-package >/dev/null
+swift build --package-path . -c release \
+  -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build"
+swift run --package-path . -c release \
+  -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build" SymCppTests
+swift run --package-path . -c release \
+  -Xlinker -L"$PWD/build" -Xlinker -rpath -Xlinker "$PWD/build" Basic
+```
+
 ## 使用示例
 
 ```swift
