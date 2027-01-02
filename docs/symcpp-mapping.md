@@ -1496,18 +1496,21 @@
 
 ## 语言绑定
 
-`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供六种语言接口，均不要求调用方嵌入 Python 解释器：
+`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供九种语言接口，均不要求调用方嵌入 Python 解释器：
 
-| 语言 | 目录 | C ABI 覆盖概要 | Linux 验证结果 |
+| 语言 | 目录 | C ABI 覆盖概要 | 验证结果 |
 |---|---|---|---|
-| Python | `bindings/python` | 核心 `Expr`（运算符/解析/打印/求值/展开/假设）、`logic` 全套、`ntheory` 全套、`polys`（`Poly` ZZ/QQ） | `unittest` 20/20 通过 |
-| Rust | `bindings/rust` | RAII `Expr`、核心算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | `cargo test` 5/5 通过 |
-| Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | `go test` 4/4 通过 |
-| Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | `ctest` 1/1 通过 |
-| Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | GHC 直接编译并运行全部断言通过 |
-| D | `bindings/d` | 模块 `symcpp`（底层 `symcpp.cabi`）：安全 `Expr` 类（析构 + `close()`）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | LDC 1.28.0 编译并运行全部断言通过（`symcpp D binding tests passed`） |
+| Python | `bindings/python` | 核心 `Expr`（运算符/解析/打印/求值/展开/假设）、`logic` 全套、`ntheory` 全套、`polys`（`Poly` ZZ/QQ） | Linux：`unittest` 20/20 通过 |
+| Rust | `bindings/rust` | RAII `Expr`、核心算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`cargo test` 5/5 通过 |
+| Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：`go test` 4/4 通过 |
+| Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | Linux：`ctest` 1/1 通过 |
+| Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：GHC 直接编译并运行全部断言通过 |
+| D | `bindings/d` | 模块 `symcpp`（底层 `symcpp.cabi`）：安全 `Expr` 类（析构 + `close()`）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | Linux：LDC 1.28.0 编译并运行全部断言通过（`symcpp D binding tests passed`） |
+| C# | `bindings/csharp` | 命名空间 `SymCpp`：静态类 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 74 项检查；示例在两个目标上运行成功 |
+| F# | `bindings/fsharp` | 顶层模块 `SymCpp`：小驼峰函数 + `Expr`（`IDisposable` + 终结器）、记录 `Factor`/`CrtResult`、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 68 项检查；示例在两个目标上运行成功 |
+| VB.NET | `bindings/vbnet` | 命名空间 `SymCpp`：模块 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 75 项检查；示例在两个目标上运行成功 |
 
-共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种绑定均已在云主机 Linux Release 构建上实际编译并通过测试；SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁。
+共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种早期绑定（Python/Rust/Go/Fortran/Haskell/D）已在云主机 Linux Release 构建上实际编译并通过测试；C#/F#/VB.NET 三种 .NET 绑定在 Windows PC 上使用 .NET SDK 11.0.101（.NET 10 运行时）与 .NET Framework 参考程序集，同时验证了 `net10.0` 与 `net472` 两个目标，示例均运行成功。SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁；.NET 终结器可能在线程池/GC 线程运行，长期运行程序建议显式 `Close()`/`Dispose()`/`use`。
 
 ## 构建与测试
 

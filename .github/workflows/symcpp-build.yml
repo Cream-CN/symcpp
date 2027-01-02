@@ -122,6 +122,38 @@ jobs:
             bindings/d/examples/basic.d -L-Lbuild -L-lsymcpp_c
           LD_LIBRARY_PATH="$PWD/build" ./bindings/d/build/basic
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: C# binding tests
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+        run: |
+          dotnet --version
+          dotnet build bindings/csharp/tests/SymCppTests.csproj -c Release --nologo
+          dotnet bindings/csharp/tests/bin/Release/net10.0/SymCppTests.dll
+          dotnet build bindings/csharp/examples/Basic.csproj -c Release --nologo
+          dotnet bindings/csharp/examples/bin/Release/net10.0/Basic.dll
+
+      - name: F# binding tests
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+        run: |
+          dotnet build bindings/fsharp/tests/Tests.fsproj -c Release --nologo
+          dotnet bindings/fsharp/tests/bin/Release/net10.0/SymCppTests.dll
+          dotnet build bindings/fsharp/examples/Basic.fsproj -c Release --nologo
+          dotnet bindings/fsharp/examples/bin/Release/net10.0/Basic.dll
+
+      - name: VB.NET binding tests
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+        run: |
+          dotnet build bindings/vbnet/tests/SymCppTests.vbproj -c Release --nologo
+          dotnet bindings/vbnet/tests/bin/Release/net10.0/SymCppTests.dll
+          dotnet build bindings/vbnet/examples/Basic.vbproj -c Release --nologo
+          dotnet bindings/vbnet/examples/bin/Release/net10.0/Basic.dll
+
   prerelease:
     name: Pre-Release (tag Build)
     needs: [test, bindings]

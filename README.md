@@ -96,8 +96,11 @@ int main(void) {
 | Fortran | [`bindings/fortran`](bindings/fortran) | Fortran 2008 `iso_c_binding` 模块 |
 | Haskell | [`bindings/haskell`](bindings/haskell) | FFI 模块 `SymCpp`（附 `symcpp.cabal`），安全 `Expr` 封装 |
 | D | [`bindings/d`](bindings/d) | 模块 `symcpp`（附底层 `symcpp.cabi`），安全 `Expr` 类、解析/展开/逻辑/数论接口 |
+| C# | [`bindings/csharp`](bindings/csharp) | 命名空间 `SymCpp`（静态类 `Sym` + `Expr`），`net10.0;net472` 多目标 |
+| F# | [`bindings/fsharp`](bindings/fsharp) | 顶层模块 `SymCpp` 函数式封装，`net10.0;net472` 多目标 |
+| VB.NET | [`bindings/vbnet`](bindings/vbnet) | 命名空间 `SymCpp`（模块 `Sym` + `Expr`），`net10.0;net472` 多目标 |
 
-六种绑定均已在 Linux 云主机上编译并通过各自测试（Python 20 项、Rust 5 项、Go 4 项、Fortran 1 项、Haskell 全部断言、D 全部断言）；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
+九种绑定均已在各自目标平台编译并通过测试（Python 20 项、Rust 5 项、Go 4 项、Fortran 1 项、Haskell 全部断言、D 全部断言；C# 74 项、F# 68 项、VB.NET 75 项）。其中 C#/F#/VB.NET 在 Windows PC 上基于 .NET 10 与 .NET Framework 4.7.2 参考程序集同时验证了 `net10.0` 与 `net472`；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
 
 绑定统一使用 C ABI 的表达式与多项式语义：语言侧对象拥有对应句柄并负责释放，错误经各语言异常或错误返回传递。
 
@@ -117,7 +120,7 @@ int main(void) {
 | `include/symcpp/` | 公共 C++ 与 C ABI 头文件 |
 | `src/` | C++ 实现与 `src/capi/symcpp_c.cpp` |
 | `tests/` | 黄金用例、API 测试、边界与 C ABI 冒烟测试 |
-| `bindings/` | Python、Rust、Go、Fortran、Haskell、D 语言绑定 |
+| `bindings/` | Python、Rust、Go、Fortran、Haskell、D、C#、F#、VB.NET 语言绑定 |
 | `docs/symcpp-mapping.md` | SymPy → C++ 模块对应表、边界说明与基准数据 |
 | `sympy/` | 冻结上游 SymPy 参考源码（用于生成与核对基准） |
 | `tools/` | 辅助生成脚本 |

@@ -24,9 +24,14 @@ MinGW/MSYS2 生成 `build/libsymcpp_c.dll`（MSVC 为 `build/symcpp_c.dll`）。
 | Fortran | [`fortran`](fortran) | Fortran 2008 模块 `symcpp`，核心构造/算术/打印/求值/展开/假设 | `cmake -S bindings/fortran -B bindings/fortran/build -G Ninja -DSYMCPP_LIB_DIR="$PWD/build" && cmake --build bindings/fortran/build && ctest --test-dir bindings/fortran/build --output-on-failure` |
 | Haskell | [`haskell`](haskell) | `SymCpp` 模块，安全 `Expr`、核心/解析/展开/逻辑/数论子集；附 `symcpp.cabal` | 见 [`haskell/README.md`](haskell/README.md) 的 GHC 命令 |
 | D | [`d`](d) | 模块 `symcpp`，安全 `Expr` 类（析构/`close`）、核心/解析/展开/假设、`logic`、`ntheory` 常用集合；附原始 `symcpp.cabi` | 见 [`d/README.md`](d/README.md) 的 LDC 命令 |
+| C# | [`csharp`](csharp) | 命名空间 `SymCpp`（静态类 `Sym`、`Expr`、`ExpandOptions` 等），核心/解析/展开/假设/逻辑/数论；`net10.0;net472` 多目标（Windows） | `dotnet build bindings/csharp/tests/SymCppTests.csproj -c Release && LD_LIBRARY_PATH="$PWD/build" dotnet bindings/csharp/tests/bin/Release/net10.0/SymCppTests.dll` |
+| F# | [`fsharp`](fsharp) | 顶层模块 `SymCpp`（小驼峰函数、`Expr`、记录 `Factor`/`CrtResult` 等），核心/解析/展开/假设/逻辑/数论；`net10.0;net472` 多目标（Windows） | `dotnet build bindings/fsharp/tests/Tests.fsproj -c Release && LD_LIBRARY_PATH="$PWD/build" dotnet bindings/fsharp/tests/bin/Release/net10.0/SymCppTests.dll` |
+| VB.NET | [`vbnet`](vbnet) | 命名空间 `SymCpp`（模块 `Sym`、`Expr`、`ExpandOptions` 等），核心/解析/展开/假设/逻辑/数论；`net10.0;net472` 多目标（Windows） | `dotnet build bindings/vbnet/tests/SymCppTests.vbproj -c Release && LD_LIBRARY_PATH="$PWD/build" dotnet bindings/vbnet/tests/bin/Release/net10.0/SymCppTests.dll` |
 
-Rust、Go、Fortran、Haskell、D 编译器与工具链只需在运行对应绑定时安装；C++ 主库
-本身仍然只依赖 C++14 编译器、CMake 与 Boost 头文件。
+Rust、Go、Fortran、Haskell、D 编译器与工具链只需在运行对应绑定时安装；C#/F#/VB.NET
+需要 .NET SDK（构建 `net472` 另需 Windows 的 .NET Framework 参考程序集）；C++ 主库
+本身仍然只依赖 C++14 编译器、CMake 与 Boost 头文件。三个 .NET 绑定项目在
+Windows 上以 `net10.0;net472` 为目标，在非 Windows 平台自动仅构建 `net10.0`。
 
 ## 在 VM（Linux）上的验证结果
 
@@ -69,14 +74,46 @@ Rust、Go、Fortran、Haskell、D 编译器与工具链只需在运行对应绑�
     偏移 64；测试覆盖核心构造/算术/打印/解析/展开（含模数选项）/假设/逻辑/数论、
     异常路径、`crt` 无解与长度不匹配、关闭表达式再次使用及重复 `close()`。
 
+## 在 Windows PC 上的 .NET 验证结果
+
+以下均在 Windows PC 上使用已有工具链实际执行并通过（未安装新工具链；原生库由
+已有 MSYS2 UCRT64 g++ 16.2.0 编译为 `build\windows\symcpp_c.dll`）：
+
+- 环境：.NET SDK `11.0.101`，运行时包含 `Microsoft.NETCore.App 10.0.14/10.0.15/10.0.16`
+  与 `11.0.1`；F# 编译器与 VB.NET 编译器随 SDK 提供；.NET Framework 参考程序集
+  `v4.7.2` 至 `v4.8.1` 存在（`Framework64\v4.0.30319` 下亦有 `csc.exe` / `vbc.exe`）。
+- C#：`bindings/csharp/tests` 在 `net10.0` 与 `net472` 上均通过，输出
+  `symcpp C# binding tests passed (74 checks)`；`examples/Basic.csproj` 在两个目标上
+  均编译并运行成功，输出 `(x + 1)**2`、`x**2 + 2*x + 1`、`x^{2} + 2 x + 1`、
+  `pi = 3.1415926535897932385`。
+- F#：`bindings/fsharp/tests` 在 `net10.0` 与 `net472` 上均通过，输出
+  `symcpp F# binding tests passed (68 checks)`；`examples/Basic.fsproj` 在两个目标上
+  均编译并运行成功，输出与 C# 示例一致。
+  - 修复了 F# `extern` 多参数声明按元组函数编译导致的调用错误（统一改为
+    `Native.foo(a, b)` 形式，并把 `naryRaw` 的委托参数改为元组形式）；
+  - 修复了模块级 `str null` 未先校验表达式导致 `NullReferenceException` 的问题，
+    改为先通过 `handle` 包装后抛 `SymError`；同时用 `new Expr(...)` 消除 FS0760 警告。
+- VB.NET：`bindings/vbnet/tests` 在 `net10.0` 与 `net472` 上均通过，输出
+  `symcpp VB.NET binding tests passed (75 checks)`；`examples/Basic.vbproj` 在两个目标上
+  均编译并运行成功，输出与 C# 示例一致。
+  - 修复了 `Nary` 参数名 `call` 与 VB 关键字冲突（改为 `invoke`）；`ParamArray`、枚举
+    `Or` 组合、`CType` 转换、`ByRef` 输出参数与 `StructureToPtr` 均在两个目标上验证。
+- 三个绑定均使用 `Expr` 的 `Close()`/`Dispose()` 显式释放与终结器兜底；测试覆盖
+  重复释放、释放后使用抛 `SymError`、空表达式/`Nothing`/`null`、模数展开选项
+  （验证 `sym_expand_options_t` 15 个 `int` 字段与偏移 64 的 `long long modulus`
+  布局）以及 `crt` 无解与长度不一致等边界。
+
 ## 统一错误与线程约定
 
 - 每个绑定的调用在 C ABI 返回 `NULL`/`-1`/`0` 且 `sym_last_status() != SYM_OK`
   时转换为对应语言的错误对象（Python `SymCppError`、Rust `SymError`、Go `*Error`、
-  Fortran `sym_status()`/`sym_error_message()`、Haskell `SymError`、D `SymError`）。
+  Fortran `sym_status()`/`sym_error_message()`、Haskell `SymError`、D `SymError`、
+  C#/F#/VB.NET `SymError`）。
 - SymC++ 内部缓存与表达式单例不保证线程安全；所有绑定默认要求调用方单线程，
-  或在外部加锁。Go 的 cgo 调用、Haskell 的 `foreign import` 和 D 的 `extern(C)`
-  调用不会自动加锁。
-- 各绑定当前覆盖的接口范围见各子目录 README；核心表达式接口六种语言一致，
-  Python 绑定额外完整覆盖多项式 `Poly` 与逻辑真值表，Haskell/Go/Rust/D 覆盖
-  核心 + 解析 + 展开 + 逻辑 + 数论常用子集，Fortran 覆盖核心与假设。
+  或在外部加锁。Go 的 cgo 调用、Haskell 的 `foreign import`、D 的 `extern(C)`
+  调用以及 C#/F#/VB.NET 的 P/Invoke 不会自动加锁。.NET 终结器可能在线程池/GC
+  线程运行，长期运行或多线程程序应显式 `Close()`/`Dispose()`/`use`。
+- 各绑定当前覆盖的接口范围见各子目录 README；核心表达式接口九种语言一致，
+  Python 绑定额外完整覆盖多项式 `Poly` 与逻辑真值表，Haskell/Go/Rust/D 以及
+  C#/F#/VB.NET 覆盖核心 + 解析 + 展开 + 假设 + 逻辑 + 数论常用子集，Fortran 覆盖
+  核心与假设。

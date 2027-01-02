@@ -102,3 +102,9 @@ sympy-env/
 /bindings/fortran/build/
 /bindings/haskell/build/
 /bindings/d/build/
+/bindings/csharp/**/bin/
+/bindings/csharp/**/obj/
+/bindings/fsharp/**/bin/
+/bindings/fsharp/**/obj/
+/bindings/vbnet/**/bin/
+/bindings/vbnet/**/obj/
