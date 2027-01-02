@@ -180,8 +180,9 @@ class Poly:
         return Poly._adopt(getattr(get_lib(), name)(self._h(), other._h()))
 
     def _ground(self, name: str, ground: ExprLike) -> "Poly":
+        g = _coerce(ground)
         return Poly._adopt(
-            getattr(get_lib(), name)(self._h(), _ptr(_coerce(ground)))
+            getattr(get_lib(), name)(self._h(), _ptr(g))
         )
 
     def __add__(self, other):
@@ -279,10 +280,11 @@ class Poly:
 
     def eval(self, gen: str, value: ExprLike, auto: bool = True) -> Union["Poly", Expr]:
         lib = get_lib()
+        v = _coerce(value)
         out_poly = ctypes.c_void_p()
         out_expr = ctypes.c_void_p()
         status = int(lib.sym_poly_eval(
-            self._h(), encode(gen), _ptr(_coerce(value)), int(auto),
+            self._h(), encode(gen), _ptr(v), int(auto),
             ctypes.byref(out_poly), ctypes.byref(out_expr),
         ))
         if status != 1 or lib.sym_last_status() != 0:

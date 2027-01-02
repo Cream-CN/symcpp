@@ -1,4 +1,5 @@
 program basic
+  use, intrinsic :: iso_c_binding
   use symcpp
   implicit none
 

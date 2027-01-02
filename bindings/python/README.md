@@ -1,7 +1,8 @@
 # SymC++ Python binding
 
 Pure `ctypes` binding to the SymC++ shared C ABI (`libsymcpp_c.so` /
-`libsymcpp_c.dylib` / `symcpp_c.dll`), with no third-party runtime dependency.
+`libsymcpp_c.dylib` / `libsymcpp_c.dll` on MinGW or `symcpp_c.dll` on MSVC),
+with no third-party runtime dependency.
 
 ## Build the native library
 

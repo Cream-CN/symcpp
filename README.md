@@ -41,7 +41,7 @@ ctest --test-dir build --output-on-failure
 |---|---|---|
 | `symcpp` | `libsymcpp.a` | C++14 静态库，公共头在 `include/symcpp/` |
 | `symcpp_c` | `libsymcpp_c.a` | 静态 C ABI 库 |
-| `symcpp_c_shared` | `libsymcpp_c.so` / `symcpp_c.dll` | 共享 C ABI 库，供各语言绑定加载 |
+| `symcpp_c_shared` | `libsymcpp_c.so` / `libsymcpp_c.dll`（MinGW；MSVC 为 `symcpp_c.dll`） | 共享 C ABI 库，供各语言绑定加载 |
 
 设置 `-DSYMCPP_BUILD_SHARED=OFF` 可以关闭共享库构建。
 
@@ -94,7 +94,9 @@ int main(void) {
 | Rust | [`bindings/rust`](bindings/rust) | RAII 安全封装，运算符与解析/打印/求值/展开/逻辑接口 |
 | Go | [`bindings/go`](bindings/go) | cgo 封装，`Expr` 句柄自动释放 |
 | Fortran | [`bindings/fortran`](bindings/fortran) | Fortran 2008 `iso_c_binding` 模块 |
-| Haskell | [`bindings/haskell`](bindings/haskell) | Cabal 包，安全 `Expr` 封装 |
+| Haskell | [`bindings/haskell`](bindings/haskell) | FFI 模块 `SymCpp`（附 `symcpp.cabal`），安全 `Expr` 封装 |
+
+五种绑定均已在 Linux 云主机上编译并通过各自测试（Python 20 项、Rust 5 项、Go 4 项、Fortran 1 项、Haskell 全部断言）；统一构建、测试命令与覆盖范围见 [`bindings/README.md`](bindings/README.md)。
 
 绑定统一使用 C ABI 的表达式与多项式语义：语言侧对象拥有对应句柄并负责释放，错误经各语言异常或错误返回传递。
 

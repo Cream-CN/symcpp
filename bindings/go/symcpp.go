@@ -421,7 +421,7 @@ func (e *Expr) ExpandWithOptions(o ExpandOptions) (*Expr, error) {
 	raw.log = boolInt(o.Log)
 	raw.multinomial = boolInt(o.Multinomial)
 	raw.basic = boolInt(o.Basic)
-	raw.func = boolInt(o.Func)
+	raw._func = boolInt(o.Func)
 	raw.force = boolInt(o.Force)
 	raw.factor = boolInt(o.Factor)
 	raw.exact = boolInt(o.Exact)

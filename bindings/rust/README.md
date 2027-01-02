@@ -25,6 +25,8 @@ cargo test --manifest-path bindings/rust/Cargo.toml
 `SYMCPP_LIBRARY` can instead point directly at the shared library file.
 `build.rs` links dynamically against `symcpp_c` and searches the directory
 given by either variable (falling back to `../../build` relative to the crate).
+On Linux run tests with `LD_LIBRARY_PATH="$PWD/build"` so the loader can find
+`libsymcpp_c.so`; on Windows add `build` to `PATH`.
 
 ## API
 

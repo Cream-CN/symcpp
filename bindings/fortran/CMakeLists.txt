@@ -21,6 +21,12 @@ set_target_properties(symcpp_fortran_test PROPERTIES
   BUILD_RPATH "${SYMCPP_LIB_DIR}"
   INSTALL_RPATH "${SYMCPP_LIB_DIR}")
 
+add_executable(symcpp_fortran_example examples/basic.f90)
+target_link_libraries(symcpp_fortran_example PRIVATE symcpp_fortran "${SYMCPP_C_LIBRARY}")
+set_target_properties(symcpp_fortran_example PROPERTIES
+  BUILD_RPATH "${SYMCPP_LIB_DIR}"
+  INSTALL_RPATH "${SYMCPP_LIB_DIR}")
+
 enable_testing()
 add_test(NAME fortran_basic COMMAND symcpp_fortran_test)
 if(WIN32)

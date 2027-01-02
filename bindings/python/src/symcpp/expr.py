@@ -66,7 +66,8 @@ class Expr:
         return _from_ptr(getattr(get_lib(), name)(_ptr(self)))
 
     def _binary_call(self, name: str, other: ExprLike) -> "Expr":
-        return _from_ptr(getattr(get_lib(), name)(_ptr(self), _ptr(_coerce(other))))
+        right = _coerce(other)
+        return _from_ptr(getattr(get_lib(), name)(_ptr(self), _ptr(right)))
 
     def __add__(self, other):
         return Add(self, _coerce(other))
@@ -180,7 +181,8 @@ def zoo() -> Expr:
 
 def _unary(name: str):
     def call(arg: ExprLike) -> Expr:
-        return _from_ptr(getattr(get_lib(), name)(_ptr(_coerce(arg))))
+        value = _coerce(arg)
+        return _from_ptr(getattr(get_lib(), name)(_ptr(value)))
 
     call.__name__ = name.replace("sym_", "")
     return call
@@ -188,8 +190,10 @@ def _unary(name: str):
 
 def _binary(name: str):
     def call(a: ExprLike, b: ExprLike) -> Expr:
+        left = _coerce(a)
+        right = _coerce(b)
         return _from_ptr(
-            getattr(get_lib(), name)(_ptr(_coerce(a)), _ptr(_coerce(b)))
+            getattr(get_lib(), name)(_ptr(left), _ptr(right))
         )
 
     call.__name__ = name.replace("sym_", "")
@@ -281,32 +285,38 @@ def expand(expr: ExprLike, **options) -> Expr:
 
 
 def expand_mul(expr: ExprLike, deep: bool = True) -> Expr:
-    return _from_ptr(get_lib().sym_expand_mul(_ptr(_coerce(expr)), int(deep)))
+    e = _coerce(expr)
+    return _from_ptr(get_lib().sym_expand_mul(_ptr(e), int(deep)))
 
 
 def expand_multinomial(expr: ExprLike, deep: bool = True) -> Expr:
-    return _from_ptr(get_lib().sym_expand_multinomial(_ptr(_coerce(expr)), int(deep)))
+    e = _coerce(expr)
+    return _from_ptr(get_lib().sym_expand_multinomial(_ptr(e), int(deep)))
 
 
 def expand_log(expr: ExprLike, deep: bool = True, force: bool = False,
                factor: bool = False) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
-        get_lib().sym_expand_log(_ptr(_coerce(expr)), int(deep), int(force), int(factor))
+        get_lib().sym_expand_log(_ptr(e), int(deep), int(force), int(factor))
     )
 
 
 def expand_power_base(expr: ExprLike, deep: bool = True, force: bool = False) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
-        get_lib().sym_expand_power_base(_ptr(_coerce(expr)), int(deep), int(force))
+        get_lib().sym_expand_power_base(_ptr(e), int(deep), int(force))
     )
 
 
 def expand_power_exp(expr: ExprLike, deep: bool = True) -> Expr:
-    return _from_ptr(get_lib().sym_expand_power_exp(_ptr(_coerce(expr)), int(deep)))
+    e = _coerce(expr)
+    return _from_ptr(get_lib().sym_expand_power_exp(_ptr(e), int(deep)))
 
 
 def expand_func(expr: ExprLike, deep: bool = True) -> Expr:
-    return _from_ptr(get_lib().sym_expand_func(_ptr(_coerce(expr)), int(deep)))
+    e = _coerce(expr)
+    return _from_ptr(get_lib().sym_expand_func(_ptr(e), int(deep)))
 
 
 Symbol = symbol

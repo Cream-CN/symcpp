@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libboost-dev ninja-build
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=ON -DSYMCPP_BUILD_SHARED=ON
 
       - name: Build
         run: cmake --build build -j"$(nproc)"
@@ -43,7 +43,8 @@ jobs:
           rm -rf dist "$STAGE"
           mkdir -p dist "$STAGE/include" "$STAGE/lib"
           cp -R include/symcpp "$STAGE/include/"
-          cp build/libsymcpp.a build/libsymcpp_c.a "$STAGE/lib/"
+          cp build/libsymcpp.a build/libsymcpp_c.a build/libsymcpp_c.so "$STAGE/lib/"
+          cp -R bindings "$STAGE/bindings"
           cp docs/symcpp-mapping.md "$STAGE/"
           tar -czf "dist/symcpp-${VERSION}-linux-x86_64.tar.gz" "$STAGE"
           rm -rf "$STAGE"
@@ -55,9 +56,65 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  bindings:
+    name: Bindings (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install C/Fortran/Haskell dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libboost-dev ninja-build gfortran libgmp-dev
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.14.1'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Configure and build shared library
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_BUILD_TESTS=OFF -DSYMCPP_BUILD_SHARED=ON
+          cmake --build build --target symcpp_c_shared -j"$(nproc)"
+
+      - name: Python binding tests
+        run: |
+          SYMCPP_LIBRARY="$PWD/build/libsymcpp_c.so" PYTHONPATH="$PWD/bindings/python/src" \
+            python3 -m unittest discover -s bindings/python/tests -v
+
+      - name: Go binding tests
+        run: |
+          cd bindings/go
+          CGO_ENABLED=1 LD_LIBRARY_PATH="$PWD/../../build" go test -v ./...
+
+      - name: Rust binding tests
+        env:
+          SYMCPP_LIB_DIR: ${{ github.workspace }}/build
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build
+        run: cargo test --manifest-path bindings/rust/Cargo.toml
+
+      - name: Fortran binding tests
+        run: |
+          cmake -S bindings/fortran -B bindings/fortran/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYMCPP_LIB_DIR="$PWD/build"
+          cmake --build bindings/fortran/build
+          ctest --test-dir bindings/fortran/build --output-on-failure
+
+      - name: Haskell binding tests
+        run: |
+          mkdir -p bindings/haskell/build
+          ghc -O1 -Wall -ibindings/haskell/src -outputdir bindings/haskell/build \
+            bindings/haskell/tests/Main.hs -L"$PWD/build" -lsymcpp_c \
+            -o bindings/haskell/build/symcpp-test
+          LD_LIBRARY_PATH="$PWD/build" ./bindings/haskell/build/symcpp-test
+
   prerelease:
     name: Pre-Release (tag Build)
-    needs: test
+    needs: [test, bindings]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:

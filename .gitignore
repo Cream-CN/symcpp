@@ -95,3 +95,9 @@ sympy-env/
 
 # SymC++ local artifacts
 /sympy/_version.py
+
+# Language binding build artifacts
+/bindings/rust/target/
+/bindings/rust/Cargo.lock
+/bindings/fortran/build/
+/bindings/haskell/build/

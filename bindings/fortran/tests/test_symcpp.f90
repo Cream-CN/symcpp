@@ -17,9 +17,9 @@ program test_symcpp
   s = sym_str(expr)
   call check_string("expr", s, "(x + 1)**2")
   s = sym_srepr(expr)
-  call check_string("srepr", s, "Add(Integer(1), Symbol('x'))**Integer(2)")
+  call check_string("srepr", s, "Pow(Add(Integer(1), Symbol('x')), Integer(2))")
   s = sym_latex(expr)
-  call check_string("latex", s, "\\left(x + 1\\right)^{2}")
+  call check_string("latex", s, '\left(x + 1\right)^{2}')
 
   expanded = sym_expand(expr)
   call check_ok("expand")
@@ -32,7 +32,7 @@ program test_symcpp
   s = sym_str(ev)
   call check_string("evalf pi", s, "3.14159265358979")
 
-  parsed = sym_parse_expr_ex("2x^2", sym_parse_implicit)
+  parsed = sym_parse_expr_ex("2x^2", ior(sym_parse_implicit, sym_parse_convert_xor))
   call check_ok("parse_expr_ex")
   s = sym_str(parsed)
   call check_string("parsed", s, "2*x**2")

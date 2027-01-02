@@ -149,10 +149,7 @@ def _configure(lib):
         "sym_binomial",
         "sym_pow",
         "sym_implies",
-        "sym_ite_x",
     ):
-        if name == "sym_ite_x":
-            continue
         proto(name, v, [v, v])
     proto("sym_ite", v, [v, v, v])
     for name in ("sym_add", "sym_mul", "sym_and", "sym_or", "sym_xor", "sym_nand",

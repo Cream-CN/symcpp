@@ -7,8 +7,11 @@
 
 use std::ffi::{CStr, CString};
 use std::fmt;
-use std::os::raw::{c_char, c_int, c_longlong, c_size_t, c_uint};
+use std::os::raw::{c_char, c_int, c_longlong, c_uint};
 use std::ptr;
+
+#[allow(non_camel_case_types)]
+type c_size_t = usize;
 
 use std::fmt::Write as _;
 
@@ -194,7 +197,7 @@ impl fmt::Display for SymError {
 
 impl std::error::Error for SymError {}
 
-fn status_message(status: c_int) -> String {
+fn status_message_raw(status: c_int) -> String {
     unsafe {
         let raw = sym_status_message(status);
         if raw.is_null() {
@@ -207,7 +210,7 @@ fn status_message(status: c_int) -> String {
 
 fn last_error() -> SymError {
     let status = unsafe { sym_last_status() };
-    SymError::new(status, status_message(status))
+    SymError::new(status, status_message_raw(status))
 }
 
 fn invalid_argument(detail: &str) -> SymError {
@@ -830,7 +833,7 @@ pub mod ntheory {
 
 /// Return the C ABI status message for a status code.
 pub fn status_message(status: i32) -> String {
-    status_message(status as c_int)
+    status_message_raw(status as c_int)
 }
 
 #[allow(dead_code)]

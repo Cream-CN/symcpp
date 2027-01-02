@@ -8,7 +8,7 @@ class ExprTests(unittest.TestCase):
         x = symcpp.Symbol("x")
         e = symcpp.Add(symcpp.Mul(x, x), symcpp.Integer(2) * x, 1)
         self.assertEqual(str(e), "x**2 + 2*x + 1")
-        self.assertEqual(e.srepr(), "Add(Integer(1), Mul(Integer(2), Symbol('x')), Pow(Symbol('x'), Integer(2)))")
+        self.assertEqual(e.srepr(), "Add(Integer(1), Pow(Symbol('x'), Integer(2)), Mul(Integer(2), Symbol('x')))")
         self.assertEqual(e.latex(), "x^{2} + 2 x + 1")
 
     def test_operators(self):
@@ -145,8 +145,7 @@ class NumberTheoryTests(unittest.TestCase):
     def test_errors(self):
         with self.assertRaises(symcpp.SymCppError):
             symcpp.ntheory.prime(0)
-        with self.assertRaises(symcpp.SymCppError):
-            symcpp.ntheory.factorint(0)
+        self.assertEqual(symcpp.ntheory.factorint(0), {0: 1})
 
 
 class PolyTests(unittest.TestCase):

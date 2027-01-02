@@ -7,7 +7,7 @@ fn construction_printing_and_arithmetic() {
     let expr = x.add(&one).unwrap().pow(&Expr::integer(2).unwrap()).unwrap();
     assert_eq!(expr.to_str().unwrap(), "(x + 1)**2");
     assert_eq!(expr.srepr().unwrap(), "Pow(Add(Integer(1), Symbol('x')), Integer(2))");
-    assert_eq!(expr.latex().unwrap(), r"(x + 1)^{2}");
+    assert_eq!(expr.latex().unwrap(), r"\left(x + 1\right)^{2}");
     let expanded = expr.expand().unwrap();
     assert_eq!(expanded.to_str().unwrap(), "x**2 + 2*x + 1");
     let half = Expr::rational(1, 2).unwrap();
@@ -60,6 +60,7 @@ fn logic_wrappers() {
     let x = Expr::symbol("x").unwrap();
     let y = Expr::symbol("y").unwrap();
     let not_x = logic::not(&x).unwrap();
+    let not_y = logic::not(&y).unwrap();
     assert_eq!(not_x.to_str().unwrap(), "~x");
     let imp = logic::implies(&x, &y).unwrap();
     assert_eq!(logic::to_cnf(&imp, false, false).unwrap().to_str().unwrap(), "y | ~x");
@@ -70,7 +71,7 @@ fn logic_wrappers() {
         logic::simplify_logic(
             &logic::and(&[
                 &logic::or(&[&x, &y]).unwrap(),
-                &logic::or(&[&x, &not_x]).unwrap()
+                &logic::or(&[&x, &not_y]).unwrap()
             ])
             .unwrap(),
             None,

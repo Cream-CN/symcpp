@@ -13,8 +13,8 @@ module symcpp
   public :: sym_rising_factorial, sym_falling_factorial, sym_binomial
   public :: sym_add, sym_mul, sym_pow, sym_div, sym_neg
   public :: sym_sympify, sym_parse_expr, sym_parse_expr_ex
-  public :: sym_evalf, sym_expand, sym_expand_mul, sym_expand_power_exp
-  public :: sym_expand_func, sym_assumption, sym_free
+  public :: sym_evalf, sym_expand, sym_expand_with_options, sym_expand_mul
+  public :: sym_expand_power_exp, sym_expand_func, sym_assumption, sym_free
   public :: sym_str, sym_srepr, sym_latex
   public :: sym_unknown, sym_false, sym_true
   public :: sym_parse_implicit, sym_parse_convert_xor, sym_parse_rational
@@ -57,7 +57,7 @@ module symcpp
   end type sym_expand_options_t
 
   integer(c_int), save :: g_status = 0_c_int
-  character(len=:), allocatable, save :: g_message = ""
+  character(len=1024), save :: g_message = ""
 
   interface
     function c_strlen(s) bind(C, name="strlen") result(n)
@@ -206,9 +206,9 @@ module symcpp
     end function sym_c_parse_expr
 
     function sym_c_parse_expr_ex(text, flags) bind(C, name="sym_parse_expr_ex") result(p)
-      import :: c_ptr, c_char, c_uint
+      import :: c_ptr, c_char, c_int
       character(kind=c_char), dimension(*), intent(in) :: text
-      integer(c_uint), value :: flags
+      integer(c_int), value :: flags
       type(c_ptr) :: p
     end function sym_c_parse_expr_ex
 
@@ -335,7 +335,7 @@ contains
 
   function sym_error_message() result(message)
     character(len=:), allocatable :: message
-    message = g_message
+    message = trim(g_message)
   end function sym_error_message
 
   logical function sym_is_valid(e) result(ok)
@@ -506,9 +506,7 @@ contains
     character(len=*), intent(in) :: text
     integer(c_int), intent(in) :: flags
     type(sym_expr_t) :: e
-    integer(c_uint) :: f
-    f = int(flags, c_uint)
-    e = finish_expr(sym_c_parse_expr_ex(trim(text) // c_null_char, f))
+    e = finish_expr(sym_c_parse_expr_ex(trim(text) // c_null_char, flags))
   end function sym_parse_expr_ex
 
   function sym_evalf(x, n) result(e)

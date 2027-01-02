@@ -1494,6 +1494,20 @@
 | 简化/根式接口空指针加固（`src/simplify/simplify.cpp`、`src/simplify/powsimp.cpp`、`src/simplify/radsimp.cpp`、`src/integrals/integrals.cpp`） | 原 `ExprPtr` 空句柄直接解引用：经 `fork` 崩溃探针确认 `simplify`、`logcombine`、`inversecombine`、`signsimp`、`powsimp`、`powdenest`、`radsimp`、`clear_coefficients`、`fraction`、`numer`、`denom`、`collect_sqrt`、`collect_sqrt_unevaluated`、`split_surds`、`rad_rationalize`、`collect*`/`rcollect*` 系列及 `integrate_rational` 共 18 类入口在空输入下 SIGSEGV。修复：所有入口最先做空值检查，按既有异常契约抛 `BaseCoreError`（简化/根式）或 `IntegralError`（有理积分）；`collect`/`rcollect`/`collect_dict`/`collect_const` 同时拒绝空符号指针及向量中的空元素。`gcd_terms`/`factor_terms` 保持既有空值透传返回 null，`count_ops(null)` 返回 0 | `cache_boundary_test` 覆盖 40 余条空输入断言（含异常类型、消息路径、空符号向量、`clear_coefficients(expr, null)`、`integrate_definite` 端点为空等），并验证失败调用不写入缓存、`Rational(1,0)` 与 `exp(null)` 构造失败不污染统计 |
 | 缓存框架边界测试（`tests/core/cache_boundary_test.cpp`，CMake 新增 5 个变体） | 新增 `cache_boundary`（默认 1000）、`cache_boundary_size_one`（容量 1）、`cache_boundary_unbounded`（`None` 无界）、`cache_boundary_env_case`（`YES`/`+2` 大小写与前导加号解析）、`cache_boundary_bad_negative`（`-1` 必须非零退出）。覆盖：映射表在缓存懒注册前可用；局部缓存注销；有界/无界 LRU 插入、淘汰、更新刷新 recency 与 `cache_clear` 计数；异常不缓存且失败尝试按 `lru_cache` 语义计 miss；指针身份键边界（`clear_cache` 后同名重建 Symbol 产生新键）；以及所有可选参数键隔离（`expand` 17 组合、`powsimp` 12、`simplify` 16、`factor_terms` 16、`gcd_terms` 8、`evalf` 16，另有 `powdenest`/`radsimp`/`series`/`limit`/`integrate_definite` 变体） | 全量 CTest **86/86** 通过（原 81 项 + 5 个边界变体）；边界测试在容量 1/2 时同时校验 LRU 淘汰不越界、窗口内重复调用命中，在默认/无界容量时逐项断言每个选项组合占用独立缓存键且逆序回放结果一致；`SYMCPP_CACHE_SIZE=-1` 按非法配置拒绝 |
 
+## 语言绑定
+
+`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供五种语言接口，均不要求调用方嵌入 Python 解释器：
+
+| 语言 | 目录 | C ABI 覆盖概要 | Linux 验证结果 |
+|---|---|---|---|
+| Python | `bindings/python` | 核心 `Expr`（运算符/解析/打印/求值/展开/假设）、`logic` 全套、`ntheory` 全套、`polys`（`Poly` ZZ/QQ） | `unittest` 20/20 通过 |
+| Rust | `bindings/rust` | RAII `Expr`、核心算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | `cargo test` 5/5 通过 |
+| Go | `bindings/go` | cgo `Expr`（finalizer + `Close`）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | `go test` 4/4 通过 |
+| Fortran | `bindings/fortran` | Fortran 2008 `iso_c_binding` 模块 `symcpp`：核心构造/算术/打印/求值/展开/假设、`sym_expand_options_t` | `ctest` 1/1 通过 |
+| Haskell | `bindings/haskell` | `SymCpp` 模块 + `symcpp.cabal`：安全 `Expr`（`ForeignPtr` finalizer）、核心/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合 | GHC 直接编译并运行全部断言通过 |
+
+共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。五种绑定均已在云主机 Linux Release 构建上实际编译并通过测试；SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁。
+
 ## 构建与测试
 
 ```sh

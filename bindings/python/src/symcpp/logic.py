@@ -22,12 +22,15 @@ def _nary(name: str, args: Iterable[ExprLike]) -> Expr:
 
 
 def _unary(name: str, arg: ExprLike) -> Expr:
-    return _from_ptr(getattr(get_lib(), name)(_ptr(_coerce(arg))))
+    value = _coerce(arg)
+    return _from_ptr(getattr(get_lib(), name)(_ptr(value)))
 
 
 def _binary(name: str, a: ExprLike, b: ExprLike) -> Expr:
+    left = _coerce(a)
+    right = _coerce(b)
     return _from_ptr(
-        getattr(get_lib(), name)(_ptr(_coerce(a)), _ptr(_coerce(b)))
+        getattr(get_lib(), name)(_ptr(left), _ptr(right))
     )
 
 
@@ -84,18 +87,18 @@ def Equivalent(*args: ExprLike) -> Expr:
 
 
 def ITE(condition: ExprLike, true_branch: ExprLike, false_branch: ExprLike) -> Expr:
+    cond = _coerce(condition)
+    yes = _coerce(true_branch)
+    no = _coerce(false_branch)
     return _from_ptr(
-        get_lib().sym_ite(
-            _ptr(_coerce(condition)),
-            _ptr(_coerce(true_branch)),
-            _ptr(_coerce(false_branch)),
-        )
+        get_lib().sym_ite(_ptr(cond), _ptr(yes), _ptr(no))
     )
 
 
 def _pred(name: str, expr: ExprLike, *extra) -> bool:
     lib = get_lib()
-    result = int(getattr(lib, name)(_ptr(_coerce(expr)), *extra))
+    value = _coerce(expr)
+    result = int(getattr(lib, name)(_ptr(value), *extra))
     if result == -1 or lib.sym_last_status() != 0:
         _ffi.raise_last_error()
     return bool(result)
@@ -122,42 +125,48 @@ def is_anf(expr: ExprLike) -> bool:
 
 
 def to_nnf(expr: ExprLike, simplify: bool = True, form: Optional[str] = None) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
         get_lib().sym_to_nnf(
-            _ptr(_coerce(expr)), int(simplify), encode(form) if form else None
+            _ptr(e), int(simplify), encode(form) if form else None
         )
     )
 
 
 def to_cnf(expr: ExprLike, simplify: bool = False, force: bool = False) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
-        get_lib().sym_to_cnf(_ptr(_coerce(expr)), int(simplify), int(force))
+        get_lib().sym_to_cnf(_ptr(e), int(simplify), int(force))
     )
 
 
 def to_dnf(expr: ExprLike, simplify: bool = False, force: bool = False) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
-        get_lib().sym_to_dnf(_ptr(_coerce(expr)), int(simplify), int(force))
+        get_lib().sym_to_dnf(_ptr(e), int(simplify), int(force))
     )
 
 
 def to_anf(expr: ExprLike, deep: bool = False) -> Expr:
-    return _from_ptr(get_lib().sym_to_anf(_ptr(_coerce(expr)), int(deep)))
+    e = _coerce(expr)
+    return _from_ptr(get_lib().sym_to_anf(_ptr(e), int(deep)))
 
 
 def eliminate_implications(expr: ExprLike, form: Optional[str] = None) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
         get_lib().sym_eliminate_implications(
-            _ptr(_coerce(expr)), encode(form) if form else None
+            _ptr(e), encode(form) if form else None
         )
     )
 
 
 def simplify_logic(expr: ExprLike, form: Optional[str] = None, deep: bool = True,
                    force: bool = False) -> Expr:
+    e = _coerce(expr)
     return _from_ptr(
         get_lib().sym_simplify_logic(
-            _ptr(_coerce(expr)),
+            _ptr(e),
             encode(form) if form else None,
             int(deep),
             int(force),
@@ -168,8 +177,9 @@ def simplify_logic(expr: ExprLike, form: Optional[str] = None, deep: bool = True
 
 def _flatten_vector(name: str, expr: ExprLike) -> List[Expr]:
     lib = get_lib()
+    e = _coerce(expr)
     count = ctypes.c_size_t(0)
-    ptr = getattr(lib, name)(_ptr(_coerce(expr)), ctypes.byref(count))
+    ptr = getattr(lib, name)(_ptr(e), ctypes.byref(count))
     if not ptr:
         if lib.sym_last_status() != 0:
             _ffi.raise_last_error()
@@ -194,7 +204,8 @@ def disjuncts(expr: ExprLike) -> List[Expr]:
 
 def gateinputcount(expr: ExprLike) -> int:
     lib = get_lib()
-    result = int(lib.sym_gateinputcount(_ptr(_coerce(expr))))
+    e = _coerce(expr)
+    result = int(lib.sym_gateinputcount(_ptr(e)))
     if result < 0 or lib.sym_last_status() != 0:
         _ffi.raise_last_error()
     return result
@@ -223,11 +234,12 @@ def integer_to_term(value: int, bits: int) -> List[int]:
 def truth_table(expr: ExprLike, variables: Iterable[ExprLike] = (),
                 with_inputs: bool = True) -> List[Tuple[Optional[Tuple[int, ...]], bool]]:
     lib = get_lib()
+    e = _coerce(expr)
     vals = [_coerce(v) for v in variables]
     handles = [_ptr(v) for v in vals]
     nrows = ctypes.c_size_t(0)
     rows = lib.sym_truth_table(
-        _ptr(_coerce(expr)), expr_array(handles), len(handles), int(with_inputs),
+        _ptr(e), expr_array(handles), len(handles), int(with_inputs),
         ctypes.byref(nrows),
     )
     if not rows:
