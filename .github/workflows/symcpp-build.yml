@@ -122,6 +122,15 @@ jobs:
             bindings/d/examples/basic.d -L-Lbuild -L-lsymcpp_c
           LD_LIBRARY_PATH="$PWD/build" ./bindings/d/build/basic
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Java binding tests
+        run: |
+          make -C bindings/java JAVA_HOME="$JAVA_HOME" SYMCPP_LIB_DIR="$PWD/build" test example
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'

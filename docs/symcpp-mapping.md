@@ -1496,7 +1496,7 @@
 
 ## 语言绑定
 
-`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供九种语言接口，均不要求调用方嵌入 Python 解释器：
+`bindings/` 通过 `symcpp_c_shared` 共享库复用同一套 C ABI（`include/symcpp/symcpp.h`），当前提供十种语言接口，均不要求调用方嵌入 Python 解释器：
 
 | 语言 | 目录 | C ABI 覆盖概要 | 验证结果 |
 |---|---|---|---|
@@ -1509,8 +1509,9 @@
 | C# | `bindings/csharp` | 命名空间 `SymCpp`：静态类 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 74 项检查；示例在两个目标上运行成功 |
 | F# | `bindings/fsharp` | 顶层模块 `SymCpp`：小驼峰函数 + `Expr`（`IDisposable` + 终结器）、记录 `Factor`/`CrtResult`、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 68 项检查；示例在两个目标上运行成功 |
 | VB.NET | `bindings/vbnet` | 命名空间 `SymCpp`：模块 `Sym` + `Expr`（`IDisposable` + 终结器、运算符）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等 | Windows：`net10.0` 与 `net472` 均通过 75 项检查；示例在两个目标上运行成功 |
+| Java | `bindings/java` | JNI 绑定（包 `symcpp`）：静态类 `Sym` + `Expr`（`AutoCloseable` + 终结器）、核心构造/算术/解析/打印/求值/展开/假设、`logic`、`ntheory` 常用集合；`ExpandOptions`/`ParseFlags` 等；附 `Makefile` 与 jar | Linux：OpenJDK 17（`--release 8`）构建，95 项检查通过；系统 OpenJDK 11 运行时亦验证通过 |
 
-共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种早期绑定（Python/Rust/Go/Fortran/Haskell/D）已在云主机 Linux Release 构建上实际编译并通过测试；C#/F#/VB.NET 三种 .NET 绑定在 Windows PC 上使用 .NET SDK 11.0.101（.NET 10 运行时）与 .NET Framework 参考程序集，同时验证了 `net10.0` 与 `net472` 两个目标，示例均运行成功。SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁；.NET 终结器可能在线程池/GC 线程运行，长期运行程序建议显式 `Close()`/`Dispose()`/`use`。
+共享库目标为 `symcpp_c_shared`（`SYMCPP_BUILD_SHARED` 默认 ON）：Linux 产物 `build/libsymcpp_c.so`，Windows MinGW 产物 `build/libsymcpp_c.dll`（MSVC 为 `symcpp_c.dll`）。统一构建、各语言测试命令与修复记录见 `bindings/README.md`。六种早期绑定（Python/Rust/Go/Fortran/Haskell/D）已在云主机 Linux Release 构建上实际编译并通过测试；C#/F#/VB.NET 三种 .NET 绑定在 Windows PC 上使用 .NET SDK 11.0.101（.NET 10 运行时）与 .NET Framework 参考程序集，同时验证了 `net10.0` 与 `net472` 两个目标，示例均运行成功；Java 绑定在 Linux 云主机上使用 Temurin JDK 17.0.13（`--release 8` 字节码）构建 JNI 库与类并通过 95 项测试和示例，另用系统 OpenJDK 11.0.33 运行时验证通过。SymC++ 自身仍不保证线程安全，绑定约定调用方单线程或自行加锁；.NET 与 Java 终结器可能在线程池/GC 线程运行，长期运行程序建议显式 `Close()`/`Dispose()`/`use` 或 `close()`。
 
 ## 构建与测试
 
