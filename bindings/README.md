@@ -20,7 +20,7 @@ MinGW/MSYS2 生成 `build/libsymcpp_c.dll`（MSVC 为 `build/symcpp_c.dll`）。
 |---|---|---|---|
 | Python | [`python`](python) | `Expr`/运算符、解析/打印/求值/展开/假设、`logic`、`ntheory`、`polys`（含 `Poly` ZZ/QQ） | `SYMCPP_LIBRARY="$PWD/build/libsymcpp_c.so" PYTHONPATH="$PWD/bindings/python/src" python3 -m unittest discover -s bindings/python/tests -v` |
 | Rust | [`rust`](rust) | RAII `Expr`、算术/解析/打印/求值/展开/逻辑/数论子集 | `SYMCPP_LIB_DIR="$PWD/build" LD_LIBRARY_PATH="$PWD/build" cargo test --manifest-path bindings/rust/Cargo.toml` |
-| Go | [`go`](go) | cgo `Expr`、核心算术/解析/展开/假设/逻辑/数论子集 | `cd bindings/go && CGO_ENABLED=1 LD_LIBRARY_PATH="$PWD/../../build" go test -v ./...` |
+| Go | [`go`](go) | cgo `Expr`、核心算术/解析/展开/假设/逻辑/数论子集 | `cd bindings/go && CGO_ENABLED=1 CGO_LDFLAGS="-L$PWD/../../build" LD_LIBRARY_PATH="$PWD/../../build" go test -v ./...` |
 | Fortran | [`fortran`](fortran) | Fortran 2008 模块 `symcpp`，核心构造/算术/打印/求值/展开/假设 | `cmake -S bindings/fortran -B bindings/fortran/build -G Ninja -DSYMCPP_LIB_DIR="$PWD/build" && cmake --build bindings/fortran/build && ctest --test-dir bindings/fortran/build --output-on-failure` |
 | Haskell | [`haskell`](haskell) | `SymCpp` 模块，安全 `Expr`、核心/解析/展开/逻辑/数论子集；附 `symcpp.cabal` | 见 [`haskell/README.md`](haskell/README.md) 的 GHC 命令 |
 | D | [`d`](d) | 模块 `symcpp`，安全 `Expr` 类（析构/`close`）、核心/解析/展开/假设、`logic`、`ntheory` 常用集合；附原始 `symcpp.cabi` | 见 [`d/README.md`](d/README.md) 的 LDC 命令 |

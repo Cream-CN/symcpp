@@ -94,10 +94,18 @@ jobs:
           SYMCPP_LIBRARY="$PWD/build/libsymcpp_c.so" PYTHONPATH="$PWD/bindings/python/src" \
             python3 -m unittest discover -s bindings/python/tests -v
 
+      - name: Verify vendored Go module files
+        run: |
+          cmp include/symcpp/symcpp.h bindings/go/include/symcpp/symcpp.h
+          cmp LICENSE bindings/go/LICENSE
+
       - name: Go binding tests
         run: |
           cd bindings/go
-          CGO_ENABLED=1 LD_LIBRARY_PATH="$PWD/../../build" go test -v ./...
+          CGO_ENABLED=1 CGO_LDFLAGS="-L$GITHUB_WORKSPACE/build" \
+            LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build" go test -v ./...
+          CGO_ENABLED=1 CGO_LDFLAGS="-L$GITHUB_WORKSPACE/build" \
+            LD_LIBRARY_PATH="$GITHUB_WORKSPACE/build" go vet ./...
 
       - name: Rust binding tests
         env:

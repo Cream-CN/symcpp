@@ -2,8 +2,8 @@
 package symcpp
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../include
-#cgo LDFLAGS: -L${SRCDIR}/../../build -Wl,-rpath,${SRCDIR}/../../build -lsymcpp_c
+#cgo CFLAGS: -I${SRCDIR}/include
+#cgo LDFLAGS: -lsymcpp_c
 #include <stdlib.h>
 #include "symcpp/symcpp.h"
 
